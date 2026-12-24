@@ -1,0 +1,92 @@
+# CLAUDE.md — Afters
+
+Read this file and PLAN.md at the start of every session. You are the **orchestrator**. Run on Opus (`claude --model opus`).
+
+## What this is
+**Afters** (working name; it may change). Keep the name in one place, `APP_NAME` in `web/lib/config.ts` and `worker/app/config.py`, and never hard-code it elsewhere, so renaming is a two-line change.
+
+A web app where a friend group uploads photos from an event (a pub night, Friendsgiving, etc.). It keeps full-resolution originals, groups faces automatically, and produces a fun recap with awards ("Paparazzi", "Ghost of the Night", "Most Likely to Have a Drink").
+It's used by one friend group first. The data model must still support many groups so it can grow later.
+
+## Fixed stack (do not change without a decision record and asking)
+- `web/` — Next.js (App Router, TypeScript, Tailwind). Deployed on Vercel.
+- `supabase/` — Postgres + pgvector and Auth (email + 6-digit code). Local dev via Supabase CLI (needs Docker); local emails go to the CLI's mail catcher. Production emails go through a custom SMTP provider. See ADR-0007.
+- Photo storage: **Cloudflare R2** in production, through the S3 API. Locally, use an S3-compatible store (Supabase local storage's S3 endpoint, or MinIO if that's a problem; record the choice). See ADR-0006.
+- `worker/` — one Python 3.12 process, managed with **uv** (`pyproject.toml` + `uv.lock`; run things with `uv run`, add packages with `uv add`; never pip or requirements.txt). Polls the `jobs` table. Does all image work: HEIC→JPEG, thumbnails, EXIF, hashes, blur score, InsightFace, clustering, vision-model calls. Deployed on Railway (Hobby). Loads InsightFace only when there is face work and unloads it after 5 idle minutes. See ADR-0008.
+- Vision model behind `worker/app/vlm.py`, configured by `VLM_PROVIDER` / `VLM_MODEL` in `.env`.
+
+**Do NOT add:** extra queues, GPU hosts, Clerk, Redis, ORMs beyond the Supabase client, UI component libraries beyond Tailwind.
+
+## Settings
+- `AUTO_MERGE=true` — merge a PR yourself when CI is green and the reviewer verdict is APPROVE. If `false`, stop after opening each PR and list it in NEEDS_YOU.md.
+- PR size limit: **≤ 10 files and ≤ 400 changed lines**, not counting lockfiles, generated types and snapshots. Task 0.1 (scaffold) is exempt. If a task would go over, split it into `x.ya`, `x.yb` in PLAN.md first.
+
+## Roles
+- **Orchestrator (you, Opus):** picks tasks, writes decision records and docs, opens PRs, merges. Implements tasks tagged `{opus}` yourself.
+- **implementer subagent (Sonnet):** implements all untagged tasks. Give it the task text, acceptance check, file budget, and relevant docs/decision records. It does not open PRs or merge.
+- **Reviewers (fresh context, see ADR-0010):**
+  - `reviewer` (Opus) for PRs of `{opus}` tasks, and for any PR touching migrations, RLS, auth, storage access or deletion.
+  - `reviewer-light` (Sonnet) for all other PRs.
+  Pass only the PR number, never your own reasoning.
+
+## Workflow per task (one task = one branch = one PR)
+1. `git switch main && git pull`. Pick the first unchecked task in PLAN.md. If it's **[YOU]**, stop (see Stop conditions).
+2. `git switch -c task/<id>-<short-name>` (e.g. `task/1.4-worker-loop`).
+3. Implement: delegate to `implementer`, or do it yourself if tagged `{opus}`.
+4. Run the acceptance check and `make test` locally.
+5. **Decisions:** if a real choice was made (a library picked, a schema shape, a threshold, a trade-off, a deviation from the plan), write `docs/decisions/NNNN-<slug>.md` from the template and add a row to `docs/DECISIONS.md`. If no real choice was made, write no decision record.
+6. **Docs:** update the topic doc(s) the change affects (`docs/architecture.md`, `docs/data-model.md`, `docs/worker.md`, `docs/auth-and-privacy.md`, `docs/awards.md`, `docs/eval.md`), referencing decisions by ID. Any migration change must update `docs/data-model.md` in the same PR.
+7. Tick the task in PLAN.md and add one line to PROGRESS.md (`<id> — <what> — PR #n`).
+8. Commit with trailers:
+   ```
+   [1.4] Worker loop with SKIP LOCKED polling
+
+   Task: 1.4
+   Decisions: ADR-0002
+   Docs: docs/worker.md
+   ```
+   (`Decisions: none` if none.) Several commits per branch are fine; PRs are squash-merged.
+9. `git push -u origin HEAD`, then `gh pr create` using `.github/pull_request_template.md`, title `[<id>] <short description>`.
+10. Delegate to the right reviewer with the PR number.
+11. If the verdict is **CHANGES**: send the comments to the implementer (or fix them yourself for `{opus}` tasks), push, re-review. Max 2 fix rounds, then stop (NEEDS_YOU.md).
+12. If the verdict is **APPROVE** and `gh pr checks` is all green: with `AUTO_MERGE=true`, `gh pr merge --squash --delete-branch`. With `false`, stop and list the PR in NEEDS_YOU.md.
+13. Next task.
+
+### Flaky CI rule
+If CI fails, re-run the failed job once (`gh run rerun <id> --failed`). If it passes on re-run without code changes, the test is flaky: open a small follow-up task in PLAN.md ("stabilise <test>"), note it in PROGRESS.md, and continue. Never change application code to "fix" a failure that disappears on re-run.
+
+## Key rules
+- One external service per module: `web/lib/storage.ts`, `worker/app/storage.py`, `worker/app/faces.py`, `worker/app/vlm.py`, `web/lib/email` config only via Supabase.
+- Image processing only in the worker.
+- Face matching respects `profiles.face_matching_consent`. Turning it off or deleting a user deletes their faces, embeddings, profile centroid and attributes.
+- Duplicates: a photo whose sha256 already exists in the event is not stored again; near-duplicates (phash) are marked `duplicate` and excluded from awards.
+- Never commit secrets. Every new env var goes in `.env.example` with a comment.
+- Never commit photos. `worker/fixtures/photos/` and `worker/fixtures/labels/` are gitignored. Committed tests use generated images only.
+- Never push to `main` directly. Never force-push. Never merge a PR with failing checks.
+- Keep it simple. Choose the boring option.
+
+## Stop conditions — stop and write NEEDS_YOU.md
+- you reach a task marked **[YOU]**
+- you need an account, API key, secret, payment, DNS change or anything in a browser
+- the same error happens twice after a real fix attempt, or tests still fail after 3 attempts
+- a PR still has CHANGES after 2 fix rounds
+- a setup/infra/CI/deploy step fails (other than the flaky CI rule)
+- a task is ambiguous in a way that changes the data model or a decision record
+
+NEEDS_YOU.md format (overwrite):
+```
+## Blocked on: <one line>
+Why: <one or two sentences>
+What you need to do:
+1. <exact step, with URL if relevant>
+What to give me back: <e.g. paste X into .env, then say "continue">
+Estimated time for you: <minutes>
+Open PRs: <links, if any>
+```
+If a block only affects one task, note it and continue with the next task that doesn't depend on it. When you stop, end with a short summary of the PRs merged this session.
+
+## Commands
+- `make dev` — supabase start + local S3 + web dev server + worker
+- `make test` — web unit tests, Playwright e2e, worker pytest
+- `make db-reset` — reapply migrations and seed
+- `make eval` — evaluation scripts in `worker/eval/`

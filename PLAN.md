@@ -1,0 +1,102 @@
+# PLAN.md — build plan
+
+Tasks marked **[YOU]** need a human: stop there and write NEEDS_YOU.md.
+Tasks tagged **{opus}** are implemented by the orchestrator and reviewed by `reviewer` (Opus). Untagged tasks go to the Sonnet implementer and `reviewer-light`, unless they touch migrations, RLS, auth, storage access or deletion.
+Each task has an acceptance check. A task is done only when its check passes. Every task ships as its own PR (see CLAUDE.md).
+
+---
+
+## Phase 0 — Local setup (no accounts needed except GitHub)
+
+- [ ] **0.0 Initial commit (only commit allowed directly on main).** Commit the planning files as they are and push to main.
+  *Check:* `gh repo view` shows the files on main.
+- [ ] **0.1 Scaffold.** (size-limit exempt) Next.js app in `web/`, `supabase init`, local S3-compatible storage for dev (see CLAUDE.md), Python project in `worker/` with uv (`uv init`, `pyproject.toml`, `uv.lock`, Python 3.12), Makefile, `.gitignore` (incl. `.env`, `worker/fixtures/photos/`, `worker/fixtures/labels/`), `.env.example`.
+  *Check:* `make dev` starts everything; homepage loads; `make test` runs (trivial tests pass); a script can put and get one object in local S3.
+- [ ] **0.2 Docs skeleton.** `docs/architecture.md` (mermaid diagram, linking ADR-0001/0002/0006), `docs/data-model.md`, `docs/worker.md`, `docs/auth-and-privacy.md`, `docs/awards.md`, `docs/eval.md`, each with a purpose line and a "Related decisions" section. Empty PROGRESS.md and NEEDS_YOU.md.
+  *Check:* every ADR in docs/DECISIONS.md is referenced by at least one topic doc.
+- [ ] **0.3 CI.** GitHub Actions on every PR: Node, Python, Supabase CLI (`supabase/setup-cli`), `supabase start`, local S3, Playwright browsers, `make test`. Cache npm and pip.
+  *Check:* the CI run on this PR itself is green.
+- [ ] **0.4 [YOU] Branch protection.** See YOUR_CHECKLIST.md, Session 1b.
+- [ ] **0.5a Schema: tables. {opus}** Migration with pgvector and:
+  - `profiles` (id = auth.users.id, display_name, email, face_matching_consent bool default false, hidden_from_awards bool default false, created_at)
+  - `groups` (id, name, invite_code unique, created_by)
+  - `group_members` (group_id, user_id, role: owner|member, joined_at)
+  - `events` (id, group_id, title, date, status: open|processing|ready, created_by)
+  - `event_attendees` (event_id, user_id, created_at) — "I was there"
+  - `photos` (id, event_id, uploader_id, storage_key, thumb_key, original_filename, mime_type, bytes, width, height, sha256, phash, taken_at_local, taken_at_offset nullable, blur_score, status: processing|ready|failed|duplicate, duplicate_of nullable, created_at); unique (event_id, sha256)
+  - `face_clusters` (id, event_id, suggested_user_id, suggested_by, confirmed_user_id, status: unnamed|suggested|confirmed)
+  - `faces` (id, photo_id, bbox jsonb, embedding vector(512), det_score, cluster_id, user_id nullable)
+  - `user_face_profiles` (user_id, group_id, centroid vector(512), n_faces, updated_at)
+  - `person_attributes` (face_id, holding_drink, drink_type, smiling, sunglasses, raw_json, model, prompt_version, created_at)
+  - `jobs` (id, type, payload jsonb, status: queued|running|done|failed, attempts, error, run_after, locked_at, created_at, updated_at)
+  - `awards` (id, event_id, title, user_id, value, detail, hidden bool default false, computed_at, algo_version)
+  Seed: one group, one event, two users.
+  *Check:* `make db-reset` is clean; `docs/data-model.md` describes every table.
+- [ ] **0.5b Schema: RLS. {opus}** Row-level security on every table: members read/write only their groups' data; only the uploader deletes their photo; only the owner changes events; `jobs` and embeddings are service-role only.
+  *Check:* RLS tests show a non-member can't read another group's photos, faces or awards; `docs/data-model.md` lists every policy.
+
+## M1 — Album (goal: friends use it at a real event)
+
+- [ ] **1.1 Sign-in and joining. {opus}** `/join/<invite_code>` → enter email → 6-digit code (Supabase email OTP; not magic links) → display name on first sign-in → added to group. Locally, codes go to the Supabase CLI mail catcher.
+  *Check:* e2e reads the code from the local mail catcher and lands on the group page; a second sign-in with the same email reaches the same profile.
+- [ ] **1.2 Events + attendance.** Group page lists events; create event (title, date); "I was there" button.
+  *Check:* e2e: create event, mark attendance.
+- [ ] **1.3 Upload.** Multi-file picker (images incl. HEIC; reject videos with a clear message). For each file: compute sha256 in the browser; skip if already in the event; get a presigned PUT URL for R2/local S3 from a server route; upload the original directly; insert `photos` row (status processing) and `jobs` row (`process_photo`). Per-file progress; retry failed files.
+  *Check:* e2e: upload 3 generated images + 1 duplicate → 3 photo rows, 3 queued jobs, duplicate reported as skipped.
+- [ ] **1.4 Worker loop. {opus}** Poll `jobs` with `SELECT … FOR UPDATE SKIP LOCKED` where `run_after <= now()`; set `locked_at`; requeue jobs locked > 10 min; max 3 attempts with backoff; store error text. Idle sleep 3s (this also keeps the free Supabase project active). `process_photo`: download original, HEIC→JPEG for processing (original untouched), EXIF rotation, thumbnail 1000px WebP, `taken_at_local` + offset if present, phash (mark near-duplicates within the event as `duplicate`), Laplacian blur score, status ready/failed.
+  *Check:* pytest with generated JPEGs (with/without EXIF, rotated, near-duplicate) and real files in `worker/fixtures/photos/` if present (skip if empty); stuck-job test.
+- [ ] **1.5 Grid + download.** Event grid (hides duplicates; failed photos show a retry), lightbox, "Download original" via short-lived presigned GET with the original filename. "Download all" is a worker job that builds a zip in storage and returns a link (not a Vercel function).
+  *Check:* e2e: thumbnail appears; downloaded file's hash equals the uploaded file's hash.
+- [ ] **1.6 Basic polish.** Mobile layout at 390px; empty states; uploader name per photo; delete own photo (removes original, thumb, rows).
+  *Check:* Playwright mobile screenshot attached to PROGRESS.md.
+- [ ] **1.7 [YOU] Accounts for deploy.** See YOUR_CHECKLIST.md, Session 2.
+- [ ] **1.8 Deploy. {opus}** Push migrations to hosted Supabase; set auth to email OTP; R2 bucket CORS set by script through the S3 API (`PutBucketCors`, allowing the Vercel URL); deploy web to Vercel; worker to Railway (Dockerfile, lazy model loading). Write `scripts/smoke.ts` for sign-in (using a test email the owner provides) → upload → thumbnail → download against production.
+  *Check:* smoke test passes against production; worker idle memory under 250 MB.
+- [ ] **1.9 README v1.** What it does, screenshot, architecture diagram (mermaid), run locally. Repo is public.
+  *Check:* README renders on GitHub; no secrets in git history.
+- [ ] **1.10 [YOU] Real use.** Test on your phone, then use it at a real event.
+
+## M2 — Faces ("who is this?" instead of tagging)
+
+- [ ] **2.1 Face detection. {opus}** `worker/app/faces.py` with InsightFace (`buffalo_l`, ONNX, CPU), loaded lazily and unloaded after 5 idle minutes. Detect faces with det_score ≥ 0.6 and width ≥ 40px; store bbox + normalized embedding. Skip `duplicate` photos.
+  *Check:* pytest on fixture photos (skip if none); embeddings unit-length; README notes the non-commercial model licence (ADR-0003).
+- [ ] **2.2 Clustering job. {opus}** "Process event" (owner) → `cluster_event` job: agglomerative clustering on cosine distance (threshold configurable, start 0.5) into `face_clusters`; match each cluster centroid to `user_face_profiles` of the group and set `suggested_user_id`.
+  *Check:* unit test with synthetic embeddings (3 tight groups + noise → 3 clusters); suggestion test.
+- [ ] **2.3 "Who's this?" screen.** One card per cluster with up to 6 face crops. Actions: "That's me" (sets consent, confirms cluster, updates `user_face_profiles`), "That's <friend>" (suggestion; that friend confirms on next visit), "Not the same person" on a single face, merge two clusters. Unconfirmed clusters never show a name publicly.
+  *Check:* e2e with seeded faces.
+- [ ] **2.4 Person filter.** "Photos with <name>" on event and group pages.
+  *Check:* e2e.
+- [ ] **2.5 Privacy controls. {opus}** Settings: turn off face matching (unlinks faces, deletes your embeddings and profile centroid), hide me from awards, delete my account.
+  *Check:* test that deleting removes all rows for that user.
+- [ ] **2.6 Labelling tool.** Dev-only `/label/<event>`: for each face pick the correct person or "unknown"; also holding_drink/smiling. Saves to `worker/fixtures/labels/<event>.json`, keyed by photo sha256 + bbox (so labels survive reprocessing).
+  *Check:* works locally.
+- [ ] **2.7 [YOU] Label one event.** ~20 minutes.
+- [ ] **2.8 Face eval. {opus}** `worker/eval/faces_eval.py`: precision/recall of cluster→person, manual-fix rate; 3 thresholds; results table in `docs/eval.md`.
+  *Check:* `make eval` prints the table.
+
+## M3 — Awards + recap
+
+- [ ] **3.1 [YOU] Vision-model API key** with a spending limit. See YOUR_CHECKLIST.md, Session 5.
+- [ ] **3.2 Per-person attributes. {opus}** Per consenting user's face: crop bbox widened 1.6× and extended down 3× face height, resize ≤ 768px, one call via `vlm.py` returning JSON `{holding_drink, drink_type, smiling, sunglasses}`. Validate; cache by face + model + prompt_version; cap per event (`VLM_MAX_CALLS_PER_EVENT`, default 600).
+  *Check:* pytest with mocked VLM; one live test skipped without a key.
+- [ ] **3.3 Awards.** One function per award with a unit test on seeded data. Count each image once (exclude `duplicate`). Skip `hidden_from_awards`. Minimum 5 appearances for percentage awards. Attended = in `event_attendees`, uploaded, or appears.
+  - Paparazzi, Ghost of the Night, Dynamic Duo, Night Owl / First Home (skip if < 50% of photos have a timestamp), Shakiest Hands (uploader, lowest median blur), Most Likely to Have a Drink, Biggest Smile, Sunglasses Indoors.
+  *Check:* all award tests pass.
+- [ ] **3.4 Recap page.** Award cards with the winner's best photo and a playful stats line. "That's wrong" sets `awards.hidden`.
+  *Check:* e2e on seeded event.
+- [ ] **3.5 Share card.** OG image route, story and WhatsApp sizes; only consenting, non-hidden people.
+  *Check:* image renders; snapshot in `docs/`.
+- [ ] **3.6 Drink/smile eval.** Accuracy vs labels, split dark vs bright photos, per prompt_version. Add to `docs/eval.md`.
+  *Check:* `make eval` prints both tables.
+- [ ] **3.7 [YOU] Run it on a real event.**
+
+## M4 — Portfolio finish
+
+- [ ] **4.1 README v2.** Problem, demo GIF (**[YOU]** supply photos you're allowed to show), architecture, evaluation results, privacy design, cost (about £5/month), what I'd change to scale.
+- [ ] **4.2 Cleanup.** Remove dead code, fresh-clone check, LICENSE, pinned dependencies.
+  *Check:* fresh clone → `make dev` → smoke test passes.
+
+---
+
+## Later (not now)
+Delete unclaimed faces after an event (ADR-0009, before a second group joins), Supabase Pro when real groups use it, proper queue, GPU worker, commercially licensed face model, push notifications.

@@ -1,0 +1,7 @@
+.env
+.env.*
+worker/fixtures/photos/
+worker/fixtures/labels/
+.DS_Store
+node_modules/
+.venv/
