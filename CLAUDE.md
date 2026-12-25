@@ -68,13 +68,13 @@ If CI fails, re-run the failed job once (`gh run rerun <id> --failed`). If it pa
 
 ## Edge cases (every form, button and action)
 Each PR that adds or changes one covers all of these. Each item gets a test or a one-line reason it doesn't apply, listed in the PR description. The reviewer returns **CHANGES** if an item has neither.
-1. Double tap / double submit has one effect: use the pending-disabled `SubmitButton`; a plain `<button>` in an action form fails lint.
+1. Double tap / double submit has one effect: use the pending-disabled `SubmitButton` (from 1.8h, a plain `<button>` in an action form fails lint).
 2. Empty, whitespace-only, too-long and odd input (emoji, quotes, non-Latin text).
 3. Reload, the back button, or leaving halfway (e.g. code entered but no name yet).
 4. Signed out, expired session, or a user without permission: RLS refuses it, not only the UI.
 5. Service errors (Supabase, storage, rate limits, timeouts) show a clear message and leave no stuck state.
 6. Phone width (390 px) and keyboard/screen-reader use.
-7. Speed: `make smoke` fails if a signed-in page's median load (first load ignored) is over about 1 s.
+7. Speed (from 1.8h): `make smoke` fails if a signed-in page's median load (first load ignored) is over about 1 s.
 Every bug the owner reports gets a test that fails before the fix and passes after.
 
 ## Stop conditions — stop and write NEEDS_YOU.md
