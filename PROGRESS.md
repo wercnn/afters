@@ -50,4 +50,5 @@ note — flaky: signin.spec status locator matched Next's "Compiling…" indicat
 1.8d — "I already have a code" on the sign-in page (no email sent, works after a rate-limit error, code still verified); signin-code instructions updated — PR #45
 1.8e — Home (/) routes you to your group, lists several, or offers Start a group; sign-in goes to / or next, also when already signed in — PR #46
 1.8g — No duplicate submits (shared pending-disabled SubmitButton on Create event, Start the group, attendance); Vercel functions pinned to London (lhr1) next to Supabase — PR #47
+rules — Edge-case checklist in CLAUDE.md (reviewer returns CHANGES without a test or reason), agents follow it and never touch owner accounts/production, 1.8h audit + 1.8i bug bash + milestone bug bashes planned, London timings in ADR-0020 — PR #48
 1.8f1 — Group creation allow-list in the database: private.group_creators + RLS insert policy, can_create_groups / allow_group_creator (service role), 10 pgTAP tests, ADR-0021 — PR #49

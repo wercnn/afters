@@ -148,6 +148,12 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
   Split for size:
   - [x] **1.8f1 Database. {opus}** Migration: `private.group_creators`, `private.can_create_groups()`, `public.can_create_groups()` (signed-in caller only), `public.allow_group_creator(uid)` (service role only), and the groups insert policy replaced (ADR-0021). The seed adds Alex. 10 pgTAP tests. e2e users who start groups are allowed first, and a not-allowed user's submit is refused.
   - [ ] **1.8f2 UI and script. {opus}** "Start a group" only when `can_create_groups()`, otherwise "Ask a friend for an invite link". `make allow-group-creator` (adds SMOKE_TEST_EMAIL's user, prints only "added"). Push the migration to production and add the owner. auth-and-privacy.md.
+- [ ] **1.8h Edge-case check of existing forms and buttons.** Go through every existing form, button and server action against CLAUDE.md's "Edge cases" list once, not only new ones. **First list the gaps** (a table: item, page, gap, planned fix) and show it to the owner, then fix them in small PRs, each with a test that fails before the fix. The same task adds the two guards:
+  - an eslint rule that fails on a plain `<button>` inside a form with a server action, so `SubmitButton` is required;
+  - a speed check in `make smoke`: each signed-in page is loaded several times, the first load is ignored, and the test fails if the median is over about 1 s.
+  *Check:* the gap list is shown to the owner first; every gap is fixed or has a stated reason; lint fails on a plain action-form button (unit-tested rule); `make smoke` reports the median times and fails above the limit.
+- [ ] **1.8i Bug bash (live site). {opus}** Goals: join by invite, make an event, upload 10 generated photos, view and download one, delete one, Download all, switch events, two people uploading to the same event at once. Bug bash rules (owner's): a **fresh subagent** that hasn't seen the code or the orchestrator's reasoning gets only the site address and a list of goals (e.g. "join, make an event, upload 10 photos, delete one"). It tests at phone (390 px) and desktop size, on a slow connection (throttled), and as two people at once. It uses only a throwaway group and throwaway accounts made for it (the orchestrator creates them with the service role and gives it invite links and sign-in codes, so no email is ever sent), never touches the owner's group or photos, and everything it made is deleted afterwards. It **reports the bugs first**; fixes come after, each with a test that fails before the fix.
+  *Check:* a bug report (steps, expected, actual, phone or desktop) comes first, then the fixes in small PRs, each with a failing-first test; the throwaway group, accounts and storage objects are gone afterwards.
 - [ ] **1.8c Domain and email (stage 2). Needs [YOU] first, and 1.8f done.** Once the owner has bought the domain and set up SMTP: update Supabase auth site and redirect URLs, the R2 CORS origins and `PUBLIC_APP_URL`, then rerun the smoke test with a friend's address.
   *Check:* the smoke test passes on the domain; a code reaches a non-owner address.
 - [ ] **1.6g Select photos. {opus}** A "Select" mode on the event grid: tap photos to tick them (a clear tick and frame highlight), with a bar showing "N selected" and "Download N photos", a zip of just those. Download only; the owner chose no bulk delete and no share link. `build_zip` takes an optional list of photo ids, each still checked against the event and `ready` status. ADR-0018 update: a selection zip is keyed by its job and is never served as the event's "Download all". "Download all" stays as it is.
@@ -175,6 +181,7 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
 - [ ] **2.7 [YOU] Label one event.** ~20 minutes.
 - [ ] **2.8 Face eval. {opus}** `worker/eval/faces_eval.py`: precision/recall of cluster→person, manual-fix rate; 3 thresholds; results table in `docs/eval.md`.
   *Check:* `make eval` prints the table.
+- [ ] **2.9 Bug bash (M2).** As 1.8i, with goals for faces: process an event, confirm "That's me", turn face matching off, delete a test account.
 
 ## M3 — Awards + recap
 
@@ -191,6 +198,7 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
 - [ ] **3.6 Drink/smile eval.** Accuracy vs labels, split dark vs bright photos, per prompt_version. Add to `docs/eval.md`.
   *Check:* `make eval` prints both tables.
 - [ ] **3.7 [YOU] Run it on a real event.**
+- [ ] **3.8 Bug bash (M3).** As 1.8i, with goals for the recap: open the recap, share a card, hide yourself from awards.
 
 ## M4 — Portfolio finish
 
