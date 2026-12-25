@@ -142,6 +142,60 @@ def test_windows_unsafe_names_are_made_safe():
     assert build_zip.entry_name("photo. ", "x", "k.jpg") == "photo"
     assert build_zip.entry_name("CON.jpg", "x", "k.jpg") == "_CON.jpg"
     assert build_zip.entry_name("nul", "x", "k.jpg") == "_nul"
+    assert build_zip.entry_name("CON .jpg", "x", "k.jpg") == "_CON .jpg"
+    assert build_zip.entry_name("COM0.jpg", "x", "k.jpg") == "_COM0.jpg"
+    assert build_zip.entry_name("lpt0", "x", "k.jpg") == "_lpt0"
+    assert build_zip.entry_name("CONSOLE.jpg", "x", "k.jpg") == "CONSOLE.jpg"
+
+
+def test_long_names_are_capped_at_255_bytes_keeping_the_extension():
+    n = build_zip.entry_name("a" * 300 + ".jpg", "x", "k.jpg")
+    assert len(n.encode()) == 255 and n.endswith(".jpg")
+    m = build_zip.entry_name("é" * 200 + ".heic", "x", "k.jpg")  # 2 bytes each
+    assert len(m.encode()) <= 255 and m.endswith(".heic")
+    m.encode().decode("utf-8")  # no half characters
+    e = build_zip.entry_name("😀" * 100 + ".jpg", "x", "k.jpg")  # 4 bytes each
+    assert len(e.encode()) <= 255 and e.endswith(".jpg") and "\ufffd" not in e
+
+
+def test_dedupe_still_works_at_the_cap():
+    used: set[str] = set()
+    base = build_zip.entry_name("a" * 300 + ".jpg", "x", "k.jpg")
+    names = [build_zip.unique_name(base, used) for _ in range(3)]
+    assert len(set(names)) == 3
+    assert all(len(n.encode()) <= 255 and n.endswith(".jpg") for n in names)
+    assert names[1].endswith(" (2).jpg") and names[2].endswith(" (3).jpg")
+
+
+def test_older_job_skips_publish_and_prune_when_a_newer_one_exists(event, conn, add_photo):
+    add_photo(b"1", "a.jpg")
+    storage.put_bytes(f"events/{event}/zips/newer.zip", b"newer", "application/zip")
+    newer = jobs.enqueue(conn, "build_zip", {"event_id": event})
+    try:
+        run(event, newer - 1)
+        assert zips(event) == [f"events/{event}/zips/newer.zip"]
+    finally:
+        conn.execute("delete from public.jobs where id = %s", (newer,))
+
+
+def test_newer_job_arriving_mid_build_stops_publish_and_prune(event, conn, add_photo, monkeypatch):
+    add_photo(b"1", "a.jpg")
+    storage.put_bytes(f"events/{event}/zips/old.zip", b"old", "application/zip")
+    job_id = conn.execute("select coalesce(max(id), 0) as m from public.jobs").fetchone()["m"]
+    created: list[int] = []
+    real_get = storage.get_bytes
+
+    def get_and_enqueue(key):
+        if not created:  # a newer build is requested while this one is reading originals
+            created.append(jobs.enqueue(conn, "build_zip", {"event_id": event}))
+        return real_get(key)
+
+    monkeypatch.setattr(storage, "get_bytes", get_and_enqueue)
+    try:
+        run(event, job_id)
+        assert zips(event) == [f"events/{event}/zips/old.zip"]  # nothing published, nothing pruned
+    finally:
+        conn.execute("delete from public.jobs where id = any(%s)", (created,))
 
 
 def test_missing_original_is_skipped_not_fatal(event, conn, add_photo):

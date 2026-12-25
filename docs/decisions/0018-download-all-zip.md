@@ -2,8 +2,8 @@
 
 - Status: accepted
 - Date: 2026-12-25
-- Tasks: 1.5c1, 1.5c2
-- PRs: #19, #20, #21
+- Tasks: 1.5c1, 1.5c2, 1.6d1
+- PRs: #19, #20, #21, #28
 - Docs affected: docs/worker.md, docs/architecture.md
 
 ## Context
@@ -16,7 +16,7 @@ Friends want every original from an event in one go. An event can be hundreds of
 - The zip is written to a temporary file on disk, not held in memory, then uploaded with a multipart upload. Peak memory stays roughly flat whatever the event's size (ADR-0008).
 - The worker always deletes the event's older zips, even when there is nothing new to zip. Only the newest is kept, so a set of photos that were all deleted or failed can't keep being served from an old zip.
 - No empty zip is ever published: an event with no ready photos, or one where every original is missing, gets no zip. The web side shows "Nothing to download yet".
-- Entry names are made safe to extract on Windows too. The characters `: * ? " < > |` are stripped, trailing dots and spaces are removed, and reserved device names (`CON`, `NUL`, `COM1`, …) get a `_` prefix.
+- Entry names are made safe to extract on Windows too. The characters `: * ? " < > |` are stripped, trailing dots and spaces are removed, and reserved device names (`CON`, `NUL`, `COM0`–`COM9`, `LPT0`–`LPT9`) get a `_` prefix, also when spaces come before the first dot (`CON .jpg` becomes `_CON .jpg`). Names are capped at 255 bytes of UTF-8: the stem is truncated (never mid-character) and the extension kept, and the cap is applied again after adding " (n)".
 - Downloading goes through an access-checked route that redirects to a 60 s presigned GET (as in ADR-0017), named after the event title.
 
 ## Alternatives considered
@@ -28,3 +28,6 @@ Friends want every original from an event in one go. An event can be hundreds of
 - **A zip is a copy of originals, so deleting must delete zips too.** Deleting a photo (task 1.6) deletes every zip under that event's `zips/` folder. Deleting an account or turning off face matching (task 2.5) deletes the zips of every event that contained that user's photos. Otherwise a deleted photo could still be downloaded from an old zip. The next "Download all" rebuilds the zip without it.
 - A photo whose original has gone missing from storage is skipped and logged, so one missing file doesn't fail the whole zip.
 - A zip is a snapshot: photos added later need a new zip, and the web side offers to rebuild. The worker needs temporary disk space about the size of the event's originals. Railway's ephemeral disk is enough at friend scale.
+- **The web side serves only the latest `build_zip` job's zip, and only when that job is `done`.** This is a privacy rule: an older zip may still contain photos that were deleted since.
+- A retried older job skips both publishing and pruning when a newer `build_zip` job (queued, running or done) exists for the event, so it can never delete a newer job's zip. It checks before building and again just before upload.
+- A build that runs past the stuck timeout may still upload a stale zip that is never served. It stays in storage until the next successful build prunes it.
