@@ -2,7 +2,7 @@ import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/c
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 import { deflateSync } from "node:zlib";
-import { signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 test.use({ viewport: { width: 390, height: 844 } });
@@ -41,12 +41,16 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
 
   await page.goto("/signin");
   expect(await pageWidth(page)).toBeLessThanOrEqual(390);
+  await page.goto("/join/seedinvite01");
+  expect(await pageWidth(page)).toBeLessThanOrEqual(390);
+  if (process.env.UPDATE_SCREENSHOTS === "1") {
+    await page.screenshot({ path: "../docs/screenshots/join-mobile-390.png", fullPage: true });
+  }
 
   await signIn(page, `e2e-mobile-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
-  await page.getByLabel("What should friends call you?").fill("Mia");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await finishProfile(page, "Mia");
   await page.getByRole("button", { name: "Join The Regulars" }).click();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New event" })).toBeVisible();
   expect(await pageWidth(page)).toBeLessThanOrEqual(390);
 
   await page.getByLabel("Title").fill(`Mobile night ${Date.now()}`);
