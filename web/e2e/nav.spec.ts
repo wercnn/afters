@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
-import { signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -22,12 +22,12 @@ test("sidebar, chips and the slide-in menu move between events", async ({ page }
   try {
     await page.setViewportSize({ width: 1280, height: 800 });
     await signIn(page, `e2e-nav-${stamp}@example.com`, "/signin?next=/join/seedinvite01");
-    await page.getByLabel("What should friends call you?").fill("Nia");
-    await page.getByRole("button", { name: "Continue" }).click();
+    await finishProfile(page, "Nia");
     await page.getByRole("button", { name: "Join The Regulars" }).click();
-    await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "New event" })).toBeVisible();
     ids.push(await createEvent(page, older, "2031-01-05"));
-    await page.getByRole("link", { name: "New event" }).click() // the shell has no group link; this lands on the group page;
+    // The shell has no group link; "New event" lands on the group page.
+    await page.getByRole("link", { name: "New event" }).click();
     ids.push(await createEvent(page, newer, "2031-02-06"));
 
     // Desktop: sidebar lists both, newest first, the current one is marked.

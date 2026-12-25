@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { FilmStrip } from "@/components/film-strip";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
 
 async function findGroup(code: string) {
@@ -32,7 +33,7 @@ async function Join({ params, searchParams }: {
   const { error } = await searchParams;
   const group = await findGroup(code);
   if (!group) {
-    return <p role="alert">This invite link doesn&apos;t work. Ask a friend for a new one.</p>;
+    return <p role="alert" className="p-4">This invite link doesn’t work. Ask a friend for a new one.</p>;
   }
 
   const supabase = await supabaseForUser();
@@ -45,18 +46,23 @@ async function Join({ params, searchParams }: {
 
   return (
     <>
-      <h1 className="text-2xl font-semibold">Join {group.name}</h1>
-      {error === "join" && <p role="alert" className="text-red-600">Couldn&apos;t join just now. Please try again.</p>}
-      {user ? (
-        <form action={joinGroup.bind(null, code)}>
-          <button className="min-h-11 w-full rounded-lg bg-zinc-900 px-3 py-2 text-white">Join {group.name}</button>
-        </form>
-      ) : (
-        <Link className="flex min-h-11 items-center justify-center rounded-lg bg-zinc-900 px-3 py-2 text-white"
-          href={`/signin?next=${encodeURIComponent(`/join/${code}`)}`}>
-          Sign in to join
-        </Link>
-      )}
+      <FilmStrip variant="tilted" blank={6} />
+      <div className="flex flex-1 flex-col gap-3 px-4 pb-6">
+        <h1 className="text-[46px] leading-[1.05] font-bold">Join {group.name}</h1>
+        <p className="text-ink-2">See everyone’s photos from your nights out, and add your own.</p>
+        {error === "join" && <p role="alert" className="text-red-text">Couldn’t join just now. Please try again.</p>}
+        <div className="mt-auto">
+          {user ? (
+            <form action={joinGroup.bind(null, code)}>
+              <button className="btn btn-primary w-full">Join {group.name}</button>
+            </form>
+          ) : (
+            <Link className="btn btn-primary w-full" href={`/signin?next=${encodeURIComponent(`/join/${code}`)}`}>
+              Sign in to join
+            </Link>
+          )}
+        </div>
+      </div>
     </>
   );
 }
@@ -66,8 +72,8 @@ export default function JoinPage({ params, searchParams }: {
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 p-4 sm:p-6">
-      <Suspense fallback={<p>Loading…</p>}>
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4">
+      <Suspense fallback={<p className="p-4">Loading…</p>}>
         <Join params={params} searchParams={searchParams} />
       </Suspense>
     </main>
