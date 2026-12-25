@@ -39,12 +39,18 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
   const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
   await admin.storage.createBucket(process.env.S3_BUCKET!);
 
+  // Wait for the content (not the Suspense "Loading…"), so the width check and screenshots see the real page.
   await page.goto("/signin");
+  await expect(page.getByLabel("Email")).toBeVisible();
   expect(await pageWidth(page)).toBeLessThanOrEqual(390);
   await page.goto("/join/seedinvite01");
+  await expect(page.getByRole("heading", { name: "Join The Regulars" })).toBeVisible();
   expect(await pageWidth(page)).toBeLessThanOrEqual(390);
   if (process.env.UPDATE_SCREENSHOTS === "1") {
     await page.screenshot({ path: "../docs/screenshots/join-mobile-390.png", fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.screenshot({ path: "../docs/screenshots/join-desktop-1280.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
   }
 
   await signIn(page, `e2e-mobile-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");

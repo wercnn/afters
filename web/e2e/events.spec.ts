@@ -28,8 +28,10 @@ test("create an event, mark attendance, unmark, and see the event on the group p
   await expect(page.getByRole("button", { name: "+ I was there too" })).toBeVisible();
   await expect(attendees).toHaveCount(0);
 
-  await page.getByRole("link", { name: "New event" }).click() // the shell has no group link; this lands on the group page;
-  await expect(page.locator("main").getByRole("link", { name: title })).toBeVisible();
+  // The shell has no group link; "New event" lands on the group page, whose sidebar lists the group's events.
+  await page.getByRole("link", { name: "New event" }).click();
+  await expect(page).toHaveURL(/\/groups\/[0-9a-f-]{36}#new-event$/);
+  await expect(page.getByRole("navigation", { name: "Events" }).getByRole("link", { name: new RegExp(`^${title} `) })).toBeVisible();
 });
 
 test("an invalid event title shows an error instead of creating the event", async ({ page }) => {
