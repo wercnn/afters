@@ -2,8 +2,8 @@
 
 - Status: accepted
 - Date: 2026-12-25
-- Tasks: 0.5b
-- PRs: #6
+- Tasks: 0.5b, 0.5c
+- PRs: #6, #7
 - Docs affected: docs/data-model.md, docs/auth-and-privacy.md
 
 ## Context
@@ -14,6 +14,7 @@ Task 0.5b says: members read and write only their own groups' data, only the upl
 - Embeddings and emails are hidden with column-level grants (`faces.embedding`, `profiles.email`), not by splitting tables. `jobs` and `user_face_profiles` get no client grants at all.
 - Clients can set only the columns they need. Group inserts can't set `invite_code`, owners can update only `role` on memberships, and photo inserts are limited to the upload columns with `storage_key` under `events/<event_id>/originals/`. Face clusters and face-matching consent change only through server routes, because those changes need checks across several rows (who may confirm whom) and must delete data at the same time.
 - Clients can change only the group's `name` and an event's `title` and `date`. They can't set event status.
+- A trigger stops a client from removing or demoting a group's last owner (0.5c). As a result no client action can empty a group, so a creator can't reclaim a group everyone else has left. `photos.storage_key` is unique, so one row can't claim another member's original.
 - "Owner" means the group owner. Members can create events, but only the owner can change or delete them.
 - Joining a group by invite code isn't a client policy. It goes through a server route using the service role (task 1.1), because a non-member can't see the group.
 - RLS is tested with pgTAP (`supabase test db`), which the Supabase CLI already ships, so no extra tools are needed.

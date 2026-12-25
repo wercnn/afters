@@ -58,9 +58,10 @@ Primary key (`group_id`, `user_id`). `role` is `owner` or `member`. `joined_at`.
 |---|---|
 | id, event_id | |
 | uploader_id | set to null if the uploader is deleted (ADR-0012; revisited in 2.5) |
-| storage_key, thumb_key | object keys in R2 / local S3 (ADR-0006, ADR-0011) |
+| thumb_key | object key of the thumbnail (ADR-0006, ADR-0011) |
 | original_filename, mime_type, bytes, width, height | |
 | sha256 | unique per event, so exact duplicates are never stored twice |
+| storage_key | unique, so each row owns its object and deleting a row can't touch another member's original |
 | phash | perceptual hash (hex), used to find near-duplicates |
 | taken_at_local | EXIF wall-clock time, no zone |
 | taken_at_offset | EXIF offset in minutes east of UTC; null if absent |
@@ -104,6 +105,8 @@ Membership is checked by `SECURITY DEFINER` helpers in the `private` schema, whi
 | profiles | self + co-members | (trigger) | self; only `display_name`, `hidden_from_awards` | (cascade from auth) |
 | groups | members; creator only until the first member row exists | only `name`, `created_by = self` (invite code is generated) | owner; only `name` | owner |
 | group_members | members | creator adds self as owner of a group with no members yet | owner; only `role` | self (leave) or owner |
+
+A group always keeps at least one owner. The trigger `group_members_keep_an_owner` (migration `20261225020000_rls_hardening.sql`) stops a client from demoting or removing the last owner, so no client action can empty a group. Deleting a whole group or user is not blocked. Every FK that cascades or sets null on delete is indexed.
 | events | members | members; only `group_id, title, date, created_by = self` | owner; only `title`, `date` | owner |
 | event_attendees | members | self, if a member | — | self |
 | photos | members | members, `uploader_id = self`, key matches `events/<event_id>/originals/<name>[.ext]`; only the upload columns | — (worker) | uploader |
@@ -122,7 +125,7 @@ Column grants:
 - `jobs` and `user_face_profiles` have no grants at all for clients.
 - Joining a group by invite code goes through a server route that uses the service role (task 1.1).
 
-Tests: `supabase/tests/rls.test.sql` (pgTAP, run by `make test-db` as part of `make test`).
+Tests: `supabase/tests/rls.test.sql` and `supabase/tests/rls_hardening.test.sql` (pgTAP, run by `make test-db` as part of `make test`).
 
 ## Seed
 - Users: Alex (`11111111-…`, `alex@example.com`, owner) and Sam (`22222222-…`, `sam@example.com`, member).
