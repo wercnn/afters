@@ -47,3 +47,4 @@ note — flaky: signin.spec status locator matched Next's "Compiling…" indicat
 1.6f — Page changes keep the nav (shell-shaped skeleton instead of white "Loading…"), menu-only event list on phone — PR #41
 1.8a — Deploy infra: worker Dockerfile, with_prod_env (no value printing), make deploy-db (migrations pushed) and r2-cors, R2-safe boto3 checksums — PR #43
 1.8b — Live smoke test passes against https://afters-beta.vercel.app (sign-in, upload + CORS, worker thumbnail on Railway, download sha256); make signin-code for stage-1 owner sign-in; ADR-0020; worker memory on Railway 152 MB while processing, ~110 MB idle (owner read Metrics) — PR #44
+1.8d — "I already have a code" on the sign-in page (no email sent, works after a rate-limit error, code still verified); signin-code instructions updated — PR #45

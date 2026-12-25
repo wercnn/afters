@@ -4,7 +4,7 @@
 // After sign-in the user goes to ?next=<path> (same-origin paths only) or stays here.
 import { createBrowserClient } from "@supabase/ssr";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useState, type FormEvent } from "react";
+import { Suspense, useMemo, useRef, useState, type FormEvent } from "react";
 import { FilmStrip } from "@/components/film-strip";
 
 type Step = "email" | "code" | "name" | "done";
@@ -28,6 +28,9 @@ function SignIn() {
   const router = useRouter();
   const nextParam = useSearchParams().get("next");
   const [step, setStep] = useState<Step>("email");
+  // True when the code step was opened with "I already have a code", so no email was sent this time.
+  const [ownCode, setOwnCode] = useState(false);
+  const emailForm = useRef<HTMLFormElement>(null);
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
@@ -58,8 +61,19 @@ function SignIn() {
     run(async () => {
       const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
       if (error) throw error;
+      setOwnCode(false);
       setStep("code");
     });
+  };
+
+  // Go straight to the code boxes without sending an email (e.g. after "email rate limit exceeded", or with a
+  // code from `make signin-code`). verifyOtp still checks the code, so this skips nothing but the email.
+  const haveCode = () => {
+    if (!emailForm.current?.reportValidity()) return;
+    setError(null);
+    setCode("");
+    setOwnCode(true);
+    setStep("code");
   };
 
   const verify = (e: FormEvent) => {
@@ -98,6 +112,7 @@ function SignIn() {
       const { error } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
       if (error) throw error;
       setCode("");
+      setOwnCode(false);
     });
 
   return (
@@ -105,7 +120,7 @@ function SignIn() {
       <FilmStrip variant="tilted" blank={6} />
       <div className="flex flex-1 flex-col gap-4 px-4">
         {step === "email" && (
-          <form onSubmit={sendCode} className="flex flex-1 flex-col gap-3">
+          <form ref={emailForm} onSubmit={sendCode} className="flex flex-1 flex-col gap-3">
             <h1 className={h1}>What’s your email?</h1>
             <p className={lede}>We’ll send a 6-digit code. There’s no password to remember.</p>
             <div className="mt-auto flex flex-col gap-2">
@@ -113,13 +128,14 @@ function SignIn() {
               <input id="email" type="email" required autoComplete="email" placeholder="you@example.com" className={input}
                 value={email} onChange={(e) => setEmail(e.target.value)} />
               <button className="btn btn-primary w-full" disabled={busy}>Send me a code</button>
+              <button type="button" className={quiet} disabled={busy} onClick={haveCode}>I already have a code</button>
             </div>
           </form>
         )}
         {step === "code" && (
           <form onSubmit={verify} className="flex flex-1 flex-col gap-3">
-            <h1 className={h1}>Check your email</h1>
-            <p className={lede}>We sent a code to {email}. It can take a minute.</p>
+            <h1 className={h1}>{ownCode ? "Enter your code" : "Check your email"}</h1>
+            <p className={lede}>{ownCode ? `Type the 6-digit code for ${email}.` : `We sent a code to ${email}. It can take a minute.`}</p>
             <div className="mt-auto flex flex-col gap-2">
               <label htmlFor="code" className="font-semibold">6-digit code</label>
               <div className="relative focus-within:outline-3 focus-within:outline-offset-2 focus-within:outline-[#2f7bff]">
@@ -136,7 +152,7 @@ function SignIn() {
               </div>
               <button className="btn btn-primary w-full" disabled={busy}>Sign in</button>
               <button type="button" className={quiet} disabled={busy} onClick={resend}>Send a new code</button>
-              <button type="button" className={quiet} onClick={() => { setCode(""); setStep("email"); }}>Use a different email</button>
+              <button type="button" className={quiet} onClick={() => { setCode(""); setOwnCode(false); setStep("email"); }}>Use a different email</button>
             </div>
           </form>
         )}
