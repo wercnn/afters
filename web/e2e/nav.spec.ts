@@ -27,7 +27,7 @@ test("sidebar, chips and the slide-in menu move between events", async ({ page }
     await page.getByRole("button", { name: "Join The Regulars" }).click();
     await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
     ids.push(await createEvent(page, older, "2031-01-05"));
-    await page.getByRole("link", { name: "The Regulars" }).click();
+    await page.getByRole("link", { name: "New event" }).click() // the shell has no group link; this lands on the group page;
     ids.push(await createEvent(page, newer, "2031-02-06"));
 
     // Desktop: sidebar lists both, newest first, the current one is marked.
