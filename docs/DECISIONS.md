@@ -15,6 +15,6 @@ Links go both ways: each record lists the tasks and PRs it affected, and each PR
 | ADR-0008 | Worker on Railway Hobby with lazy model loading | accepted | 1.4, 1.8, 2.1 | | worker.md |
 | ADR-0009 | Keep all face data for now; revisit before a second group | accepted | 2.1, 2.2 | | auth-and-privacy.md |
 | ADR-0010 | Opus reviews risky PRs, Sonnet reviews small ones | accepted | all | | CLAUDE.md |
-| ADR-0011 | Local dev S3 = Supabase local storage S3 endpoint (not MinIO) | accepted | 0.1 | | architecture.md, worker.md |
+| ADR-0011 | Local dev S3 = Supabase local storage S3 endpoint (not MinIO) | accepted | 0.1 | #1 | architecture.md, worker.md |
 
 Status values: proposed, accepted, superseded by ADR-XXXX.
