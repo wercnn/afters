@@ -16,3 +16,6 @@ web/test-results/
 web/playwright-report/
 web/coverage/
 *.tsbuildinfo
+
+# Temporary git worktrees made by parallel agents
+.claude/worktrees/

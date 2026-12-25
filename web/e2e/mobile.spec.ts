@@ -117,7 +117,7 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
     }
 
     await page.getByRole("img", { name: "one.png" }).click();
-    // Mia is the signed-in uploader, so the viewer says "you"; other people's names are checked in viewer.spec.
+    // Mia is the signed-in uploader, so the viewer says "you".
     await expect(page.getByRole("dialog").getByText("Uploaded by you")).toBeVisible();
     expect(await pageWidth(page)).toBeLessThanOrEqual(390);
     await page.keyboard.press("Escape");
