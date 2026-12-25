@@ -33,7 +33,7 @@ It's used by one friend group first. The data model must still support many grou
 1. `git switch main && git pull`. Pick the first unchecked task in PLAN.md. If it's **[YOU]**, stop (see Stop conditions).
 2. `git switch -c task/<id>-<short-name>` (e.g. `task/1.4-worker-loop`).
 3. Implement: delegate to `implementer`, or do it yourself if tagged `{opus}`.
-4. Run the acceptance check and `make test` locally.
+4. Run the acceptance check and `make test` locally. **Self-check before the PR:** go through your own diff against the "Edge cases" list, the acceptance check and the docs rules (steps 5–7), and fix what you find.
 5. **Decisions:** if a real choice was made (a library picked, a schema shape, a threshold, a trade-off, a deviation from the plan), write `docs/decisions/NNNN-<slug>.md` from the template and add a row to `docs/DECISIONS.md`. If no real choice was made, write no decision record.
 6. **Docs:** update the topic doc(s) the change affects (`docs/architecture.md`, `docs/data-model.md`, `docs/worker.md`, `docs/auth-and-privacy.md`, `docs/awards.md`, `docs/eval.md`), referencing decisions by ID. Any migration change must update `docs/data-model.md` in the same PR.
 7. Tick the task in PLAN.md and add one line to PROGRESS.md (`<id> — <what> — PR #n`).
@@ -47,8 +47,8 @@ It's used by one friend group first. The data model must still support many grou
    ```
    (`Decisions: none` if none.) Several commits per branch are fine; PRs are squash-merged.
 9. `git push -u origin HEAD`, then `gh pr create` using `.github/pull_request_template.md`, title `[<id>] <short description>`.
-10. Delegate to the right reviewer with the PR number.
-11. If the verdict is **CHANGES**: send the comments to the implementer (or fix them yourself for `{opus}` tasks), push, re-review. Max 2 fix rounds, then stop (NEEDS_YOU.md).
+10. Delegate to the right reviewer with the PR number. **Docs-only PRs** (only `docs/`, PLAN.md, PROGRESS.md, NEEDS_YOU.md or YOUR_CHECKLIST.md) get one `reviewer-light` pass, and non-blocking comments get no second round. Anything touching code, config, auth, the database or CLAUDE.md keeps the normal review.
+11. If the verdict is **CHANGES**: send the comments to the implementer (or fix them yourself for `{opus}` tasks), push, re-review. Max 2 fix rounds, then stop (NEEDS_YOU.md). Note each round's reason in a few words in the task's PROGRESS.md line (`fix round: <reason>`), so repeated causes show up.
 12. If the verdict is **APPROVE** and `gh pr checks` is all green: with `AUTO_MERGE=true`, `gh pr merge --squash --delete-branch`. With `false`, stop and list the PR in NEEDS_YOU.md.
 13. Next task.
 
