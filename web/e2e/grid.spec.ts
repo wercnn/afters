@@ -117,8 +117,7 @@ test("frame numbers follow upload order and never shift; newest is shown first; 
   await admin.storage.createBucket(process.env.S3_BUCKET!);
 
   await signIn(page, `e2e-frames-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
-  await page.getByLabel("What should friends call you?").fill("Fran");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await finishProfile(page, "Fran");
   await page.getByRole("button", { name: "Join The Regulars" }).click();
   await page.getByLabel("Title").fill(`Frames night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-22");
