@@ -32,8 +32,11 @@ def main() -> int:
         print(f"missing in .env.production: {', '.join(missing)}", file=sys.stderr)
         return 2
     filled = [re.sub(r"\{([A-Z0-9_]+)\}", lambda m: values[m.group(1)], a) for a in args]
-    # Production values override anything inherited (e.g. local .env vars exported by make).
-    env = {**os.environ, **values}
+    # Drop app settings inherited from the local .env (make exports them), so a key missing from
+    # .env.production fails loudly instead of silently pointing at local services.
+    app_prefixes = ("S3_", "SUPABASE_", "DATABASE_URL", "PUBLIC_APP_URL", "NEXT_PUBLIC_", "SMOKE_TEST_EMAIL")
+    inherited = {k: v for k, v in os.environ.items() if not k.startswith(app_prefixes)}
+    env = {**inherited, **values}
     return subprocess.run(filled, env=env, cwd=ROOT).returncode
 
 

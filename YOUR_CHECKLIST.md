@@ -29,7 +29,7 @@ Two stages, so you can deploy before picking the product name. NEEDS_YOU.md has 
 - [ ] For the smoke test, use the email you signed up to Supabase with.
 - [ ] Say "continue".
 
-**Stage 2, once you've picked the name (~20 min), when Claude stops at 1.8c:**
+**Stage 2, once you've picked the name (~20 min), when Claude stops at 1.8b:**
 - [ ] **Cloudflare:** buy the domain (Registrar).
 - [ ] **Email (Resend or Brevo, free tier):** create an account and verify the domain (add its DNS records in Cloudflare). Then in Supabase → Authentication → SMTP Settings, enable custom SMTP with its details, and raise the email rate limit to 30/hour.
 - [ ] **Vercel:** add the domain.

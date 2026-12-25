@@ -1,0 +1,6 @@
+# Only pyproject.toml, uv.lock and app/ are needed in the image.
+.venv
+**/__pycache__
+.pytest_cache
+tests
+fixtures
