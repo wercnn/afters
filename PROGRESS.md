@@ -10,3 +10,4 @@
 0.5c — RLS hardening: last-owner guard, unique photo storage_key, FK indexes, 12 more pgTAP tests (47 total) — PR #7
 1.1a — Sign-in: email + 6-digit code, display name on first sign-in, session proxy — PR #8
 1.1b — Joining: /join/<code> via service-role code check, group page with members, e2e incl. invalid code and non-member 404 — PR #9
+1.2 — Events + attendance: group page lists/creates events, event page with "I was there" toggle, e2e — PR #10
