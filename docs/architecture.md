@@ -33,6 +33,9 @@ flowchart LR
 ## Local development
 `make env` writes `.env` from `supabase status`. `make dev` starts Supabase, which includes the local S3 endpoint, then the web dev server and the worker. `make test` runs Vitest, Playwright and pytest.
 
+## CI
+`.github/workflows/ci.yml` runs one job, `test`, on every PR and on every push to main. It starts Supabase (local S3 included), writes `.env` with `scripts/make-env.sh`, then runs `make install` and `make test`.
+
 ## Development workflow
 Each task gets one PR. Sonnet implements most tasks, and Opus orchestrates and implements `{opus}` tasks (ADR-0005). Opus reviews risky PRs and Sonnet reviews the rest (ADR-0010). See CLAUDE.md.
 
