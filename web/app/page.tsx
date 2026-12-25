@@ -15,7 +15,7 @@ async function startGroup(formData: FormData) {
   if (!user) redirect("/signin");
   const name = String(formData.get("name") ?? "").trim();
   if (name.length < 1 || name.length > 60) back("name");
-  // Owner's choice: anyone signed in may start a group for now. PLAN 1.8f restricts this in the database.
+  // Only users on the allow-list get here with success: the groups insert policy refuses others (ADR-0021).
   // Both inserts are allowed by RLS (ADR-0013). The creator can read their own empty group, so .select() works.
   const { data: group, error } = await supabase
     .from("groups").insert({ name, created_by: user.id }).select("id").single();
@@ -66,6 +66,22 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
             </li>
           ))}
         </ul>
+      </main>
+    );
+  }
+
+  // Only users on the allow-list may start groups (ADR-0021). The database enforces it; this just shows the
+  // right screen. Everyone else joins through a friend's invite link.
+  const { data: canCreate } = await supabase.rpc("can_create_groups");
+  if (!canCreate) {
+    return (
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 pb-6">
+        <FilmStrip variant="tilted" blank={6} />
+        <div className="flex flex-1 flex-col gap-3 px-4">
+          <h1 className="text-[40px] leading-[1.05] font-bold">You’re not in a group yet</h1>
+          <p className="text-ink-2">Ask a friend for their group’s invite link. Opening it lets you join.</p>
+          <p className="text-[15px] text-ink-2">Signed in as {displayName}</p>
+        </div>
       </main>
     );
   }
