@@ -65,7 +65,8 @@ async function requestZip(eventId: string) {
 // Only the uploader may delete. The row is deleted as the user, so the RLS policy "photos: uploader deletes"
 // is the authoritative check (ADR-0013). Then, with the service role: photos that were near-duplicates of this
 // one are re-evaluated (the FK has already nulled duplicate_of; the earliest becomes ready, the rest point at
-// it, ADR-0016), and the storage objects and the event's zips are removed (ADR-0018). Storage errors are only
+// it, ADR-0016), a zip rebuild is queued if one is in flight, and the storage objects and the event's zips are
+// removed (ADR-0018). Storage errors are only
 // logged: the row is already gone and orphaned objects are acceptable (ADR-0014).
 async function deletePhoto(eventId: string, photoId: string) {
   "use server";
@@ -78,12 +79,14 @@ async function deletePhoto(eventId: string, photoId: string) {
   if (photo.uploader_id !== user.id) redirect(`/events/${eventId}`);
 
   const admin = supabaseAdmin();
-  const { data: dups } = await admin.from("photos").select("id").eq("duplicate_of", photoId)
-    .eq("status", "duplicate").order("created_at").order("id");
   const { data: gone } = await supabase.from("photos").delete().eq("id", photoId).select("id");
   if (!gone?.length) redirect(`/events/${eventId}`);
 
-  const [earliest, ...rest] = (dups ?? []).map((d) => d.id as string);
+  // The FK has just nulled duplicate_of on photos that pointed here. Reading after the delete means a duplicate
+  // marked between a pre-read and the delete can't be stranded. `duplicate` with no target only arises this way.
+  const { data: orphans } = await admin.from("photos").select("id").eq("event_id", eventId)
+    .eq("status", "duplicate").is("duplicate_of", null).order("created_at").order("id");
+  const [earliest, ...rest] = (orphans ?? []).map((d) => d.id as string);
   if (earliest) {
     const { error: e1 } = await admin.from("photos").update({ status: "ready", duplicate_of: null }).eq("id", earliest);
     if (e1) console.error("duplicate re-evaluation failed", e1.message);
@@ -91,6 +94,16 @@ async function deletePhoto(eventId: string, photoId: string) {
       const { error: e2 } = await admin.from("photos").update({ duplicate_of: earliest }).in("id", rest);
       if (e2) console.error("duplicate re-pointing failed", e2.message);
     }
+  }
+
+  // A build_zip already in flight may have read this photo and will upload a zip containing it. Queue a fresh
+  // build (no "not while pending" dedupe): it runs after the in-flight one, sees only the remaining photos, and
+  // its cleanup deletes the stale zip. Until it is done, the download route serves nothing (ADR-0018).
+  const { data: live } = await admin.from("jobs").select("id").eq("type", "build_zip")
+    .in("status", ["queued", "running"]).eq("payload->>event_id", eventId).limit(1);
+  if ((live ?? []).length > 0) {
+    const { error } = await admin.from("jobs").insert({ type: "build_zip", payload: { event_id: eventId } });
+    if (error) console.error("zip rebuild enqueue failed", error.message);
   }
 
   const results = await Promise.allSettled([

@@ -120,6 +120,22 @@ test("uploader deletes a photo: row, original, thumbnail and zips go; its duplic
     expect(await exists(first.thumb_key!)).toBe(false);
     expect(await zipKeys(eventId)).toEqual([]);
     expect(await exists(second.storage_key)).toBe(true);
+
+    // Race: a build_zip was running when a photo is deleted. A fake running job stands in for it.
+    const { data: fake } = await admin.from("jobs").insert({ type: "build_zip", status: "running", payload: { event_id: eventId } })
+      .select("id").single();
+    await page.getByRole("img", { name: "second.png" }).click();
+    await page.getByRole("button", { name: "Delete photo" }).click();
+    await page.getByRole("button", { name: "Really delete?" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page.getByRole("img", { name: "second.png" })).toBeHidden();
+    // Keep the new job away from the real worker so it stays pending for the assertions.
+    const { data: fresh } = await admin.from("jobs").update({ run_after: new Date(Date.now() + 3_600_000).toISOString() })
+      .eq("type", "build_zip").eq("status", "queued").eq("payload->>event_id", eventId).select("id, status");
+    expect(fresh).toHaveLength(1);
+    expect(fresh![0].id).toBeGreaterThan(fake!.id);
+    const res = await page.request.get(`/api/events/${eventId}/zip`, { maxRedirects: 0 });
+    expect(res.status()).toBe(404);
   } finally {
     await other.close();
     const { data: left } = await admin.from("photos").select("id, storage_key, thumb_key").eq("event_id", eventId);
