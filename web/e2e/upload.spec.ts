@@ -1,5 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
+import { rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { signIn, waitForCodeTemplate } from "./helpers";
 
@@ -81,6 +84,51 @@ test("uploads originals, skips duplicates, queues one job per photo, rejects vid
     const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
     const all = (left ?? []).map((p) => p.id);
     if (all.length) await admin.from("jobs").delete().in("payload->>photo_id", all);
+    await admin.from("events").delete().eq("id", eventId);
+  }
+});
+
+test("hardening: bad UUID, oversized file, storage_key clash", async ({ page }) => {
+  await signIn(page, `e2e-harden-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await page.getByLabel("What should friends call you?").fill("Hana");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Join The Regulars" }).click();
+
+  await page.getByLabel("Title").fill(`Harden night ${Date.now()}`);
+  await page.getByLabel("Date").fill("2026-12-21");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  const eventId = page.url().split("/").pop()!;
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  try {
+    const bad = await page.request.post("/api/uploads/prepare", { data: { eventId: "not-a-uuid", files: [] } });
+    expect(bad.status()).toBe(400);
+
+    // Oversized: rejected in the UI, and no prepare request is made.
+    let prepared = 0;
+    page.on("request", (r) => { if (r.url().includes("/api/uploads/prepare")) prepared++; });
+    const huge = join(tmpdir(), `huge-${Date.now()}.png`);
+    writeFileSync(huge, Buffer.alloc(51 * 1024 * 1024));
+    try { await page.getByLabel("Choose photos").setInputFiles(huge); } finally { rmSync(huge, { force: true }); }
+    await expect(page.getByText(/Too large \(max 50 MB\)/)).toBeVisible();
+    expect(prepared).toBe(0);
+
+    // Same storage_key, different sha256: the second complete is a conflict, not "skipped".
+    const buf = png(1, 2, 3);
+    const desc = { name: "k.png", type: "image/png", bytes: buf.length };
+    const sha1 = "1".repeat(64), sha2 = "2".repeat(64);
+    const prep = await page.request.post("/api/uploads/prepare", { data: { eventId, files: [{ ...desc, sha256: sha1 }] } });
+    const { key, url } = (await prep.json()).results[0];
+    const put = await page.request.put(url, { data: buf, headers: { "Content-Type": "image/png" } });
+    expect(put.ok()).toBe(true);
+    const first = await page.request.post("/api/uploads/complete", { data: { ...desc, eventId, key, sha256: sha1 } });
+    expect((await first.json()).status).toBe("done");
+    const second = await page.request.post("/api/uploads/complete", { data: { ...desc, eventId, key, sha256: sha2 } });
+    expect(second.status()).toBe(409);
+  } finally {
+    const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
+    const ids = (left ?? []).map((p) => p.id);
+    if (ids.length) await admin.from("jobs").delete().in("payload->>photo_id", ids);
     await admin.from("events").delete().eq("id", eventId);
   }
 });

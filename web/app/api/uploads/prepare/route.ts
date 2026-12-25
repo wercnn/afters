@@ -3,12 +3,12 @@
 import { randomUUID } from "node:crypto";
 import { presignPut } from "@/lib/storage";
 import { supabaseForUser } from "@/lib/supabase-server";
-import { extensionFor, isFileDesc, validateFile } from "@/lib/upload-rules";
+import { extensionFor, isFileDesc, isUuid, validateFile } from "@/lib/upload-rules";
 
 
 export async function POST(req: Request) {
   const body = (await req.json().catch(() => null)) as { eventId?: unknown; files?: unknown } | null;
-  if (!body || typeof body !== "object" || typeof body.eventId !== "string" || !Array.isArray(body.files) || body.files.length > 200
+  if (!body || typeof body !== "object" || !isUuid(body.eventId) || !Array.isArray(body.files) || body.files.length > 200
     || !body.files.every(isFileDesc)) {
     return Response.json({ error: "Bad request" }, { status: 400 });
   }
