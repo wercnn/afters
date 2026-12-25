@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { presignThumb } from "@/lib/storage";
+import { headObject, presignThumb } from "@/lib/storage";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
-import { Grid, type GridPhoto } from "./grid";
+import { Grid, type GridPhoto, type ZipState } from "./grid";
 import { Uploader } from "./uploader";
 
 // Many-to-one embed: PostgREST returns one profile object (untyped client infers an array).
@@ -48,6 +48,33 @@ async function retryPhoto(eventId: string, photoId: string) {
   redirect(`/events/${eventId}`);
 }
 
+// Any group member may ask for a zip. Visibility is checked as the user (RLS); the job insert needs the
+// service role. Nothing is enqueued while a build_zip job for this event is queued or running (ADR-0018).
+async function requestZip(eventId: string) {
+  "use server";
+  const supabase = await supabaseForUser();
+  const { data: seen } = await supabase.from("events").select("id").eq("id", eventId).maybeSingle();
+  if (!seen) notFound();
+  const admin = supabaseAdmin();
+  const { data: live } = await admin.from("jobs").select("id").eq("type", "build_zip")
+    .in("status", ["queued", "running"]).eq("payload->>event_id", eventId).limit(1);
+  if ((live ?? []).length === 0) await admin.from("jobs").insert({ type: "build_zip", payload: { event_id: eventId } });
+  redirect(`/events/${eventId}`);
+}
+
+// Latest build_zip job decides: pending means preparing; done with the zip present in storage means ready.
+async function zipState(eventId: string): Promise<ZipState> {
+  const { data: jobs } = await supabaseAdmin().from("jobs").select("id, status, updated_at")
+    .eq("type", "build_zip").eq("payload->>event_id", eventId).order("id", { ascending: false }).limit(1);
+  const job = jobs?.[0];
+  if (!job) return { state: "none" };
+  if (job.status === "queued" || job.status === "running") return { state: "preparing" };
+  if (job.status === "done" && (await headObject(`events/${eventId}/zips/${job.id}.zip`)) !== null) {
+    return { state: "ready", at: job.updated_at };
+  }
+  return { state: "none" };
+}
+
 async function Event({ params, searchParams }: {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ error?: string }>;
@@ -85,6 +112,8 @@ async function Event({ params, searchParams }: {
       ? await presignThumb(p.thumb_key) : null,
   })));
 
+  const zip = await zipState(id);
+
   return (
     <>
       <h1 className="text-2xl font-semibold">{event.title}</h1>
@@ -110,7 +139,7 @@ async function Event({ params, searchParams }: {
         )}
       </section>
       <Uploader eventId={id} />
-      <Grid photos={photos} retry={retryPhoto.bind(null, id)} />
+      <Grid photos={photos} retry={retryPhoto.bind(null, id)} zip={zip} requestZip={requestZip.bind(null, id)} eventId={id} />
     </>
   );
 }

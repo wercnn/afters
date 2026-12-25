@@ -6,15 +6,21 @@ import { useEffect, useRef, useState } from "react";
 
 export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; createdAt: string };
 
+export type ZipState = { state: "none" | "preparing" } | { state: "ready"; at: string };
+
 const REFRESH_MS = 3000;
 const STUCK_AFTER_MS = 2 * 60 * 1000; // show "Stuck? Retry" only after this long in processing (ADR-0017)
 
-export function Grid({ photos, retry }: { photos: GridPhoto[]; retry: (photoId: string) => Promise<void> }) {
+export function Grid({ photos, retry, zip, requestZip, eventId }: {
+  photos: GridPhoto[]; retry: (photoId: string) => Promise<void>;
+  zip: ZipState; requestZip: () => Promise<void>; eventId: string;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState<GridPhoto | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [now, setNow] = useState(() => Date.now());
-  const busy = photos.some((p) => p.status === "processing");
+  const busy = photos.some((p) => p.status === "processing") || zip.state === "preparing";
+  const hasReady = photos.some((p) => p.status === "ready");
 
   useEffect(() => {
     if (!busy) return;
@@ -33,6 +39,20 @@ export function Grid({ photos, retry }: { photos: GridPhoto[]; retry: (photoId: 
   return (
     <section aria-labelledby="photos">
       <h2 id="photos" className="mb-2 font-medium">Photos</h2>
+      <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+        {!hasReady ? (
+          <p className="text-zinc-500">Nothing to download yet</p>
+        ) : zip.state === "preparing" ? (
+          <p role="status" className="text-zinc-500">Preparing zip…</p>
+        ) : zip.state === "ready" ? (
+          <>
+            <a href={`/api/events/${eventId}/zip`} className="rounded bg-zinc-900 px-3 py-2 text-white">Download all (zip)</a>
+            <form action={requestZip}><button className="underline">Make a new zip</button></form>
+          </>
+        ) : (
+          <form action={requestZip}><button className="rounded bg-zinc-900 px-3 py-2 text-white">Download all</button></form>
+        )}
+      </div>
       {photos.length === 0 ? (
         <p className="text-zinc-500">No photos yet</p>
       ) : (
