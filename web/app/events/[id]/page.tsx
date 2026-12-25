@@ -157,11 +157,20 @@ async function Event({ params, searchParams }: {
     .neq("status", "duplicate")
     .order("created_at", { ascending: false });
   // Many-to-one embed again; a deleted uploader has no profile, so the name falls back to "Someone".
+  // "Stuck?" is measured from when processing started: the latest process_photo job per processing photo.
+  const processingIds = (rows ?? []).filter((p) => p.status === "processing").map((p) => p.id as string);
+  const since = new Map<string, string>();
+  if (processingIds.length > 0) {
+    const { data: jobs } = await supabaseAdmin().from("jobs").select("payload, created_at")
+      .eq("type", "process_photo").in("payload->>photo_id", processingIds).order("created_at");
+    for (const j of jobs ?? []) since.set((j.payload as { photo_id: string }).photo_id, j.created_at as string); // later wins
+  }
   const photos: GridPhoto[] = await Promise.all((rows ?? []).map(async (p) => ({
     id: p.id,
     status: p.status,
     name: p.original_filename,
     createdAt: p.created_at,
+    processingSince: since.get(p.id) ?? null,
     uploaderId: p.uploader_id,
     uploaderName: (p.profiles as unknown as { display_name: string | null } | null)?.display_name || "Someone",
     thumbUrl: p.status === "ready" && p.thumb_key

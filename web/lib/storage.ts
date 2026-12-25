@@ -1,6 +1,7 @@
 // The only S3 client in web (ADR-0006, ADR-0011): Cloudflare R2 in production, Supabase local storage in dev.
 // Same env vars as worker/app/storage.py. Server-only, like supabase-server.ts.
 import "server-only";
+import { contentDispositionFor } from "./upload-rules";
 if (typeof window !== "undefined") throw new Error("storage.ts must not be imported in the browser");
 import {
   DeleteObjectCommand, DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client,
@@ -50,12 +51,7 @@ export async function headObject(key: string): Promise<number | null> {
 
 /** Presigned GET. With downloadName the browser saves the object under that name (attachment). */
 export function presignGet(key: string, opts: { expiresIn: number; downloadName?: string; signingDate?: Date }): Promise<string> {
-  let disposition: string | undefined;
-  if (opts.downloadName) {
-    const ascii = opts.downloadName.replace(/[^\x20-\x7e]/g, "_").replace(/["\\%;]/g, "_");
-    const encoded = encodeURIComponent(opts.downloadName).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-    disposition = `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
-  }
+  const disposition = opts.downloadName === undefined ? undefined : contentDispositionFor(opts.downloadName);
   const cmd = new GetObjectCommand({
     Bucket: process.env.S3_BUCKET!, Key: key, ResponseContentDisposition: disposition,
   });
