@@ -39,7 +39,9 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
   const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
   await admin.storage.createBucket(process.env.S3_BUCKET!);
 
+  // Wait for the content (not the Suspense "Loading…"), so the width check and screenshots see the real page.
   await page.goto("/signin");
+  await expect(page.getByLabel("Email")).toBeVisible();
   expect(await pageWidth(page)).toBeLessThanOrEqual(390);
   if (process.env.UPDATE_SCREENSHOTS === "1") {
     await page.screenshot({ path: "../docs/screenshots/signin-mobile-390.png", fullPage: true });
@@ -48,9 +50,13 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
     await page.setViewportSize({ width: 390, height: 844 });
   }
   await page.goto("/join/seedinvite01");
+  await expect(page.getByRole("heading", { name: "Join The Regulars" })).toBeVisible();
   expect(await pageWidth(page)).toBeLessThanOrEqual(390);
   if (process.env.UPDATE_SCREENSHOTS === "1") {
     await page.screenshot({ path: "../docs/screenshots/join-mobile-390.png", fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.screenshot({ path: "../docs/screenshots/join-desktop-1280.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
   }
 
   await signIn(page, `e2e-mobile-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
@@ -66,9 +72,19 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
   const eventId = page.url().split("/").pop()!;
 
   try {
-    await expect(page.locator("main").getByText("No photos yet")).toBeVisible();
+    await expect(page.locator("header").getByText("No photos yet")).toBeVisible();
+    const who = page.getByRole("region", { name: "Who was there" });
+    await expect(page.getByRole("button", { name: "+ I was there too" })).toBeVisible();
+    await expect(who).toHaveCount(0);
+
+    // One upload: Mia is in Who was there without marking, and neither attendance link is offered.
+    await page.getByLabel("Choose photos").setInputFiles([{ name: "one.png", mimeType: "image/png", buffer: png(240, 40, 80) }]);
+    await expect(page.locator("header").getByText("1 photo from 1 person")).toBeVisible({ timeout: 60_000 });
+    await expect(who).toContainText("Mia");
+    await expect(page.getByRole("button", { name: "+ I was there too" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "I wasn't there" })).toHaveCount(0);
+
     await page.getByLabel("Choose photos").setInputFiles([
-      { name: "one.png", mimeType: "image/png", buffer: png(240, 40, 80) },
       { name: "two.png", mimeType: "image/png", buffer: png(30, 200, 120) },
       { name: "three.png", mimeType: "image/png", buffer: png(60, 90, 250) },
     ]);
@@ -76,6 +92,16 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
       await expect(page.getByRole("img", { name: n })).toBeVisible({ timeout: 60_000 });
     }
     await expect(page.getByText("by Mia")).toHaveCount(3);
+    await expect(page.locator("header").getByText("3 photos from 1 person")).toBeVisible();
+
+    // The pinned bar is visible and the last tile isn't hidden behind it.
+    const bar = page.getByTestId("event-actions");
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Upload photos" })).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const tile = (await page.getByRole("region", { name: "Photos" }).locator("li[data-status]").last().boundingBox())!;
+    const barBox = (await bar.boundingBox())!;
+    expect(tile.y + tile.height).toBeLessThanOrEqual(barBox.y);
     expect(await pageWidth(page)).toBeLessThanOrEqual(390);
 
     if (process.env.UPDATE_SCREENSHOTS === "1") {

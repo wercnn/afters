@@ -113,11 +113,11 @@ export function Uploader({ eventId }: { eventId: string }) {
   })[i.status];
 
   return (
-    <section aria-labelledby="upload" className="flex flex-col gap-2">
-      <h2 id="upload" className="font-medium">Add photos</h2>
+    <div className="flex flex-col gap-2">
+      {/* Hidden; the "Upload photos" buttons in the header open it. */}
       <input
-        type="file" multiple accept="image/*,.heic,.heif" aria-label="Choose photos"
-        className="min-h-11 w-full text-base"
+        id="photo-input" type="file" multiple accept="image/*,.heic,.heif" aria-label="Choose photos"
+        className="sr-only" tabIndex={-1}
         onChange={(e) => void onPick(e.currentTarget)}
       />
       {items.length > 0 && (
@@ -135,6 +135,6 @@ export function Uploader({ eventId }: { eventId: string }) {
           ))}
         </ul>
       )}
-    </section>
+    </div>
   );
 }

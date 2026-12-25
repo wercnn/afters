@@ -37,3 +37,5 @@ note — flaky: signin.spec status locator matched Next's "Compiling…" indicat
 1.6e1a — Contact-sheet design docs + ADR-0019, tokens, Barlow Condensed + VT323, button styles, desktop screenshot — PR #31
 1.6e1b — FilmStrip component (holes, frame numbers, tilted/blank, FILM_GRID plain grid), frame numbering helper — PR #32
 1.6e2 — Navigation: desktop sidebar, phone top bar + event chips, slide-in menu (Escape/overlay/focus return), nav e2e — PR #33
+1.6e3 — Event header (title sizes, VT323 date stamp, photo/people count), Who was there = uploaders ∪ attendees, quiet attendance link, pinned phone actions — PR #34
+1.6e7a — Invite + group pages (tilted blank strip, first-night-out form, members, Copy invite link), finishProfile e2e helper — PR #35
