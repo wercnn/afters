@@ -109,7 +109,7 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
     *Check:* e2e: an uploader appears without marking; "+ I was there too" shows only for someone with no photos and not marked; "I wasn't there" removes the mark; pinned bar doesn't cover the last photos.
   - [x] **1.6e4 Photo grid + states.** Grid in film strips (3 / 4 / 5 per strip) or plain when `FILM_GRID` is false; frame numbers by upload order; Processing, Failed (pen circle + word), "Taking a while / Stuck?", empty event ("Nobody’s developed this one").
     *Check:* e2e: states render with their words; numbering stable when a new photo arrives; unit/e2e for the plain grid with `FILM_GRID=false`.
-  - [ ] **1.6e5 Photo viewer.** Black viewer with holes, "9 of 48", uploader and time taken, white "Download original", "Delete photo" → "Really delete?" + "Keep it", arrow keys and Escape.
+  - [x] **1.6e5 Photo viewer.** Black viewer with holes, "9 of 48", uploader and time taken, white "Download original", "Delete photo" → "Really delete?" + "Keep it", arrow keys and Escape.
     *Check:* e2e: arrows move between photos and the counter updates; Escape closes; delete flow still works; Keep it cancels.
   - [x] **1.6e6 Upload list + Download all.** Full-screen uploader on phone, 400 px bottom-right panel on desktop, overall progress, per-file rows with preview (grey fallback), "Done", "Skipped, already uploaded", "Failed" + "Retry", videos "Not added, photos only"; Download all states "Making zip" (disabled, "You can leave this page"), "Download all (zip)", failed "The zip didn’t finish. Your photos are fine." + "Try again".
     *Check:* upload, zip and delete specs pass with the new wording.

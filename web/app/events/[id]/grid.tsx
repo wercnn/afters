@@ -1,13 +1,14 @@
 "use client";
-// Thumbnail grid with lightbox and retry. Thumbnails are presigned on the server (see docs/architecture.md,
+// Thumbnail grid with viewer and retry. Thumbnails are presigned on the server (see docs/architecture.md,
 // "Viewing and downloading"). While anything is processing, the page re-fetches every 3 s.
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { FilmStrip } from "@/components/film-strip";
+import { Viewer } from "./viewer";
 import { frameNumbers, newestFirst } from "@/lib/frames";
 
-export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; createdAt: string; processingSince: string | null; uploaderId: string; uploaderName: string };
+export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; createdAt: string; processingSince: string | null; uploaderId: string; uploaderName: string; takenAt: string | null };
 
 export type ZipState = { state: "none" | "preparing" | "failed" } | { state: "ready"; at: string };
 
@@ -23,20 +24,21 @@ export function SubmitButton({ className, children }: { className: string; child
 const tile = "relative flex h-full w-full flex-col items-center justify-center gap-1 p-1 text-center";
 const whiteBtn = "min-h-11 bg-white px-3 text-sm font-semibold text-ink";
 
-export function Grid({ photos, groupName, retry, zip, currentUserId, deletePhoto }: {
-  photos: GridPhoto[]; groupName: string; retry: (photoId: string) => Promise<void>;
+export function Grid({ photos, groupName, eventTitle, retry, zip, currentUserId, deletePhoto }: {
+  photos: GridPhoto[]; groupName: string; eventTitle: string; retry: (photoId: string) => Promise<void>;
   zip: ZipState;
   currentUserId: string; deletePhoto: (photoId: string) => Promise<void>;
 }) {
   const router = useRouter();
   const numbers = frameNumbers(photos);
   const shown = newestFirst(photos);
-  const [openRaw, setOpenRaw] = useState<GridPhoto | null>(null);
-  // If the open photo was deleted (the page re-rendered without it), the lightbox closes by itself.
-  const open = openRaw && photos.some((p) => p.id === openRaw.id) ? openRaw : null;
-  const setOpen = (p: GridPhoto | null) => { setOpenRaw(p); setConfirming(false); };
-  const [confirming, setConfirming] = useState(false);
-  const closeRef = useRef<HTMLButtonElement>(null);
+  // The viewer steps through the photos that have an image, in grid order.
+  const viewable = shown.filter((p) => p.status === "ready" && p.thumbUrl);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+  // If the open photo was deleted (the page re-rendered without it), the viewer closes by itself.
+  const openIndex = viewable.findIndex((p) => p.id === openId);
+  const open = openIndex >= 0;
   // null until mounted, so the server render and the first client render agree (no "Stuck?" yet).
   const [now, setNow] = useState<number | null>(null);
   const busy = photos.some((p) => p.status === "processing") || zip.state === "preparing";
@@ -51,14 +53,6 @@ export function Grid({ photos, groupName, retry, zip, currentUserId, deletePhoto
     const t = setInterval(() => { router.refresh(); setNow(Date.now()); }, REFRESH_MS);
     return () => clearInterval(t);
   }, [busy, router]);
-
-  useEffect(() => {
-    if (!open) return;
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open]);
 
   return (
     <section aria-label="Photos">
@@ -75,7 +69,7 @@ export function Grid({ photos, groupName, retry, zip, currentUserId, deletePhoto
           children: (
             <div data-status={p.status} className="h-full w-full">
               {p.status === "ready" && p.thumbUrl ? (
-                <button type="button" className="h-full w-full" onClick={() => setOpen(p)}>
+                <button type="button" className="h-full w-full" onClick={(e) => { openerRef.current = e.currentTarget; setOpenId(p.id); }}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL; no image optimizer for it */}
                   <img src={p.thumbUrl} alt={`${p.name ?? "Photo"}, by ${p.uploaderName}`} className="h-full w-full object-cover" />
                 </button>
@@ -109,25 +103,8 @@ export function Grid({ photos, groupName, retry, zip, currentUserId, deletePhoto
         }))} />
       )}
       {open && (
-        <div role="dialog" aria-modal="true" aria-label="Photo" className="fixed inset-0 z-10 flex flex-col items-center justify-center gap-3 overflow-y-auto bg-black/80 p-4"
-          onClick={(e) => e.target === e.currentTarget && setOpen(null)}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL */}
-          <img src={open.thumbUrl!} alt={open.name ?? "Photo"} className="max-h-[65vh] max-w-full object-contain" />
-          <p className="text-sm text-white">by {open.uploaderName}</p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <a href={`/api/photos/${open.id}/download`} className="btn bg-white text-ink">Download original</a>
-            {open.uploaderId === currentUserId && (
-              confirming ? (
-                <form action={deletePhoto.bind(null, open.id)}>
-                  <button className="btn btn-primary">Really delete?</button>
-                </form>
-              ) : (
-                <button type="button" className="btn bg-white text-red-text" onClick={() => setConfirming(true)}>Delete photo</button>
-              )
-            )}
-            <button ref={closeRef} type="button" className="btn bg-white text-ink" onClick={() => setOpen(null)}>Close</button>
-          </div>
-        </div>
+        <Viewer photos={viewable} index={openIndex} eventTitle={eventTitle} currentUserId={currentUserId} deletePhoto={deletePhoto}
+          opener={openerRef} onMove={(i) => setOpenId(viewable[i].id)} onClose={() => setOpenId(null)} />
       )}
     </section>
   );

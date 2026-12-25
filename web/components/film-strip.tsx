@@ -18,6 +18,17 @@ const holeStyle = {
   backgroundRepeat: "repeat-x, repeat-x",
 } as const;
 
+/** One row of sprocket holes on an `ink` background, for the photo viewer (decoration, hidden from screen readers). */
+export function SprocketRow() {
+  return (
+    <div
+      aria-hidden="true"
+      className="h-5 shrink-0 bg-ink"
+      style={{ backgroundImage: hole, backgroundSize: "19px 8px", backgroundPosition: "5px 6px", backgroundRepeat: "repeat-x" }}
+    />
+  );
+}
+
 const cols = "grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5";
 
 /**
