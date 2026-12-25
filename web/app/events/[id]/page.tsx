@@ -169,7 +169,7 @@ async function Event({ params, searchParams }: {
   if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${id}`)}`);
 
   const { data: event } = await supabase
-    .from("events").select("id, title, date, group_id").eq("id", id).maybeSingle();
+    .from("events").select("id, title, date, group_id, groups(name)").eq("id", id).maybeSingle();
   if (!event) notFound();
   const { data: attendees } = await supabase
     .from("event_attendees")
@@ -278,7 +278,7 @@ async function Event({ params, searchParams }: {
         <p role="alert" className="text-red-text">Couldn&apos;t start the zip. Please try again.</p>
       )}
       <Uploader eventId={id} title={event.title} />
-      <Grid photos={photos} retry={retryPhoto.bind(null, id)} zip={zip}
+      <Grid photos={photos} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
         currentUserId={user.id} deletePhoto={deletePhoto.bind(null, id)} />
     </main>
     </GroupShell>

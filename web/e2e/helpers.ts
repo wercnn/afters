@@ -50,3 +50,9 @@ export async function signIn(page: Page, email: string, path = "/signin") {
   await page.getByLabel(/6-digit code/).fill(await latestCode(email, sentAt));
   await page.getByRole("button", { name: "Sign in" }).click();
 }
+
+// The "what should friends call you?" step shown to a new user after their first sign-in.
+export async function finishProfile(page: Page, name: string) {
+  await page.getByLabel("What should friends call you?").fill(name);
+  await page.getByRole("button", { name: "Continue" }).click();
+}
