@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { headObject, presignThumb } from "@/lib/storage";
+import { deleteObject, deletePrefix, headObject, presignThumb } from "@/lib/storage";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
 import { Grid, type GridPhoto, type ZipState } from "./grid";
 import { Uploader } from "./uploader";
@@ -62,6 +62,46 @@ async function requestZip(eventId: string) {
   redirect(`/events/${eventId}`);
 }
 
+// Only the uploader may delete. The row is deleted as the user, so the RLS policy "photos: uploader deletes"
+// is the authoritative check (ADR-0013). Then, with the service role: photos that were near-duplicates of this
+// one are re-evaluated (the FK has already nulled duplicate_of; the earliest becomes ready, the rest point at
+// it, ADR-0016), and the storage objects and the event's zips are removed (ADR-0018). Storage errors are only
+// logged: the row is already gone and orphaned objects are acceptable (ADR-0014).
+async function deletePhoto(eventId: string, photoId: string) {
+  "use server";
+  const supabase = await supabaseForUser();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${eventId}`)}`);
+  const { data: photo } = await supabase.from("photos").select("id, uploader_id, storage_key, thumb_key, event_id")
+    .eq("id", photoId).eq("event_id", eventId).maybeSingle();
+  if (!photo) notFound();
+  if (photo.uploader_id !== user.id) redirect(`/events/${eventId}`);
+
+  const admin = supabaseAdmin();
+  const { data: dups } = await admin.from("photos").select("id").eq("duplicate_of", photoId)
+    .eq("status", "duplicate").order("created_at").order("id");
+  const { data: gone } = await supabase.from("photos").delete().eq("id", photoId).select("id");
+  if (!gone?.length) redirect(`/events/${eventId}`);
+
+  const [earliest, ...rest] = (dups ?? []).map((d) => d.id as string);
+  if (earliest) {
+    const { error: e1 } = await admin.from("photos").update({ status: "ready", duplicate_of: null }).eq("id", earliest);
+    if (e1) console.error("duplicate re-evaluation failed", e1.message);
+    else if (rest.length) {
+      const { error: e2 } = await admin.from("photos").update({ duplicate_of: earliest }).in("id", rest);
+      if (e2) console.error("duplicate re-pointing failed", e2.message);
+    }
+  }
+
+  const results = await Promise.allSettled([
+    deleteObject(photo.storage_key),
+    photo.thumb_key ? deleteObject(photo.thumb_key) : Promise.resolve(),
+    deletePrefix(`events/${eventId}/zips/`),
+  ]);
+  for (const r of results) if (r.status === "rejected") console.error("storage delete failed", r.reason);
+  redirect(`/events/${eventId}`);
+}
+
 // Latest build_zip job decides: pending means preparing; done with the zip present in storage means ready.
 async function zipState(eventId: string): Promise<ZipState> {
   const { data: jobs } = await supabaseAdmin().from("jobs").select("id, status, updated_at")
@@ -99,7 +139,7 @@ async function Event({ params, searchParams }: {
 
   const { data: rows } = await supabase
     .from("photos")
-    .select("id, status, thumb_key, original_filename, width, height, created_at")
+    .select("id, status, thumb_key, original_filename, width, height, created_at, uploader_id")
     .eq("event_id", id)
     .neq("status", "duplicate")
     .order("created_at", { ascending: false });
@@ -108,6 +148,7 @@ async function Event({ params, searchParams }: {
     status: p.status,
     name: p.original_filename,
     createdAt: p.created_at,
+    uploaderId: p.uploader_id,
     thumbUrl: p.status === "ready" && p.thumb_key
       ? await presignThumb(p.thumb_key) : null,
   })));
@@ -139,7 +180,8 @@ async function Event({ params, searchParams }: {
         )}
       </section>
       <Uploader eventId={id} />
-      <Grid photos={photos} retry={retryPhoto.bind(null, id)} zip={zip} requestZip={requestZip.bind(null, id)} eventId={id} />
+      <Grid photos={photos} retry={retryPhoto.bind(null, id)} zip={zip} requestZip={requestZip.bind(null, id)} eventId={id}
+        currentUserId={user.id} deletePhoto={deletePhoto.bind(null, id)} />
     </>
   );
 }

@@ -34,6 +34,11 @@ An object whose `complete` never arrives, that turns out to be a duplicate, or t
 - "Download original" links to `GET /api/photos/<id>/download`. The route returns 401 when signed out and 404 when RLS hides the photo, then redirects to a 60-second presigned GET signed now (ADR-0017). The URL carries the original filename as `Content-Disposition: attachment`.
 - Retry is a server action on the event page. It checks the user can see the photo, then, with the service role, resets a `failed` photo (or a `processing` photo with no queued or running `process_photo` job) to `processing` and enqueues a new job. Anything else is a no-op. A double click can enqueue two jobs, but the second does nothing in the worker, so it is harmless. "Stuck? Retry" shows only after a photo has been `processing` for 2 minutes. Any group member may retry (ADR-0017).
 
+### Deleting a photo
+- `deletePhoto` is a server action on the event page, shown as a two-step "Delete photo" → "Really delete?" button in the lightbox, and only to the uploader. The row is deleted as the user, so the RLS policy `photos: uploader deletes` is the authoritative check (ADR-0013). If no row was deleted, nothing else happens.
+- Photos that were near-duplicates of it (`status = 'duplicate'`, `duplicate_of` = this photo) are re-evaluated with the service role. Their ids are read before the delete, because the FK sets `duplicate_of` to null. The earliest by `created_at, id` becomes `ready`, and the others point at it (ADR-0016).
+- Then the original, the thumbnail and everything under `events/<id>/zips/` are deleted from storage (ADR-0018). `deletePrefix` in `web/lib/storage.ts` refuses any prefix that isn't an event's zips folder. Storage errors are logged and don't undo the row delete; orphaned objects are acceptable (ADR-0014).
+
 ### Download all
 The zip is built by the worker, never by a Vercel function (ADR-0018).
 - `requestZip` is a server action on the event page. It checks, as the user through RLS, that the event is visible. Then, with the service role, it enqueues `build_zip` `{event_id}`, unless a `build_zip` job for the event is already queued or running. The check and the insert are separate steps, so a double click can enqueue two jobs. That is harmless, because the second run just rebuilds the zip and only the newest zip is kept.

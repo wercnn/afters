@@ -77,7 +77,7 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
 - [x] **1.5d Stabilise sign-in e2e status locator.** `signin.spec.ts` asserts on `getByRole("status")`, which can also match the Next dev "Compiling…" indicator (flaky in CI run 51709026875, passed on re-run). Assert on the exact "Signed in as …" text instead.
   *Check:* e2e passes; no `getByRole("status")` without a text filter in e2e specs.
 - [ ] **1.6 Basic polish.** Mobile layout at 390px; empty states; uploader name per photo; delete own photo; plus review follow-ups. Split for size:
-  - [ ] **1.6a Delete own photo.** Uploader deletes their photo (RLS): row, original, thumbnail, and every zip of the event (ADR-0018). Photos whose `duplicate_of` pointed at it are re-evaluated: the earliest becomes `ready`, the rest point at it (PR #15 review).
+  - [x] **1.6a Delete own photo.** Uploader deletes their photo (RLS): row, original, thumbnail, and every zip of the event (ADR-0018). Photos whose `duplicate_of` pointed at it are re-evaluated: the earliest becomes `ready`, the rest point at it (PR #15 review).
     *Check:* e2e: uploader deletes → photo gone from grid, original/thumb/zips gone from storage; a non-uploader member can't delete; a duplicate of the deleted photo becomes visible.
   - [ ] **1.6b Mobile + UX.** Mobile layout at 390px; empty states; uploader name per photo; refresh the grid after an upload completes (moved out of 1.5b).
     *Check:* Playwright mobile screenshot (390px) of the event page attached to PROGRESS.md.

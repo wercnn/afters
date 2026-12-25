@@ -4,19 +4,24 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; createdAt: string };
+export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; createdAt: string; uploaderId: string };
 
 export type ZipState = { state: "none" | "preparing" } | { state: "ready"; at: string };
 
 const REFRESH_MS = 3000;
 const STUCK_AFTER_MS = 2 * 60 * 1000; // show "Stuck? Retry" only after this long in processing (ADR-0017)
 
-export function Grid({ photos, retry, zip, requestZip, eventId }: {
+export function Grid({ photos, retry, zip, requestZip, eventId, currentUserId, deletePhoto }: {
   photos: GridPhoto[]; retry: (photoId: string) => Promise<void>;
   zip: ZipState; requestZip: () => Promise<void>; eventId: string;
+  currentUserId: string; deletePhoto: (photoId: string) => Promise<void>;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState<GridPhoto | null>(null);
+  const [openRaw, setOpenRaw] = useState<GridPhoto | null>(null);
+  // If the open photo was deleted (the page re-rendered without it), the lightbox closes by itself.
+  const open = openRaw && photos.some((p) => p.id === openRaw.id) ? openRaw : null;
+  const setOpen = (p: GridPhoto | null) => { setOpenRaw(p); setConfirming(false); };
+  const [confirming, setConfirming] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [now, setNow] = useState(() => Date.now());
   const busy = photos.some((p) => p.status === "processing") || zip.state === "preparing";
@@ -90,6 +95,15 @@ export function Grid({ photos, retry, zip, requestZip, eventId }: {
           <img src={open.thumbUrl!} alt={open.name ?? "Photo"} className="max-h-[75vh] max-w-full object-contain" />
           <div className="flex gap-3">
             <a href={`/api/photos/${open.id}/download`} className="rounded bg-white px-3 py-2">Download original</a>
+            {open.uploaderId === currentUserId && (
+              confirming ? (
+                <form action={deletePhoto.bind(null, open.id)}>
+                  <button className="rounded bg-red-600 px-3 py-2 text-white">Really delete?</button>
+                </form>
+              ) : (
+                <button type="button" className="rounded bg-white px-3 py-2 text-red-700" onClick={() => setConfirming(true)}>Delete photo</button>
+              )
+            )}
             <button ref={closeRef} type="button" className="rounded bg-white px-3 py-2" onClick={() => setOpen(null)}>Close</button>
           </div>
         </div>
