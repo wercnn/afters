@@ -3,6 +3,7 @@
 // storage, then tell the server to record it (see docs/architecture.md, "Uploading photos").
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { validateFile } from "@/lib/upload-rules";
 
 type Status = "hashing" | "waiting" | "uploading" | "done" | "skipped" | "rejected" | "failed";
 type Item = { id: number; name: string; status: Status; pct: number; message?: string };
@@ -12,7 +13,6 @@ type Prepared =
   | { status: "rejected"; reason: string };
 
 const CONCURRENCY = 3;
-const HEIC = /\.(heic|heif)$/i;
 
 async function sha256Hex(file: File) {
   const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
@@ -86,10 +86,10 @@ export function Uploader({ eventId }: { eventId: string }) {
     const queue: number[] = [];
     for (const [n, file] of picked.entries()) {
       const id = added[n].id;
-      if (file.type.startsWith("video/")) {
-        patch(id, { status: "rejected", message: "Videos aren't supported. Upload photos only." });
-      } else if (!file.type.startsWith("image/") && !HEIC.test(file.name)) {
-        patch(id, { status: "rejected", message: "Only photos can be uploaded." });
+      // Same rules as the server (type, size), run before reading the file. The checksum is a placeholder.
+      const pre = validateFile({ name: file.name, type: file.type, bytes: file.size, sha256: "0".repeat(64) });
+      if (!pre.ok) {
+        patch(id, { status: "rejected", message: pre.reason });
       } else {
         try {
           const sha256 = await sha256Hex(file);

@@ -39,3 +39,17 @@ export function extensionFor(contentType: string, name: string): string {
   const fromName = /\.([A-Za-z0-9]{1,8})$/.exec(name)?.[1].toLowerCase();
   return fromName && KNOWN_EXTS.has(fromName) ? fromName : "jpg";
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Strict UUID shape check, used on `eventId` in both upload routes. */
+export function isUuid(v: unknown): v is string {
+  return typeof v === "string" && UUID.test(v);
+}
+
+/** True only for a real calendar date written YYYY-MM-DD. Never throws (2026-13-45 makes an invalid Date). */
+export function isValidDateString(v: unknown): v is string {
+  if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const d = new Date(`${v}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return false;
+  return d.toISOString().slice(0, 10) === v; // rejects roll-overs such as 2026-02-31
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extensionFor, isFileDesc, MAX_BYTES, validateFile } from "../lib/upload-rules";
+import { extensionFor, isFileDesc, isUuid, isValidDateString, MAX_BYTES, validateFile } from "../lib/upload-rules";
 
 const sha = "a".repeat(64);
 const f = (o: Record<string, unknown> = {}) => ({ name: "a.jpg", type: "image/jpeg", bytes: 10, sha256: sha, ...o });
@@ -43,4 +43,38 @@ describe("extensionFor", () => {
     ["constructor", "x", "jpg"],
     ["__proto__", "x.png", "png"],
   ])("%s %s -> %s", (t, n, e) => expect(extensionFor(t, n)).toBe(e));
+});
+
+describe("isUuid", () => {
+  it.each([
+    ["a valid v4", "123e4567-e89b-42d3-a456-426614174000", true],
+    ["upper case", "123E4567-E89B-42D3-A456-426614174000", true],
+    ["not-a-uuid", "not-a-uuid", false],
+    ["36 dashes", "-".repeat(36), false],
+    ["trailing junk", "123e4567-e89b-42d3-a456-426614174000x", false],
+    ["empty", "", false],
+    ["non-string", 42, false],
+  ])("%s", (_n, v, ok) => expect(isUuid(v)).toBe(ok));
+});
+
+describe("isValidDateString", () => {
+  it.each([
+    ["valid", "2026-02-28", true],
+    ["leap day", "2028-02-29", true],
+    ["Feb 31", "2026-02-31", false],
+    ["month 13", "2026-13-45", false],
+    ["text", "abc", false],
+    ["empty", "", false],
+    ["non-string", null, false],
+  ])("%s", (_n, v, ok) => expect(isValidDateString(v)).toBe(ok));
+});
+
+describe("client pre-check with a placeholder checksum", () => {
+  const pre = (o: Record<string, unknown>) => validateFile(f({ sha256: "0".repeat(64), ...o }));
+  it("accepts a normal photo", () => expect(pre({}).ok).toBe(true));
+  it("rejects oversized files with the server's message", () => {
+    const r = pre({ bytes: MAX_BYTES + 1 });
+    expect(!r.ok && r.reason).toMatch(/Too large/);
+  });
+  it("rejects videos", () => expect(pre({ type: "video/mp4" }).ok).toBe(false));
 });

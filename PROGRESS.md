@@ -29,3 +29,4 @@ note — flaky: signin.spec status locator matched Next's "Compiling…" indicat
 
 ![Event page at 390px](docs/screenshots/event-mobile-390.png)
 
+1.6c1 — Upload hardening: safe date check, 409 vs skipped, strict UUID, client pre-checks via shared rules — PR #26

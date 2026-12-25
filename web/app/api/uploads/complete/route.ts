@@ -2,14 +2,13 @@
 // (RLS checks membership and the key prefix); the job is inserted here with the service role, only for a row
 // we just created (clients can't write jobs, ADR-0013).
 import { headObject } from "@/lib/storage";
-import { validateFile } from "@/lib/upload-rules";
+import { isUuid, validateFile } from "@/lib/upload-rules";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
 
 export async function POST(req: Request) {
   const b = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const checked = b && typeof b === "object" ? validateFile(b) : null;
-  if (!b || !checked || !checked.ok || typeof b.eventId !== "string" || typeof b.key !== "string"
-    || !/^[0-9a-f-]{36}$/.test(b.eventId)
+  if (!b || !checked || !checked.ok || !isUuid(b.eventId) || typeof b.key !== "string"
     || !new RegExp(`^events/${b.eventId}/originals/[A-Za-z0-9_-]+(\\.[A-Za-z0-9]+)?$`).test(b.key)) {
     return Response.json({ error: "Bad request" }, { status: 400 });
   }
@@ -30,7 +29,14 @@ export async function POST(req: Request) {
     event_id: eventId, uploader_id: user.id, storage_key: key, original_filename: name,
     mime_type: type, bytes, sha256,
   }).select("id").single();
-  if (error?.code === "23505") return Response.json({ status: "skipped" });
+  if (error?.code === "23505") {
+    // Only the (event, sha256) clash means "this photo is already here". A storage_key clash (or any other
+    // unique violation) is not a duplicate photo, so reporting "skipped" would hide a lost upload (ADR-0014).
+    if (`${error.message} ${error.details ?? ""}`.includes("photos_event_id_sha256_key")) {
+      return Response.json({ status: "skipped" });
+    }
+    return Response.json({ error: "Upload conflict. Please retry." }, { status: 409 });
+  }
   if (error || !photo) return Response.json({ error: "Couldn't save the photo." }, { status: 403 });
 
   const { error: jobError } = await supabaseAdmin().from("jobs").insert({ type: "process_photo", payload: { photo_id: photo.id } });
