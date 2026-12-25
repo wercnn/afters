@@ -8,9 +8,9 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
 
 ## Phase 0 — Local setup (no accounts needed except GitHub)
 
-- [ ] **0.0 Initial commit (only commit allowed directly on main).** Commit the planning files as they are and push to main.
+- [x] **0.0 Initial commit (only commit allowed directly on main).** Commit the planning files as they are and push to main.
   *Check:* `gh repo view` shows the files on main.
-- [ ] **0.1 Scaffold.** (size-limit exempt) Next.js app in `web/`, `supabase init`, local S3-compatible storage for dev (see CLAUDE.md), Python project in `worker/` with uv (`uv init`, `pyproject.toml`, `uv.lock`, Python 3.12), Makefile, `.gitignore` (incl. `.env`, `worker/fixtures/photos/`, `worker/fixtures/labels/`), `.env.example`.
+- [x] **0.1 Scaffold.** (size-limit exempt) Next.js app in `web/`, `supabase init`, local S3-compatible storage for dev (see CLAUDE.md), Python project in `worker/` with uv (`uv init`, `pyproject.toml`, `uv.lock`, Python 3.12), Makefile, `.gitignore` (incl. `.env`, `worker/fixtures/photos/`, `worker/fixtures/labels/`), `.env.example`.
   *Check:* `make dev` starts everything; homepage loads; `make test` runs (trivial tests pass); a script can put and get one object in local S3.
 - [ ] **0.2 Docs skeleton.** `docs/architecture.md` (mermaid diagram, linking ADR-0001/0002/0006), `docs/data-model.md`, `docs/worker.md`, `docs/auth-and-privacy.md`, `docs/awards.md`, `docs/eval.md`, each with a purpose line and a "Related decisions" section. Empty PROGRESS.md and NEEDS_YOU.md.
   *Check:* every ADR in docs/DECISIONS.md is referenced by at least one topic doc.

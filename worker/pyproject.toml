@@ -1,0 +1,18 @@
+[project]
+name = "afters-worker"
+version = "0.1.0"
+description = "Afters background worker"
+requires-python = ">=3.12"
+dependencies = [
+    "boto3>=1.45.8",
+    "python-dotenv>=1.2.4",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
