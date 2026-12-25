@@ -3,7 +3,6 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { supabaseForUser } from "@/lib/supabase-server";
-import { isValidDateString } from "@/lib/upload-rules";
 
 // Many-to-one embed: PostgREST returns one profile object (untyped client infers an array).
 // TODO: replace with generated database types (`supabase gen types`) once a task adds them.
@@ -18,7 +17,8 @@ async function createEvent(groupId: string, formData: FormData) {
   const title = String(formData.get("title") ?? "").trim();
   const date = String(formData.get("date") ?? "");
   if (title.length < 1 || title.length > 80) back("title");
-  if (!isValidDateString(date)) back("date");
+  // Must be a real calendar date (rejects 2026-02-31, which Date would roll over).
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) back("date");
   // Only these columns are granted to clients (ADR-0013); status keeps its default.
   const { data, error } = await supabase
     .from("events")
