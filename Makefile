@@ -1,0 +1,47 @@
+.PHONY: install env dev stop test test-web test-e2e test-worker db-reset eval s3-check
+
+# Export .env (if present) to child processes
+ifneq (,$(wildcard .env))
+include .env
+export
+endif
+
+install:
+	cd web && npm ci && npx playwright install chromium
+	cd worker && uv sync
+
+env:
+	supabase start
+	./scripts/make-env.sh
+
+dev:
+	supabase start
+	@test -f .env || ./scripts/make-env.sh
+	cd worker && uv run python -m app.s3_smoke
+	@trap 'kill 0' INT TERM EXIT; \
+	(cd web && NEXT_PUBLIC_SUPABASE_URL=$(SUPABASE_URL) NEXT_PUBLIC_SUPABASE_ANON_KEY=$(SUPABASE_ANON_KEY) npm run dev) & \
+	(cd worker && uv run python -m app.main) & \
+	wait
+
+stop:
+	supabase stop
+
+test: test-web test-e2e test-worker
+
+test-web:
+	cd web && npm test
+
+test-e2e:
+	cd web && npm run e2e
+
+test-worker:
+	cd worker && uv run pytest
+
+db-reset:
+	supabase db reset
+
+eval:
+	@if [ -d worker/eval ]; then cd worker && uv run python -m eval; else echo "Nothing to eval yet (worker/eval does not exist)."; fi
+
+s3-check:
+	cd worker && uv run python -m app.s3_smoke

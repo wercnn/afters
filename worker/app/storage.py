@@ -1,0 +1,40 @@
+"""The only module that talks to object storage (S3 API: local Supabase or Cloudflare R2)."""
+import boto3
+from botocore.client import Config
+
+from app.config import env
+
+
+def client():
+    return boto3.client(
+        "s3",
+        endpoint_url=env("S3_ENDPOINT"),
+        region_name=env("S3_REGION", "auto"),
+        aws_access_key_id=env("S3_ACCESS_KEY_ID"),
+        aws_secret_access_key=env("S3_SECRET_ACCESS_KEY"),
+        config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+    )
+
+
+def bucket() -> str:
+    return env("S3_BUCKET")
+
+
+def ensure_bucket() -> None:
+    """Create the bucket if missing (local dev only; R2 buckets are made in the dashboard)."""
+    c = client()
+    names = {b["Name"] for b in c.list_buckets().get("Buckets", [])}
+    if bucket() not in names:
+        c.create_bucket(Bucket=bucket())
+
+
+def put_bytes(key: str, data: bytes, content_type: str = "application/octet-stream") -> None:
+    client().put_object(Bucket=bucket(), Key=key, Body=data, ContentType=content_type)
+
+
+def get_bytes(key: str) -> bytes:
+    return client().get_object(Bucket=bucket(), Key=key)["Body"].read()
+
+
+def delete(key: str) -> None:
+    client().delete_object(Bucket=bucket(), Key=key)
