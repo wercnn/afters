@@ -11,14 +11,14 @@ test("new user signs in with an emailed code, picks a name, and keeps the same p
   await signIn(page, email);
   await page.getByLabel("What should friends call you?").fill("Robin");
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("status")).toHaveText("Signed in as Robin");
+  await expect(page.getByText("Signed in as Robin", { exact: true })).toBeVisible();
   await first.close();
 
   // Fresh browser, same email: no name prompt, same profile. The off-site `next` ("/\\evil.com") is ignored.
   const second = await browser.newContext();
   const page2 = await second.newPage();
   await signIn(page2, email, "/signin?next=/%5Cevil.com");
-  await expect(page2.getByRole("status")).toHaveText("Signed in as Robin");
+  await expect(page2.getByText("Signed in as Robin", { exact: true })).toBeVisible();
   expect(new URL(page2.url()).host).toBe("localhost:3000");
   await second.close();
 });
@@ -56,7 +56,7 @@ test("a non-member can't open a group page", async ({ page }) => {
   await signIn(page, `e2e-outsider-${Date.now()}@example.com`);
   await page.getByLabel("What should friends call you?").fill("Outsider");
   await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.getByRole("status")).toHaveText("Signed in as Outsider");
+  await expect(page.getByText("Signed in as Outsider", { exact: true })).toBeVisible();
   await page.goto("/groups/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
   await expect(page.getByRole("heading", { name: "The Regulars" })).toHaveCount(0);
   await expect(page.getByText("404")).toBeVisible();

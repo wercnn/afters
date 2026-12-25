@@ -22,3 +22,4 @@ note — flaky: signin.spec status locator matched Next's "Compiling…" indicat
 1.5c1 — Zip job: build_zip worker handler (ready originals, stored, deduped names, keeps newest zip) — PR #19
 1.5c1 follow-up — build_zip edge cases: always prune old zips, no empty zip, Windows-safe names — PR #20
 1.5c2 — Download all: button, preparing state, access-checked zip download route, e2e — PR #21
+1.5d — Stabilise e2e: exact-text sign-in assertions, zip "Preparing" state optional — PR #22
