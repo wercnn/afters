@@ -3,7 +3,7 @@
 - Status: accepted (amends ADR-0005); amended 2026-12-25 for docs-only PRs (owner's choice, PR #50)
 - Date: 2026-12-19
 - Tasks: all
-- PRs:
+- PRs: #50
 - Docs affected: CLAUDE.md
 
 ## Context
@@ -12,7 +12,7 @@ Opus reviewing every PR uses up usage limits fastest and stalls progress. Most P
 ## Decision
 - `reviewer` (Opus): PRs of `{opus}` tasks and any PR touching migrations, RLS, auth, storage access or deletion.
 - `reviewer-light` (Sonnet): all other PRs.
-- **Docs-only PRs** (only `docs/`, PLAN.md, PROGRESS.md, NEEDS_YOU.md or YOUR_CHECKLIST.md) get one `reviewer-light` pass, even for an `{opus}` task. If it returns CHANGES only for non-blocking points, there's no second round. Anything touching code, config, auth, the database or CLAUDE.md keeps the rule above. This was added on 2026-12-25 at the owner's request, to cut wait time on plan and doc updates that CI and the next code PR review cover anyway.
+- **Docs-only PRs** (only `docs/`, PLAN.md, PROGRESS.md, NEEDS_YOU.md or YOUR_CHECKLIST.md) get one `reviewer-light` pass, even for an `{opus}` task. A verdict that has only non-blocking points needs no second round. Anything touching code, config, auth, the database or CLAUDE.md keeps the rule above. This was added on 2026-12-25 at the owner's request, to cut wait time on plan and doc updates that CI and the next code PR review cover anyway.
 
 ## Alternatives considered
 - Opus for everything — best reviews, slowest progress.
