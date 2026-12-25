@@ -47,7 +47,7 @@ It's used by one friend group first. The data model must still support many grou
    ```
    (`Decisions: none` if none.) Several commits per branch are fine; PRs are squash-merged.
 9. `git push -u origin HEAD`, then `gh pr create` using `.github/pull_request_template.md`, title `[<id>] <short description>`.
-10. Delegate to the right reviewer with the PR number. **Docs-only PRs** (only `docs/`, PLAN.md, PROGRESS.md, NEEDS_YOU.md or YOUR_CHECKLIST.md) get one `reviewer-light` pass, and non-blocking comments get no second round. Anything touching code, config, auth, the database or CLAUDE.md keeps the normal review.
+10. Delegate to the right reviewer with the PR number. **Docs-only PRs** (only `docs/`, PLAN.md, PROGRESS.md, NEEDS_YOU.md or YOUR_CHECKLIST.md) get one `reviewer-light` pass, even for an `{opus}` task; a verdict that has only non-blocking points needs no second round (ADR-0010). Anything touching code, config, auth, the database or CLAUDE.md keeps the normal review.
 11. If the verdict is **CHANGES**: send the comments to the implementer (or fix them yourself for `{opus}` tasks), push, re-review. Max 2 fix rounds, then stop (NEEDS_YOU.md). Note each round's reason in a few words in the task's PROGRESS.md line (`fix round: <reason>`), so repeated causes show up.
 12. If the verdict is **APPROVE** and `gh pr checks` is all green: with `AUTO_MERGE=true`, `gh pr merge --squash --delete-branch`. With `false`, stop and list the PR in NEEDS_YOU.md.
 13. Next task.
