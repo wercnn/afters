@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // Hide the Next dev badge so it does not appear in screenshots.
+  devIndicators: false,
   cacheComponents: true,
   partialPrefetching: true,
   // The browser needs the public Supabase URL and anon key. They come from the same .env variables the
