@@ -30,9 +30,9 @@ Originals go from the browser straight to storage (ADR-0006, ADR-0011, ADR-0014)
 An object whose `complete` never arrives, that turns out to be a duplicate, or that a Retry replaced stays in storage with nothing pointing to it. A cleanup job is planned (ADR-0014).
 
 ## Viewing and downloading
-- The event page (`web/app/events/[id]/page.tsx`) reads photos as the user (RLS, ADR-0013), hides `duplicate` ones, and presigns a 1-hour GET for each `ready` thumbnail through `web/lib/storage.ts` (ADR-0006). `grid.tsx` shows the grid and a lightbox. While any photo is `processing`, it refreshes the page every 3 s so thumbnails appear.
-- "Download original" links to `GET /api/photos/<id>/download`. The route returns 401 when signed out and 404 when RLS hides the photo, then redirects to a 60-second presigned GET. The URL carries the original filename as `Content-Disposition: attachment`.
-- Retry is a server action on the event page. It checks the user can see the photo, then, with the service role, resets a `failed` photo (or a `processing` photo with no queued or running `process_photo` job) to `processing` and enqueues a new job. Anything else is a no-op, so it is safe to click twice. Any group member may retry (ADR-0014).
+- The event page (`web/app/events/[id]/page.tsx`) reads photos as the user (RLS, ADR-0013), hides `duplicate` ones, and presigns a GET for each `ready` thumbnail through `web/lib/storage.ts` (ADR-0006). Thumbnail links are signed at the start of the UTC hour and valid for 2 hours, so the URL is stable within the hour and the browser caches it (ADR-0017). `grid.tsx` shows the grid and a lightbox. While any photo is `processing`, it refreshes the page every 3 s so thumbnails appear.
+- "Download original" links to `GET /api/photos/<id>/download`. The route returns 401 when signed out and 404 when RLS hides the photo, then redirects to a 60-second presigned GET signed now (ADR-0017). The URL carries the original filename as `Content-Disposition: attachment`.
+- Retry is a server action on the event page. It checks the user can see the photo, then, with the service role, resets a `failed` photo (or a `processing` photo with no queued or running `process_photo` job) to `processing` and enqueues a new job. Anything else is a no-op. A double click can enqueue two jobs, but the second does nothing in the worker, so it is harmless. "Stuck? Retry" shows only after a photo has been `processing` for 2 minutes. Any group member may retry (ADR-0017).
 
 ## One external service per module
 | Service | Module |
@@ -52,4 +52,4 @@ An object whose `complete` never arrives, that turns out to be a duplicate, or t
 Each task gets one PR. Sonnet implements most tasks, and Opus orchestrates and implements `{opus}` tasks (ADR-0005). Opus reviews risky PRs and Sonnet reviews the rest (ADR-0010). See CLAUDE.md.
 
 ## Related decisions
-ADR-0001, ADR-0002, ADR-0005, ADR-0006, ADR-0008, ADR-0010, ADR-0011, ADR-0013, ADR-0014
+ADR-0001, ADR-0002, ADR-0005, ADR-0006, ADR-0008, ADR-0010, ADR-0011, ADR-0013, ADR-0014, ADR-0017

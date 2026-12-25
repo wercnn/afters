@@ -1,7 +1,6 @@
 "use client";
 // Photo uploader: hash in the browser, ask the server for a presigned URL, PUT the original straight to
 // storage, then tell the server to record it (see docs/architecture.md, "Uploading photos").
-import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 type Status = "hashing" | "waiting" | "uploading" | "done" | "skipped" | "rejected" | "failed";
@@ -39,7 +38,6 @@ async function post<T>(path: string, body: unknown): Promise<T> {
 }
 
 export function Uploader({ eventId }: { eventId: string }) {
-  const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
   const files = useRef(new Map<number, { file: File; sha256: string }>());
   const nextId = useRef(0);
@@ -63,7 +61,6 @@ export function Uploader({ eventId }: { eventId: string }) {
         eventId, key: r.key, sha256, name: file.name, type: r.contentType, bytes: file.size,
       });
       patch(id, { status: done.status === "skipped" ? "skipped" : "done", pct: 100 });
-      if (done.status !== "skipped") router.refresh(); // show the new photo in the grid
     } catch (e) {
       patch(id, { status: "failed", message: e instanceof Error ? e.message : "Upload failed" });
     }

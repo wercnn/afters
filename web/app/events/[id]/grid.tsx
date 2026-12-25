@@ -4,19 +4,21 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null };
+export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; createdAt: string };
 
 const REFRESH_MS = 3000;
+const STUCK_AFTER_MS = 2 * 60 * 1000; // show "Stuck? Retry" only after this long in processing (ADR-0017)
 
 export function Grid({ photos, retry }: { photos: GridPhoto[]; retry: (photoId: string) => Promise<void> }) {
   const router = useRouter();
   const [open, setOpen] = useState<GridPhoto | null>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const [now, setNow] = useState(() => Date.now());
   const busy = photos.some((p) => p.status === "processing");
 
   useEffect(() => {
     if (!busy) return;
-    const t = setInterval(() => router.refresh(), REFRESH_MS);
+    const t = setInterval(() => { router.refresh(); setNow(Date.now()); }, REFRESH_MS);
     return () => clearInterval(t);
   }, [busy, router]);
 
@@ -50,9 +52,11 @@ export function Grid({ photos, retry }: { photos: GridPhoto[]; retry: (photoId: 
               ) : (
                 <div className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-sm text-zinc-500">
                   <p>Processing…</p>
-                  <form action={retry.bind(null, p.id)}>
-                    <button className="text-xs underline">Stuck? Retry</button>
-                  </form>
+                  {now - new Date(p.createdAt).getTime() > STUCK_AFTER_MS && (
+                    <form action={retry.bind(null, p.id)}>
+                      <button className="text-xs underline">Stuck? Retry</button>
+                    </form>
+                  )}
                 </div>
               )}
             </li>
@@ -63,7 +67,7 @@ export function Grid({ photos, retry }: { photos: GridPhoto[]; retry: (photoId: 
         <div role="dialog" aria-modal="true" aria-label="Photo" className="fixed inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/80 p-4"
           onClick={(e) => e.target === e.currentTarget && setOpen(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL */}
-          <img src={open.thumbUrl!} alt={open.name ?? "Photo"} className="max-h-[75vh] max-w-full object-contain" />
+          <img src={open.thumbUrl!} alt={open.name ?? "Photo"} className="max-h-[min(75vh,100%)] max-w-[min(100%,100vw)] object-contain" />
           <div className="flex gap-3">
             <a href={`/api/photos/${open.id}/download`} className="rounded bg-white px-3 py-2">Download original</a>
             <button ref={closeRef} type="button" className="rounded bg-white px-3 py-2" onClick={() => setOpen(null)}>Close</button>

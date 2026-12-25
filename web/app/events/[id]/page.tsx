@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { THUMB_EXPIRES_SECONDS, presignGet } from "@/lib/storage";
+import { presignThumb } from "@/lib/storage";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
 import { Grid, type GridPhoto } from "./grid";
 import { Uploader } from "./uploader";
@@ -24,8 +24,9 @@ async function setAttendance(eventId: string, present: boolean) {
 }
 
 // Any group member may retry. Visibility is checked as the user (RLS); the status reset and the job insert
-// need the service role (clients can't update photos or touch jobs). Idempotent: does nothing unless the
-// photo is failed, or processing with no queued/running process_photo job.
+// need the service role (clients can't update photos or touch jobs). Does nothing unless the photo is failed,
+// or processing with no queued/running process_photo job. A double click can enqueue two jobs; the second is
+// a no-op in the worker, which skips a photo that isn't processing (ADR-0017).
 async function retryPhoto(eventId: string, photoId: string) {
   "use server";
   const supabase = await supabaseForUser();
@@ -79,8 +80,9 @@ async function Event({ params, searchParams }: {
     id: p.id,
     status: p.status,
     name: p.original_filename,
+    createdAt: p.created_at,
     thumbUrl: p.status === "ready" && p.thumb_key
-      ? await presignGet(p.thumb_key, { expiresIn: THUMB_EXPIRES_SECONDS }) : null,
+      ? await presignThumb(p.thumb_key) : null,
   })));
 
   return (
