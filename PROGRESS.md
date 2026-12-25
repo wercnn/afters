@@ -13,3 +13,4 @@
 1.2 — Events + attendance: group page lists/creates events, event page with "I was there" toggle, e2e — PR #10
 1.3a — Upload server side: storage module, prepare/complete routes, ADR-0014 — PR #11
 1.3b — Upload UI + e2e: uploader with progress/retry, upload-rules unit tests, acceptance e2e — PR #12
+1.4a — Job loop: psycopg queue (SKIP LOCKED claim, backoff, 3 attempts, stuck requeue), worker loop — PR #13

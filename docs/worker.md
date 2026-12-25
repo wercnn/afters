@@ -3,10 +3,19 @@
 Purpose: what the Python worker does, how it picks up jobs, and how it talks to storage and models.
 
 ## Runtime
-One Python 3.12 process managed with uv (`worker/`). It runs on Railway Hobby in production (ADR-0008). Locally it starts with `make dev` (`uv run python -m app.main`). For now it is a placeholder loop; the job loop comes in task 1.4.
+One Python 3.12 process managed with uv (`worker/`). It runs on Railway Hobby in production (ADR-0008). Locally it starts with `make dev` (`uv run python -m app.main`). The loop is in `worker/app/main.py`: it claims one job at a time, sleeps 3 s when idle (which also keeps the free Supabase project awake, ADR-0006), checks for stuck jobs every 60 s, and reconnects if the database drops.
 
 ## Jobs
-The worker polls the `jobs` table with `SELECT … FOR UPDATE SKIP LOCKED`. Each job gets at most 3 attempts, and errors are stored on the row (ADR-0002). Details come in task 1.4.
+The `jobs` table is the queue (ADR-0002). `worker/app/jobs.py` drives it with psycopg and plain SQL (ADR-0015):
+
+| Step | What happens |
+|---|---|
+| claim | The oldest `queued` job with `run_after <= now()` whose type has a handler, taken with `FOR UPDATE SKIP LOCKED`. Sets `status = running`, `locked_at = now()`, `attempts + 1`. |
+| complete | `status = done`, error cleared. |
+| fail | The error text is stored: traceback included, NUL bytes removed, last 4000 chars kept. If `attempts < 3` the job is requeued with backoff (30 s, then 60 s), otherwise `status = failed`. |
+| requeue_stuck | Jobs `running` with `locked_at` older than 10 minutes go back to `queued`, or to `failed` if out of attempts, with a note added to `error`. |
+
+Handlers are registered in `HANDLERS` in `main.py` (`process_photo` arrives in 1.4c). Tests: `worker/tests/test_jobs.py` runs against the local database and covers SKIP LOCKED, backoff, max attempts and stuck jobs.
 
 ## Storage
 `worker/app/storage.py` is the only S3 client. It uses boto3 with `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and `S3_BUCKET`, which point at R2 in production (ADR-0006) and at Supabase local storage's S3 endpoint in dev (ADR-0011). `make s3-check` runs a put/get round-trip.
@@ -18,4 +27,4 @@ InsightFace `buffalo_l` on CPU, only through `worker/app/faces.py` (ADR-0003). I
 Only through `worker/app/vlm.py`, configured by `VLM_PROVIDER` / `VLM_MODEL`. It makes one call per consenting person's crop (ADR-0004). Task 3.2.
 
 ## Related decisions
-ADR-0002, ADR-0003, ADR-0004, ADR-0006, ADR-0008, ADR-0011
+ADR-0002, ADR-0003, ADR-0004, ADR-0006, ADR-0008, ADR-0011, ADR-0015

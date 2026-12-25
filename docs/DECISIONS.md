@@ -6,7 +6,7 @@ Links go both ways: each record lists the tasks and PRs it affected, and each PR
 | ID | Decision | Status | Tasks | PRs | Docs |
 |---|---|---|---|---|---|
 | ADR-0001 | Stack: Next.js + Supabase + one Python worker | accepted; storage part superseded by ADR-0006 | 0.1 | #1 | architecture.md |
-| ADR-0002 | Background jobs via a Postgres `jobs` table, not a queue service | accepted | 0.5a, 1.4 | | worker.md, data-model.md |
+| ADR-0002 | Background jobs via a Postgres `jobs` table, not a queue service | accepted | 0.5a, 1.4 | #5, #13 | worker.md, data-model.md |
 | ADR-0003 | InsightFace (buffalo_l, CPU) behind `faces.py`; non-commercial licence accepted for now | accepted | 2.1 | | worker.md, auth-and-privacy.md |
 | ADR-0004 | Per-person crops for vision-model attributes | accepted | 3.2 | | worker.md, awards.md |
 | ADR-0005 | Workflow: one task per PR, Sonnet implements, Opus orchestrates, auto-merge | accepted; review part amended by ADR-0010 | all | | CLAUDE.md |
@@ -19,5 +19,6 @@ Links go both ways: each record lists the tasks and PRs it affected, and each PR
 | ADR-0012 | Schema conventions: uuid keys, text+CHECK statuses, cascade/null delete rules, RLS on from the start | accepted | 0.5a, 2.5 | #5 | data-model.md |
 | ADR-0013 | RLS design: SECURITY DEFINER membership helpers in `private`, column grants hide emails/embeddings, group owner controls events | accepted | 0.5b, 0.5c, 1.1 | #6, #7, #9 | data-model.md, auth-and-privacy.md |
 | ADR-0014 | Upload limits (50 MB; JPEG/PNG/WebP/GIF/HEIC/AVIF/TIFF only, no SVG/video), presigned PUT + HEAD check, client hash untrusted, orphaned objects left for a later cleanup | accepted | 1.3a, 1.3b, 1.6 | #11, #12 | architecture.md |
+| ADR-0015 | Worker uses psycopg + plain SQL for the job queue (SKIP LOCKED); 3 attempts, 30s/60s backoff, 10-min stuck requeue | accepted | 1.4a, 1.4c, 1.8 | #13 | worker.md |
 
 Status values: proposed, accepted, superseded by ADR-XXXX.
