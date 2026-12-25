@@ -60,9 +60,19 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
   const eventId = page.url().split("/").pop()!;
 
   try {
-    await expect(page.locator("main").getByText("No photos yet")).toBeVisible();
+    await expect(page.locator("header").getByText("No photos yet")).toBeVisible();
+    const who = page.getByRole("region", { name: "Who was there" });
+    await expect(page.getByRole("button", { name: "+ I was there too" })).toBeVisible();
+    await expect(who).toHaveCount(0);
+
+    // One upload: Mia is in Who was there without marking, and neither attendance link is offered.
+    await page.getByLabel("Choose photos").setInputFiles([{ name: "one.png", mimeType: "image/png", buffer: png(240, 40, 80) }]);
+    await expect(page.locator("header").getByText("1 photo from 1 person")).toBeVisible({ timeout: 60_000 });
+    await expect(who).toContainText("Mia");
+    await expect(page.getByRole("button", { name: "+ I was there too" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "I wasn't there" })).toHaveCount(0);
+
     await page.getByLabel("Choose photos").setInputFiles([
-      { name: "one.png", mimeType: "image/png", buffer: png(240, 40, 80) },
       { name: "two.png", mimeType: "image/png", buffer: png(30, 200, 120) },
       { name: "three.png", mimeType: "image/png", buffer: png(60, 90, 250) },
     ]);
@@ -70,6 +80,16 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
       await expect(page.getByRole("img", { name: n })).toBeVisible({ timeout: 60_000 });
     }
     await expect(page.getByText("by Mia")).toHaveCount(3);
+    await expect(page.locator("header").getByText("3 photos from 1 person")).toBeVisible();
+
+    // The pinned bar is visible and the last tile isn't hidden behind it.
+    const bar = page.getByTestId("event-actions");
+    await expect(bar).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Upload photos" })).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const tile = (await page.getByRole("region", { name: "Photos" }).locator("li[data-status]").last().boundingBox())!;
+    const barBox = (await bar.boundingBox())!;
+    expect(tile.y + tile.height).toBeLessThanOrEqual(barBox.y);
     expect(await pageWidth(page)).toBeLessThanOrEqual(390);
 
     if (process.env.UPDATE_SCREENSHOTS === "1") {
