@@ -67,7 +67,7 @@ export function Grid({ photos, retry }: { photos: GridPhoto[]; retry: (photoId: 
         <div role="dialog" aria-modal="true" aria-label="Photo" className="fixed inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/80 p-4"
           onClick={(e) => e.target === e.currentTarget && setOpen(null)}>
           {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL */}
-          <img src={open.thumbUrl!} alt={open.name ?? "Photo"} className="max-h-[min(75vh,100%)] max-w-[min(100%,100vw)] object-contain" />
+          <img src={open.thumbUrl!} alt={open.name ?? "Photo"} className="max-h-[75vh] max-w-full object-contain" />
           <div className="flex gap-3">
             <a href={`/api/photos/${open.id}/download`} className="rounded bg-white px-3 py-2">Download original</a>
             <button ref={closeRef} type="button" className="rounded bg-white px-3 py-2" onClick={() => setOpen(null)}>Close</button>
