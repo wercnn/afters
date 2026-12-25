@@ -1,7 +1,8 @@
 "use client";
 // Photo uploader: hash in the browser, ask the server for a presigned URL, PUT the original straight to
 // storage, then tell the server to record it (see docs/architecture.md, "Uploading photos").
-import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 
 type Status = "hashing" | "waiting" | "uploading" | "done" | "skipped" | "rejected" | "failed";
 type Item = { id: number; name: string; status: Status; pct: number; message?: string };
@@ -41,6 +42,15 @@ export function Uploader({ eventId }: { eventId: string }) {
   const [items, setItems] = useState<Item[]>([]);
   const files = useRef(new Map<number, { file: File; sha256: string }>());
   const nextId = useRef(0);
+  const router = useRouter();
+  const refreshTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(refreshTimer.current), []);
+
+  // Re-fetch the page after a file finishes so its grid tile shows up. Debounced so a burst is one refresh.
+  const refreshSoon = () => {
+    clearTimeout(refreshTimer.current);
+    refreshTimer.current = setTimeout(() => router.refresh(), 500);
+  };
 
   const patch = (id: number, p: Partial<Item>) =>
     setItems((all) => all.map((i) => (i.id === id ? { ...i, ...p } : i)));
@@ -55,12 +65,13 @@ export function Uploader({ eventId }: { eventId: string }) {
       const r = results?.[0];
       if (!r) throw new Error("Upload failed. Please retry.");
       if (r.status === "rejected") return patch(id, { status: "rejected", message: r.reason });
-      if (r.status === "skipped") return patch(id, { status: "skipped" });
+      if (r.status === "skipped") { patch(id, { status: "skipped" }); return refreshSoon(); }
       await put(r.url, file, r.contentType, (pct) => patch(id, { pct }));
       const done = await post<{ status: string }>("/api/uploads/complete", {
         eventId, key: r.key, sha256, name: file.name, type: r.contentType, bytes: file.size,
       });
       patch(id, { status: done.status === "skipped" ? "skipped" : "done", pct: 100 });
+      refreshSoon();
     } catch (e) {
       patch(id, { status: "failed", message: e instanceof Error ? e.message : "Upload failed" });
     }
@@ -106,18 +117,19 @@ export function Uploader({ eventId }: { eventId: string }) {
       <h2 id="upload" className="font-medium">Add photos</h2>
       <input
         type="file" multiple accept="image/*,.heic,.heif" aria-label="Choose photos"
+        className="min-h-11 w-full text-base"
         onChange={(e) => void onPick(e.currentTarget)}
       />
       {items.length > 0 && (
         <ul className="flex flex-col gap-1 text-sm">
           {items.map((i) => (
-            <li key={i.id} className="flex items-center justify-between gap-2" data-status={i.status}>
+            <li key={i.id} className="flex flex-wrap items-center justify-between gap-x-2" data-status={i.status}>
               <span className="truncate">{i.name}</span>
               <span className={i.status === "failed" || i.status === "rejected" ? "text-red-600" : "text-zinc-500"}>
                 {label(i)}
               </span>
               {i.status === "failed" && (
-                <button className="underline" onClick={() => void run(i.id)}>Retry</button>
+                <button className="min-h-11 underline" onClick={() => void run(i.id)}>Retry</button>
               )}
             </li>
           ))}
