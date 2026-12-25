@@ -17,6 +17,21 @@ The `jobs` table is the queue (ADR-0002). `worker/app/jobs.py` drives it with ps
 
 Handlers are registered in `HANDLERS` in `main.py` (`process_photo` arrives in 1.4c). Tests: `worker/tests/test_jobs.py` runs against the local database and covers SKIP LOCKED, backoff, max attempts and stuck jobs.
 
+Handlers must be safe to run twice: if `complete()` fails after a handler succeeded, the job runs again once the stuck sweep requeues it.
+
+## Image functions
+`worker/app/images.py` has pure functions that take bytes and return values, with no storage or database access (ADR-0016). `process(data)` returns:
+
+| Field | How |
+|---|---|
+| width, height | After EXIF rotation, i.e. as displayed |
+| thumb_webp | Upright, RGB, longest side 1000 px, WebP quality 80 |
+| taken_at_local, taken_at_offset | EXIF DateTimeOriginal (or Digitized), and OffsetTimeOriginal converted to minutes east of UTC. Null if missing or malformed. |
+| phash | 64-bit DCT perceptual hash as 16 hex characters. `hamming(a, b) <= 6` counts as a near-duplicate. |
+| blur_score | Variance of the Laplacian at a 1000 px scale. Higher is sharper. |
+
+HEIC/HEIF is decoded through pillow-heif. Unreadable bytes raise `ImageError`. Tests in `worker/tests/test_images.py` use generated JPEG, PNG and HEIC images, with and without EXIF, rotated, near-duplicate and blurred. A parametrized test also runs on every file in `worker/fixtures/photos/`, and is skipped if the folder is empty.
+
 ## Storage
 `worker/app/storage.py` is the only S3 client. It uses boto3 with `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and `S3_BUCKET`, which point at R2 in production (ADR-0006) and at Supabase local storage's S3 endpoint in dev (ADR-0011). `make s3-check` runs a put/get round-trip.
 
@@ -27,4 +42,4 @@ InsightFace `buffalo_l` on CPU, only through `worker/app/faces.py` (ADR-0003). I
 Only through `worker/app/vlm.py`, configured by `VLM_PROVIDER` / `VLM_MODEL`. It makes one call per consenting person's crop (ADR-0004). Task 3.2.
 
 ## Related decisions
-ADR-0002, ADR-0003, ADR-0004, ADR-0006, ADR-0008, ADR-0011, ADR-0015
+ADR-0002, ADR-0003, ADR-0004, ADR-0006, ADR-0008, ADR-0011, ADR-0015, ADR-0016

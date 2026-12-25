@@ -14,3 +14,4 @@
 1.3a — Upload server side: storage module, prepare/complete routes, ADR-0014 — PR #11
 1.3b — Upload UI + e2e: uploader with progress/retry, upload-rules unit tests, acceptance e2e — PR #12
 1.4a — Job loop: psycopg queue (SKIP LOCKED claim, backoff, 3 attempts, stuck requeue), worker loop — PR #13
+1.4b — Image functions: decode incl. HEIC, EXIF rotation/time/offset, 1000px WebP thumb, numpy pHash + Laplacian blur — PR #14
