@@ -1,0 +1,84 @@
+import { createClient } from "@supabase/supabase-js";
+import { expect, test, type Page } from "@playwright/test";
+import { deflateSync } from "node:zlib";
+import { signIn, waitForCodeTemplate } from "./helpers";
+
+test.beforeAll(waitForCodeTemplate);
+test.use({ viewport: { width: 390, height: 844 } });
+
+// Minimal PNG encoder (64x64 RGB, colourful gradient so the screenshot shows something).
+function crc32(buf: Buffer) {
+  let c = ~0;
+  for (const b of buf) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); }
+  return ~c >>> 0;
+}
+function chunk(type: string, data: Buffer) {
+  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type), data]);
+  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([len, body, crc]);
+}
+function png(r: number, g: number, b: number) {
+  const n = 64;
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(n, 0); ihdr.writeUInt32BE(n, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const rows = Buffer.concat(Array.from({ length: n }, (_, y) => Buffer.concat([
+    Buffer.from([0]),
+    Buffer.from(Array.from({ length: n }, (_, x) => [(r + x * 3) % 256, (g + y * 3) % 256, (b + x + y) % 256]).flat()),
+  ])));
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+const pageWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
+
+test("390px: no horizontal scroll, uploader names, screenshot", async ({ page }) => {
+  test.setTimeout(120_000);
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await admin.storage.createBucket(process.env.S3_BUCKET!);
+
+  await page.goto("/signin");
+  expect(await pageWidth(page)).toBeLessThanOrEqual(390);
+
+  await signIn(page, `e2e-mobile-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await page.getByLabel("What should friends call you?").fill("Mia");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
+  expect(await pageWidth(page)).toBeLessThanOrEqual(390);
+
+  await page.getByLabel("Title").fill(`Mobile night ${Date.now()}`);
+  await page.getByLabel("Date").fill("2026-12-22");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  const eventId = page.url().split("/").pop()!;
+
+  try {
+    await expect(page.getByText("No photos yet")).toBeVisible();
+    await page.getByLabel("Choose photos").setInputFiles([
+      { name: "one.png", mimeType: "image/png", buffer: png(240, 40, 80) },
+      { name: "two.png", mimeType: "image/png", buffer: png(30, 200, 120) },
+      { name: "three.png", mimeType: "image/png", buffer: png(60, 90, 250) },
+    ]);
+    for (const n of ["one.png", "two.png", "three.png"]) {
+      await expect(page.getByRole("img", { name: n })).toBeVisible({ timeout: 60_000 });
+    }
+    await expect(page.getByText("by Mia")).toHaveCount(3);
+    expect(await pageWidth(page)).toBeLessThanOrEqual(390);
+
+    if (process.env.UPDATE_SCREENSHOTS === "1") {
+      await page.screenshot({ path: "../docs/screenshots/event-mobile-390.png", fullPage: true });
+    }
+
+    await page.getByRole("img", { name: "one.png" }).click();
+    await expect(page.getByRole("dialog").getByText("by Mia")).toBeVisible();
+    expect(await pageWidth(page)).toBeLessThanOrEqual(390);
+    await page.keyboard.press("Escape");
+  } finally {
+    const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
+    const ids = (left ?? []).map((p) => p.id);
+    if (ids.length) await admin.from("jobs").delete().in("payload->>photo_id", ids);
+    await admin.from("events").delete().eq("id", eventId);
+  }
+});

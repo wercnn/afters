@@ -49,10 +49,10 @@ async function Join({ params, searchParams }: {
       {error === "join" && <p role="alert" className="text-red-600">Couldn&apos;t join just now. Please try again.</p>}
       {user ? (
         <form action={joinGroup.bind(null, code)}>
-          <button className="w-full rounded-lg bg-zinc-900 px-3 py-2 text-white">Join {group.name}</button>
+          <button className="min-h-11 w-full rounded-lg bg-zinc-900 px-3 py-2 text-white">Join {group.name}</button>
         </form>
       ) : (
-        <Link className="rounded-lg bg-zinc-900 px-3 py-2 text-center text-white"
+        <Link className="flex min-h-11 items-center justify-center rounded-lg bg-zinc-900 px-3 py-2 text-white"
           href={`/signin?next=${encodeURIComponent(`/join/${code}`)}`}>
           Sign in to join
         </Link>
@@ -66,7 +66,7 @@ export default function JoinPage({ params, searchParams }: {
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 p-6">
+    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 p-4 sm:p-6">
       <Suspense fallback={<p>Loading…</p>}>
         <Join params={params} searchParams={searchParams} />
       </Suspense>

@@ -66,27 +66,27 @@ async function Group({ params, searchParams }: {
       <section aria-labelledby="events">
         <h2 id="events" className="mb-2 font-medium">Events</h2>
         {events && events.length > 0 ? (
-          <ul className="flex flex-col gap-1">
+          <ul className="flex flex-col">
             {events.map((e) => (
-              <li key={e.id}>
+              <li key={e.id} className="py-2">
                 <Link className="underline" href={`/events/${e.id}`}>{e.title}</Link>
                 <span className="text-zinc-500"> {e.date}</span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-zinc-500">No events yet</p>
+          <p className="text-zinc-500">No events yet. Create the first one below.</p>
         )}
         <form action={createEvent.bind(null, id)} className="mt-3 flex flex-col gap-2">
           <h3 className="font-medium">New event</h3>
           {error && ERRORS[error] && <p role="alert" className="text-red-600">{ERRORS[error]}</p>}
           <label className="flex flex-col gap-1">Title
-            <input name="title" required maxLength={80} className="rounded-lg border px-3 py-2" />
+            <input name="title" required maxLength={80} className="min-h-11 w-full rounded-lg border px-3 py-2 text-base" />
           </label>
           <label className="flex flex-col gap-1">Date
-            <input name="date" type="date" required className="rounded-lg border px-3 py-2" />
+            <input name="date" type="date" required className="min-h-11 w-full rounded-lg border px-3 py-2 text-base" />
           </label>
-          <button className="rounded-lg bg-zinc-900 px-3 py-2 text-white">Create event</button>
+          <button className="min-h-11 rounded-lg bg-zinc-900 px-4 py-2 text-white">Create event</button>
         </form>
       </section>
       <section aria-labelledby="members">
@@ -110,7 +110,7 @@ export default function GroupPage({ params, searchParams }: {
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 p-6">
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-4 sm:p-6">
       <Suspense fallback={<p>Loading…</p>}>
         <Group params={params} searchParams={searchParams} />
       </Suspense>

@@ -87,11 +87,11 @@ function SignIn() {
     });
   };
 
-  const input = "w-full rounded-lg border border-zinc-300 px-3 py-2 text-base";
-  const button = "w-full rounded-lg bg-zinc-900 px-3 py-2 text-white disabled:opacity-50";
+  const input = "w-full min-h-11 rounded-lg border border-zinc-300 px-3 py-2 text-base";
+  const button = "min-h-11 w-full rounded-lg bg-zinc-900 px-3 py-2 text-white disabled:opacity-50";
 
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 p-6">
+    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 p-4 sm:p-6">
       <h1 className="text-2xl font-semibold">Sign in</h1>
       {step === "email" && (
         <form onSubmit={sendCode} className="flex flex-col gap-3">
@@ -107,7 +107,7 @@ function SignIn() {
           <input id="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}
             required className={input} value={code} onChange={(e) => setCode(e.target.value)} />
           <button className={button} disabled={busy}>Sign in</button>
-          <button type="button" className="text-sm underline" onClick={() => { setCode(""); setStep("email"); }}>Use a different email</button>
+          <button type="button" className="min-h-11 text-sm underline" onClick={() => { setCode(""); setStep("email"); }}>Use a different email</button>
         </form>
       )}
       {step === "name" && (
