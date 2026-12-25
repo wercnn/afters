@@ -1,10 +1,16 @@
 -- 0.5c: RLS hardening split from 0.5b (ADR-0013).
 
 -- A group always keeps at least one owner (clients only; cascades from deleting a group or user run as
--- postgres/service role and are not blocked).
+-- postgres/service role and are not blocked). Service-role routes (join in 1.1, account deletion in 2.5)
+-- skip this check and must keep an owner themselves.
+-- The per-group advisory lock serialises concurrent step-downs so two owners can't both leave at once.
 create or replace function private.keep_an_owner() returns trigger
 language plpgsql set search_path = '' as $$
 begin
+  if current_user = 'authenticated' and old.role = 'owner'
+     and (tg_op = 'DELETE' or new.role <> 'owner') then
+    perform pg_advisory_xact_lock(hashtext('group_owner:' || old.group_id::text));
+  end if;
   if current_user = 'authenticated' and old.role = 'owner'
      and (tg_op = 'DELETE' or new.role <> 'owner')
      and not exists (select 1 from public.group_members m

@@ -105,8 +105,6 @@ Membership is checked by `SECURITY DEFINER` helpers in the `private` schema, whi
 | profiles | self + co-members | (trigger) | self; only `display_name`, `hidden_from_awards` | (cascade from auth) |
 | groups | members; creator only until the first member row exists | only `name`, `created_by = self` (invite code is generated) | owner; only `name` | owner |
 | group_members | members | creator adds self as owner of a group with no members yet | owner; only `role` | self (leave) or owner |
-
-A group always keeps at least one owner. The trigger `group_members_keep_an_owner` (migration `20261225020000_rls_hardening.sql`) stops a client from demoting or removing the last owner, so no client action can empty a group. Deleting a whole group or user is not blocked. Every FK that cascades or sets null on delete is indexed.
 | events | members | members; only `group_id, title, date, created_by = self` | owner; only `title`, `date` | owner |
 | event_attendees | members | self, if a member | — | self |
 | photos | members | members, `uploader_id = self`, key matches `events/<event_id>/originals/<name>[.ext]`; only the upload columns | — (worker) | uploader |
@@ -116,6 +114,8 @@ A group always keeps at least one owner. The trigger `group_members_keep_an_owne
 | awards | members | — | members; only `hidden` | — |
 | user_face_profiles | — | — | — | — |
 | jobs | — | — | — | — |
+
+A group always keeps at least one owner. The trigger `group_members_keep_an_owner` (migration `20261225020000_rls_hardening.sql`) stops a client from demoting or removing the last owner, so no client action can empty a group. Deleting a whole group or user is not blocked. Every FK that cascades or sets null on delete is indexed. Clients are the only ones the trigger checks, so server routes that use the service role (joining in 1.1, account deletion in 2.5) must keep an owner themselves.
 
 Column grants:
 - Clients can't change `groups.invite_code`, `groups.created_by` or `events.status`. Server routes and the worker set them.

@@ -69,7 +69,7 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
   *Check:* e2e with seeded faces.
 - [ ] **2.4 Person filter.** "Photos with <name>" on event and group pages.
   *Check:* e2e.
-- [ ] **2.5 Privacy controls. {opus}** Settings: turn off face matching (unlinks faces, deletes your embeddings and profile centroid), hide me from awards, delete my account.
+- [ ] **2.5 Privacy controls. {opus}** Settings: turn off face matching (unlinks faces, deletes your embeddings and profile centroid), hide me from awards, delete my account (if you are a group's only owner, promote the longest-standing member or delete the group if it has none; ADR-0013).
   *Check:* test that deleting removes all rows for that user.
 - [ ] **2.6 Labelling tool.** Dev-only `/label/<event>`: for each face pick the correct person or "unknown"; also holding_drink/smiling. Saves to `worker/fixtures/labels/<event>.json`, keyed by photo sha256 + bbox (so labels survive reprocessing).
   *Check:* works locally.

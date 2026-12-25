@@ -1,7 +1,7 @@
 -- 0.5c tests: last-owner guard, unique storage keys, anon access to sensitive tables.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(12);
 
 insert into public.photos (id, event_id, uploader_id, storage_key, sha256) values
   ('99999999-0000-0000-0000-000000000001', 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
@@ -53,6 +53,9 @@ select lives_ok(
   'an owner can step down when another owner exists');
 
 select pg_temp.login('22222222-2222-2222-2222-222222222222');
+select throws_ok(
+  $$delete from public.group_members where user_id = '22222222-2222-2222-2222-222222222222'$$,
+  '42501', null, 'the remaining owner cannot remove themselves after the other stepped down');
 select lives_ok($$delete from public.groups where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$$,
   'owner can delete the group (member cascade is not blocked by the owner guard)');
 reset role;
