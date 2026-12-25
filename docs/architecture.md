@@ -5,6 +5,7 @@ Purpose: how the pieces of the app fit together and where each responsibility li
 ## Overview
 Afters has three parts (ADR-0001):
 
+- **Home** (`/`) sends a signed-in user to their group (one group), a list of groups (several), or "Start a group" (none); signed-out visitors go to `/signin`.
 - **Web** (`web/`, Next.js on Vercel). Handles the UI, sign-in, and short server routes such as issuing presigned URLs. It never processes images.
 - **Supabase** (Postgres + pgvector + Auth). Holds all data, including the `jobs` table that runs background work (ADR-0002).
 - **Worker** (`worker/`, Python on Railway). Does all image and ML work: thumbnails, EXIF, hashes, faces and vision-model calls. It polls `jobs` (ADR-0008).

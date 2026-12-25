@@ -11,6 +11,7 @@ test("new user signs in with an emailed code, picks a name, and keeps the same p
   const page = await first.newPage();
   await signIn(page, email);
   await finishProfile(page, "Robin");
+  await expect(page).toHaveURL(/\/$/);
   await expect(page.getByText("Signed in as Robin", { exact: true })).toBeVisible();
   await first.close();
 
@@ -18,8 +19,10 @@ test("new user signs in with an emailed code, picks a name, and keeps the same p
   const second = await browser.newContext();
   const page2 = await second.newPage();
   await signIn(page2, email, "/signin?next=/%5Cevil.com");
+  await expect(page2.getByLabel("Your name")).toHaveCount(0);
   await expect(page2.getByText("Signed in as Robin", { exact: true })).toBeVisible();
   expect(new URL(page2.url()).host).toBe("localhost:3000");
+  expect(new URL(page2.url()).pathname).toBe("/");
   await second.close();
 });
 
