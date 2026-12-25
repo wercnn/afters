@@ -31,6 +31,15 @@ Handlers must be safe to run twice: if `complete()` fails after a handler succee
 
 There is one worker, so near-duplicate marking runs one photo at a time. If two workers ever ran, two near-identical photos processed at the same moment could both end up `ready` (ADR-0016). Tests: `worker/tests/test_process_photo.py` runs against local Postgres and S3.
 
+## build_zip
+`worker/app/build_zip.py`, registered in `HANDLERS` (task 1.5c1, ADR-0018). Payload `{event_id}`:
+1. Selects the event's `ready` photos, ordered by `created_at, id`. Duplicate, failed and processing photos are left out. No ready photos means no zip and a normal return.
+2. Writes the originals, untouched, into a temp file on disk with `ZIP_STORED`, then removes the temp file whatever happens.
+3. Entry names are `original_filename`, or `photo-<id>.<ext>` if missing. `/`, `\` and control characters are stripped. Case-insensitive clashes get " (2)", " (3)" before the extension.
+4. Uploads to `events/<event_id>/zips/<job_id>.zip` (multipart through `storage.put_file`), then deletes the event's other zips. Re-running a job rewrites the same key, so it is safe to run twice.
+
+Tests: `worker/tests/test_build_zip.py` uses a throwaway event in the seeded group.
+
 ## Image functions
 `worker/app/images.py` has pure functions that take bytes and return values, with no storage or database access (ADR-0016). `process(data)` returns:
 

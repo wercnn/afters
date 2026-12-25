@@ -70,7 +70,7 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
   - [x] **1.5b Grid, lightbox, download original, retry.** Event grid of thumbnails (hides `duplicate`, refreshes while photos process), lightbox, "Download original" via short-lived presigned GET with the original filename, retry for `failed` / job-less `processing` photos.
     *Check:* e2e: upload → thumbnail appears in the grid; downloaded original's sha256 equals the uploaded file's; retry re-enqueues a failed photo; non-member gets 404 from the download route.
   - [ ] **1.5c Download all.** "Download all" enqueues a worker job that builds a zip of the event's originals in storage and shows a short-lived link when ready (not a Vercel function). Split for size (ADR-0018):
-    - [ ] **1.5c1 Zip job.** Worker `build_zip` handler: ready photos' originals into `events/<event>/zips/<job_id>.zip` (stored, deduped names, temp file + multipart upload), delete older zips of the event.
+    - [x] **1.5c1 Zip job.** Worker `build_zip` handler: ready photos' originals into `events/<event>/zips/<job_id>.zip` (stored, deduped names, temp file + multipart upload), delete older zips of the event.
       *Check:* pytest against local S3 + Postgres: zip has exactly the ready photos' bytes under their names; duplicates/failed excluded; name clashes deduped; older zip deleted; empty event makes no zip.
     - [ ] **1.5c2 Download all button.** Event page button enqueues `build_zip` (member, RLS-checked; not while one is pending), shows "Preparing…", then a link via an access-checked route (60 s presigned GET named after the event).
       *Check:* e2e: click Download all → link appears → zip contains the uploaded files.
