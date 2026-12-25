@@ -1,0 +1,132 @@
+# Design
+
+Purpose: how Afters looks and behaves on screen, so every new page matches. The style is called **contact sheet**: a night out, printed as film.
+
+Reference screens (drawn sample people, not real photos):
+- [Event page, desktop and phone](design/event-page.jpg)
+- [Phone: menu, uploading, viewer, empty event, download states](design/phone-screens.jpg)
+- [Phone: invite, sign-in, code, name, new group](design/joining-screens.jpg)
+- [Desktop: viewer and uploading](design/desktop-screens.jpg)
+
+Where the pictures and this page disagree, this page wins.
+
+## Principles
+1. Photos come first. The interface is flat, square and quiet around them.
+2. Character comes from five things only: big condensed type, film strips, orange date stamps, red buttons, and the red pen circle.
+3. Phone first (390 px), used one-handed. Then desktop.
+4. One theme. Light grey "light table" everywhere, black in the photo viewer. No dark mode for now: remove the `prefers-color-scheme` block.
+
+## Tokens
+Define these once in `web/app/globals.css` under Tailwind's `@theme`, and use the names, never raw hex values, in components.
+
+| Token | Value | Use |
+|---|---|---|
+| `table` | `#e6ebec` | page background |
+| `table-2` | `#d5dcde` | sidebar, inactive chips |
+| `rule` | `#b9c2c5` | thin lines, progress track |
+| `ink` | `#121110` | text, film, selected event, outlines |
+| `ink-2` | `#4d5356` | secondary text on `table` and `table-2` |
+| `frame` | `#2c2a28` | a photo that isn't ready yet |
+| `red` | `#c4141f` | primary button, progress |
+| `red-text` | `#a50f19` | error text on `table` |
+| `pen` | `#ff4650` | the hand-drawn circle, on dark only |
+| `stamp` | `#ffae57` | date stamps, on `ink` or a photo only |
+| `frame-no` | `#f0b45a` | frame numbers, on `ink` only |
+
+## Type
+Load with `next/font/google`, replacing Geist.
+- **Barlow Condensed** 500, 600, 700 for everything. It is narrow, so sizes run larger than usual: body 19 px, secondary 17 px, never below 14 px.
+- **VT323** for date stamps and the sign-in code only.
+
+| Text | Phone | Desktop |
+|---|---|---|
+| Event title | 54 px, 700, line height 1 | 72 px |
+| Page title (sign-in, uploading) | 46 to 52 px, 700 | same |
+| Section heading | 26 to 32 px, 700 | same |
+| Buttons, names | 19 px, 600 | same |
+
+Long event titles (up to 80 characters) wrap onto more lines. Drop to 40 px on phone when a title is over 24 characters. Never cut a title off in the header; one line with an ellipsis is fine in chips and the sidebar.
+
+## Shape and spacing
+- Square corners everywhere. No shadows, except under a panel floating over the page.
+- Page padding: 14 px on phone, 28 px on desktop. Gap between controls: 8 px.
+- Buttons are 48 px high. Every touch target is at least 44 px.
+- Primary button: `red` with white text. Secondary: 2 px `ink` outline, no fill. One primary per view.
+- Focus: 3 px `#2f7bff` outline, 2 px offset. Always visible with the keyboard.
+- Icons: simple inline SVG strokes. No icon library, no emoji.
+
+## Film strips
+Used in the photo grid, the empty event, invite and sign-in pages, and the viewer.
+- A strip is an `ink` band holding one row of photos: 3 on phone, 5 on wide desktop (4 when there's less room). 6 px between photos, 8 px between strips.
+- Sprocket holes run along the top and bottom: 9 px wide and 8 px high in `table`, repeating every 19 px.
+- The frame number sits under each photo in `frame-no`. Number by upload order, oldest is 1, so numbers don't shift when new photos arrive. The newest photo is still shown first.
+- Holes are decoration: draw them with a CSS gradient and hide them from screen readers.
+- On invite and sign-in pages the strip is tilted by 2 degrees. People who haven't joined must never see the group's photos, so use blank frames there.
+
+**Keep this easy to change.** The owner may drop the strips from the grid later. All strip markup lives in one `FilmStrip` component, and one constant, `FILM_GRID` in `web/lib/config.ts`, switches the grid between strips and a plain grid (square photos, 4 px gaps, no numbers). No other file may draw holes or frame numbers.
+
+## Layout
+**Desktop (from 1024 px):** a permanent 256 px sidebar on `table-2`, with content beside it. From top to bottom:
+- group name
+- "New event" (primary button)
+- all events, newest first: title, then date and photo count; the current one is white on `ink`
+- pinned to the bottom: member count and "Invite friends"
+
+**Phone and tablet:** a 56 px top bar (menu button, group name, your initials), then a row of event chips that scrolls sideways: "+" first, then events newest first, current one white on `ink`. Scroll the current chip into view. The menu button slides in the same sidebar, 312 px wide, over a dark overlay. It closes with its button, Escape or a tap outside, and focus returns to the menu button.
+
+**Pinned bar (phone):** "Upload photos" and "Download all" side by side at the bottom, above the safe area (`env(safe-area-inset-bottom)`). The page needs enough bottom padding that the last photos aren't hidden behind it.
+
+## Event page
+1. Title.
+2. Date stamp (`26 11 ’26`) in `stamp` on `ink`, then "48 photos from 5 people". Give the stamp a readable date for screen readers.
+3. Who was there: square initials, first two letters, full name as the accessible label. Show at most 5 on phone, then "+3". People appear here if they uploaded a photo **or** marked themselves as there.
+4. A quiet text link, "+ I was there too", only for someone who has no photos here and hasn't marked themselves. If they marked themselves, offer "I wasn't there" in the same quiet style. There is no big attendance button.
+5. "Upload photos" and "Download all".
+6. The grid.
+
+### Photo states
+| State | What to show |
+|---|---|
+| Processing | `frame` tile, spinner, "Processing" |
+| Failed | `frame` tile with the red pen circle, "Failed", "Retry" |
+| Stuck (about 2 minutes) | `frame` tile, "Taking a while", "Stuck?" |
+| Near-duplicate | not shown |
+| No photos | three blank frames, "Nobody’s developed this one", one line inviting the first upload |
+
+### Uploading
+Full screen on phone, a 400 px panel at the bottom right on desktop. Overall progress bar on top, then one row per file: small preview, file name, and its state: progress, "Done", "Skipped, already uploaded", or "Failed" with "Retry". Videos are listed as "Not added, photos only". HEIC previews may not work in every browser, so fall back to a grey square.
+
+### Photo viewer
+Black page, photo as large as fits without cropping, sprocket holes above and below. Shows its position ("9 of 48"), who uploaded it and the time taken if known. "Download original" is the white button. "Delete photo" appears only on your own photos and becomes "Really delete?" with "Keep it" beside it. Left and right arrow keys and Escape work.
+
+### Download all
+Ready → "Making zip" (disabled, "You can leave this page") → "Download all (zip)" → on failure, "The zip didn’t finish. Your photos are fine." with "Try again".
+
+## Words
+- Plain, short and a bit dry. Sentence case. Say what happened and what to do next.
+- Buttons say what they do: "Upload photos", not "Submit".
+- One joke per screen at most, and never in an error message.
+
+## In the pictures, but don't build
+The app has no data for these, so don't invent it:
+- "Tom invited you": invite links belong to the group, not a person. Use "Join The Regulars".
+- Friend and event counts on the invite page: nothing but the group name is shown before joining.
+- Zip progress ("31 of 48") and zip size.
+- "New photos since the last zip", unless it is simple to work out from data the page already loads.
+
+## Leave room for later
+- People tab: next to the event title area. The red pen circle can then also mean "you're in this one".
+- Awards recap (3.4) and share card (3.5): each award is a print with a white border and a date stamp.
+
+## Never
+Rounded cards, pill buttons, gradients, soft shadows, cream backgrounds, purple, emoji as icons, dark mode, a second accent colour, text over people's faces, or UI libraries beyond Tailwind.
+
+## Accessibility
+- Text contrast at least 4.5:1. `stamp`, `frame-no` and `pen` are only for dark backgrounds.
+- Never show a state by colour alone; the circle always comes with the word "Failed".
+- Turn off the spinner and slide-in animation for `prefers-reduced-motion`.
+- No sideways page scroll at 360 px. Only the chips scroll sideways.
+
+## Related decisions
+- ADR-0001 (stack: Next.js and Tailwind)
+- ADR-0014, ADR-0017, ADR-0018 (upload, viewing and retry, download-all behaviour, which this design doesn't change)
