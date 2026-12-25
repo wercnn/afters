@@ -25,5 +25,6 @@ Links go both ways: each record lists the tasks and PRs it affected, and each PR
 | ADR-0018 | Download all = worker `build_zip` job: ready photos only, stored (no compression), temp file + multipart upload, keep newest zip only, 60s access-checked link | accepted | 1.5c1, 1.5c2, 1.6d1 | #19, #20, #21, #28 | worker.md, architecture.md |
 | ADR-0019 | Contact-sheet design (docs/design.md); FilmStrip + `FILM_GRID` switch; Who was there = uploaders ∪ attendees, quiet "+ I was there too" link | accepted | 1.6e | (1.6e PRs) | design.md, architecture.md, awards.md |
 | ADR-0020 | Deploy stage 1: `.vercel.app` + built-in email (owner signs in via `make signin-code`), worker Dockerfile on Railway, Vercel builds production only, `with_prod_env` runner, R2 CORS paste fallback, checksums when required, `make smoke` | accepted | 1.7, 1.8a, 1.8b, 1.8c, 1.8d | #42, #43, #44, #45 | architecture.md, worker.md |
+| ADR-0021 | Only users on `private.group_creators` may create groups (RLS insert policy); `can_create_groups()` for the UI, `allow_group_creator()` service role only | accepted | 1.8f | (1.8f1) | data-model.md, auth-and-privacy.md |
 
 Status values: proposed, accepted, superseded by ADR-XXXX.

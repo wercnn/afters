@@ -6,6 +6,15 @@ test.beforeAll(waitForCodeTemplate);
 
 const admin = () => createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
 
+// Only users on the allow-list may create groups (1.8f, ADR-0021); the owner's script does this in production.
+async function allowGroupCreator(email: string) {
+  const db = admin();
+  const { data, error } = await db.auth.admin.generateLink({ type: "magiclink", email });
+  if (error || !data.user) throw new Error(`no user for ${email}: ${error?.message}`);
+  const { error: rpcError } = await db.rpc("allow_group_creator", { uid: data.user.id });
+  if (rpcError) throw new Error(`allow_group_creator failed: ${rpcError.message}`);
+}
+
 test("signed out, / goes to the sign-in page", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveURL(/\/signin$/);
@@ -15,7 +24,9 @@ test("a new user starts a group, and / then goes straight into it", async ({ pag
   const db = admin();
   const groupName = `E2E group ${Date.now()}`;
   try {
-    await signIn(page, `e2e-home-${Date.now()}@example.com`);
+    const email = `e2e-home-${Date.now()}@example.com`;
+    await signIn(page, email);
+    await allowGroupCreator(email);
     await finishProfile(page, "Hollis");
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("heading", { name: "Start a group" })).toBeVisible();
@@ -51,6 +62,7 @@ test("a user in two groups sees both on /", async ({ page }) => {
   const names = [`E2E first ${stamp}`, `E2E second ${stamp}`];
   try {
     await signIn(page, `e2e-home-two-${stamp}@example.com`);
+    await allowGroupCreator(`e2e-home-two-${stamp}@example.com`);
     await finishProfile(page, "Twyla");
     await expect(page.getByRole("heading", { name: "Start a group" })).toBeVisible();
     await page.getByLabel("Group name").fill(names[0]);
@@ -97,4 +109,15 @@ test("signed in but never named: /signin and / ask for the name before going on"
   await finishProfile(page, "Noor");
   // Named now: the pending invite still wins.
   await expect(page).toHaveURL(/\/join\/seedinvite01$/);
+});
+
+test("a user not on the allow-list can't start a group, even by submitting the form (RLS, 1.8f)", async ({ page }) => {
+  const groupName = `E2E not allowed ${Date.now()}`;
+  await signIn(page, `e2e-home-notallowed-${Date.now()}@example.com`);
+  await finishProfile(page, "Nell");
+  // 1.8f2 hides this form for such users; the database must refuse it regardless.
+  await page.getByLabel("Group name").fill(groupName);
+  await page.getByRole("button", { name: "Start the group" }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText("Couldn’t start the group just now. Please try again.");
+  expect((await admin().from("groups").select("id").eq("name", groupName)).data).toHaveLength(0);
 });
