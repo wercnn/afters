@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
+import { createClient } from "@supabase/supabase-js";
+import { finishProfile, MAILPIT, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -57,4 +58,65 @@ test("a non-member can't open a group page", async ({ page }) => {
   await page.goto("/groups/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
   await expect(page.getByRole("heading", { name: "The Regulars" })).toHaveCount(0);
   await expect(page.getByText("404")).toBeVisible();
+});
+
+// "I already have a code": straight to the boxes without sending an email (stage 1 of the deploy has a
+// 2-per-hour email limit; the owner gets the code from `make signin-code`, ADR-0020). The code is still checked.
+async function adminCode(email: string) {
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  const { data, error } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+  if (error || !data.properties?.email_otp) throw new Error(`generateLink failed: ${error?.message}`);
+  return data.properties.email_otp;
+}
+async function mailsTo(email: string) {
+  const res = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`);
+  return ((await res.json()) as { messages: unknown[] }).messages.length;
+}
+
+test("I already have a code: no email is sent, a valid code signs in, a wrong one doesn't", async ({ page }) => {
+  const email = `e2e-havecode-${Date.now()}@example.com`;
+  await page.goto("/signin");
+  // Empty email: the browser's own check stops it, and the boxes don't open.
+  await page.getByRole("button", { name: "I already have a code" }).click();
+  await expect(page.getByLabel(/6-digit code/)).toHaveCount(0);
+
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "I already have a code" }).click();
+  await expect(page.getByRole("heading", { name: "Enter your code" })).toBeVisible();
+  await expect(page.getByText(`Type the 6-digit code for ${email}.`)).toBeVisible();
+
+  const code = await adminCode(email);
+  const wrong = code === "000000" ? "111111" : "000000";
+  await page.getByLabel(/6-digit code/).fill(wrong);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.locator("main").getByRole("alert")).toBeVisible();
+  await expect(page.getByLabel("Your name")).toHaveCount(0);
+
+  await page.getByLabel(/6-digit code/).fill(code);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await finishProfile(page, "Cody");
+  await expect(page.getByText("Signed in as Cody", { exact: true })).toBeVisible();
+  expect(await mailsTo(email)).toBe(0); // nothing was emailed
+});
+
+test("I already have a code works right after an email rate-limit error", async ({ page }) => {
+  const email = `e2e-ratelimit-${Date.now()}@example.com`;
+  // Make Supabase's send-code endpoint answer like the hosted built-in email does when its limit is hit.
+  await page.route("**/auth/v1/otp**", (route) => route.fulfill({
+    status: 429, contentType: "application/json",
+    body: JSON.stringify({ code: 429, error_code: "over_email_send_rate_limit", msg: "email rate limit exceeded" }),
+  }));
+  await page.goto("/signin");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Send me a code" }).click();
+  await expect(page.locator("main").getByRole("alert")).toContainText("email rate limit exceeded");
+  await expect(page.getByLabel(/6-digit code/)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "I already have a code" }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveCount(0); // the old error is cleared
+  await page.getByLabel(/6-digit code/).fill(await adminCode(email));
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await finishProfile(page, "Rae");
+  await expect(page.getByText("Signed in as Rae", { exact: true })).toBeVisible();
+  expect(await mailsTo(email)).toBe(0);
 });

@@ -1,7 +1,7 @@
 // Print a 6-digit sign-in code for SMOKE_TEST_EMAIL, and nothing else (no keys, no links).
 // Stage 1 of the deploy has no email provider, and Supabase's built-in email can't carry the code (its
-// template is locked), so the owner requests a code on the normal sign-in page first, then runs this and
-// types the printed code there. It uses the admin generateLink call, as e2e/delete.spec.ts does.
+// template is locked), so the owner types their email on the sign-in page, taps "I already have a code"
+// (no email is sent), runs this, and types the printed code. It uses the admin generateLink call, as e2e/delete.spec.ts does.
 // Run: make signin-code (loads .env.production). ENV_FILE=../.env runs it against local Supabase on purpose.
 import { createClient } from "@supabase/supabase-js";
 

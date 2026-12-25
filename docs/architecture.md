@@ -69,7 +69,7 @@ Stage 1 (ADR-0020): the site is on `https://afters-beta.vercel.app` (Vercel, roo
 - `make deploy-db` pushes `supabase/migrations` (no seed).
 - `make r2-cors` sets upload CORS for `PUBLIC_APP_URL`, or prints the JSON to paste in Cloudflare.
 - `make smoke` signs in with an admin-generated code, uploads a generated PNG, waits for the worker's thumbnail, downloads it and checks the sha256, then cleans up.
-- `make signin-code` prints a 6-digit code for the owner in stage 1. Request a code on the sign-in page first, then run it.
+- `make signin-code` prints a 6-digit code for the owner in stage 1. On the sign-in page, tap "I already have a code" (no email is sent), then run it and type the code.
 
 ## CI
 `.github/workflows/ci.yml` runs one job, `test`, on every PR and on every push to main. It starts Supabase (local S3 included), writes `.env` with `scripts/make-env.sh`, then runs `make install` and `make test`.

@@ -69,8 +69,9 @@ deploy-db:
 r2-cors:
 	$(PROD) python scripts/r2_cors.py
 
-# Stage 1 sign-in: request a code on the sign-in page FIRST, then run this and type the printed code.
-# (Running it first and then requesting on the page cancels this code.) Prints only the 6 digits.
+# Stage 1 sign-in: on the sign-in page, type your email and tap "I already have a code" (sends no email),
+# then run this and type the printed code. Prints only the 6 digits.
+# (If you use "Send me a code" instead, request on the page FIRST: a later page request cancels this code.)
 signin-code:
 	@$(PROD) node --experimental-strip-types --no-warnings web/scripts/signin-code.ts
 

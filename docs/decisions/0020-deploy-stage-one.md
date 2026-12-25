@@ -2,8 +2,8 @@
 
 - Status: accepted
 - Date: 2026-12-25
-- Tasks: 1.7, 1.8a, 1.8b, 1.8c
-- PRs: #42, #43, (1.8b)
+- Tasks: 1.7, 1.8a, 1.8b, 1.8c, 1.8d
+- PRs: #42, #43, #44, #45
 - Docs affected: docs/architecture.md, docs/worker.md, YOUR_CHECKLIST.md
 
 ## Context
@@ -30,10 +30,10 @@ The owner chose to deploy before building more features (1.6g/1.6h), and before 
   - AWS SDK v3: `requestChecksumCalculation: "WHEN_REQUIRED"`.
   Newer SDKs add checksums by default, and R2 doesn't accept every algorithm.
 - **Stage 1 sign-in for the owner:**
-  1. The owner requests a code on the normal sign-in page.
+  1. On the sign-in page, the owner types their email and taps **I already have a code**. This opens the code boxes without calling `signInWithOtp`, so no email is sent and the 2-per-hour built-in email limit doesn't matter. It also works right after an "email rate limit exceeded" error (task 1.8d).
   2. They run `make signin-code`. It uses the admin `generateLink` call and prints only the 6-digit code for `SMOKE_TEST_EMAIL`.
-  3. They type that code on the page.
-  This order matters: a later page request cancels the printed code. It was checked against local GoTrue: the code verifies with `verifyOtp` type `email`, also for a new user. The live sign-in is unchanged. Email OTP length is set to 6 in the dashboard to match the six boxes.
+  3. They type that code. `verifyOtp` still checks it, so the button skips nothing but the email.
+  The code verifies with `verifyOtp` type `email`, also for a new user; this was checked against local GoTrue. If "Send me a code" is used instead, the order matters: a page request made after the script runs cancels the printed code. Email OTP length is set to 6 in the dashboard to match the six boxes.
 - **Smoke test (`make smoke`, `web/scripts/smoke.ts`)** runs against the live site:
   - It signs in with an admin-generated code and stores the session in the same cookie format the site's server client reads (`@supabase/ssr`).
   - In a throwaway group and event, it checks the event page, upload prepare, the browser's CORS preflight from the site, the direct upload, complete, the worker's thumbnail and the download. The downloaded bytes must hash to the upload's sha256.
