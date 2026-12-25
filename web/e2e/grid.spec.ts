@@ -79,6 +79,22 @@ test("grid shows the thumbnail, downloads the exact original, retries a failed p
     }).toPass({ timeout: 10_000 });
     await expect(page.getByRole("img", { name: "Gus's night.png" })).toBeVisible({ timeout: 60_000 });
 
+    // Processing, then stuck: a running job (so the worker leaves it alone) decides "since".
+    await admin.from("jobs").delete().eq("payload->>photo_id", photoId);
+    await admin.from("photos").update({ status: "processing" }).eq("id", photoId);
+    const { data: job } = await admin.from("jobs").insert({
+      type: "process_photo", payload: { photo_id: photoId }, status: "running", locked_at: new Date().toISOString(),
+    }).select("id").single();
+    await page.reload();
+    await expect(page.getByText("Processing", { exact: true })).toBeVisible();
+    await expect(page.getByText("Taking a while")).toBeHidden();
+    await admin.from("jobs").update({ created_at: new Date(Date.now() - 3 * 60_000).toISOString() }).eq("id", job!.id);
+    await page.reload();
+    await expect(page.getByText("Taking a while")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Stuck? Retry" })).toBeVisible();
+    await admin.from("jobs").delete().eq("id", job!.id);
+    await admin.from("photos").update({ status: "failed" }).eq("id", photoId);
+
     // Access: signed out gets 401, a signed-in non-member gets 404.
     const anon = await browser.newContext();
     expect((await anon.request.get(`/api/photos/${photoId}/download`, { maxRedirects: 0 })).status()).toBe(401);
