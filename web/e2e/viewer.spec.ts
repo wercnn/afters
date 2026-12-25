@@ -1,0 +1,104 @@
+import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
+import { createClient } from "@supabase/supabase-js";
+import { expect, test } from "@playwright/test";
+import { deflateSync } from "node:zlib";
+import { signIn, waitForCodeTemplate } from "./helpers";
+
+test.beforeAll(waitForCodeTemplate);
+
+// Minimal PNG encoder (solid colour, 8x8 RGB), as in grid.spec.ts.
+function crc32(buf: Buffer) {
+  let c = ~0;
+  for (const b of buf) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); }
+  return ~c >>> 0;
+}
+function chunk(type: string, data: Buffer) {
+  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type), data]);
+  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([len, body, crc]);
+}
+function png(r: number, g: number, b: number) {
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(8, 0); ihdr.writeUInt32BE(8, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array(8).fill([r, g, b]).flat())]);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(Buffer.concat(Array(8).fill(row)))), chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+test("viewer: position, arrows and keys, Escape returns focus, Keep it cancels a delete", async ({ page }) => {
+  test.setTimeout(150_000);
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await admin.storage.createBucket(process.env.S3_BUCKET!);
+
+  await signIn(page, `e2e-viewer-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await page.getByLabel("What should friends call you?").fill("Vee");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await page.getByLabel("Title").fill(`Viewer night ${Date.now()}`);
+  await page.getByLabel("Date").fill("2026-12-24");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  const eventId = page.url().split("/").pop()!;
+
+  try {
+    await page.getByLabel("Choose photos").setInputFiles([
+      { name: "v1.png", mimeType: "image/png", buffer: png(200, 20, 20) },
+      { name: "v2.png", mimeType: "image/png", buffer: png(20, 200, 20) },
+      { name: "v3.png", mimeType: "image/png", buffer: png(20, 20, 200) },
+    ]);
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(3);
+    await page.reload();
+    const tiles = page.getByRole("button", { name: /, by Vee$/ });
+    await expect(tiles).toHaveCount(3, { timeout: 60_000 });
+
+    const firstTile = tiles.first();
+    await firstTile.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText("1 of 3")).toBeVisible();
+    await expect(dialog.getByText("Uploaded by you")).toBeVisible();
+    const name = async () => dialog.getByRole("img").getAttribute("alt");
+    const first = await name();
+
+    await page.keyboard.press("ArrowRight");
+    await expect(dialog.getByText("2 of 3")).toBeVisible();
+    const second = await name();
+    expect(second).not.toBe(first);
+    await page.keyboard.press("ArrowLeft");
+    await expect(dialog.getByText("1 of 3")).toBeVisible();
+    expect(await name()).toBe(first);
+
+    await dialog.getByRole("button", { name: "Next photo" }).click();
+    await expect(dialog.getByText("2 of 3")).toBeVisible();
+    await dialog.getByRole("button", { name: "Previous photo" }).click();
+    await expect(dialog.getByText("1 of 3")).toBeVisible();
+
+    // Keep it: back to "Delete photo", nothing deleted.
+    await dialog.getByRole("button", { name: "Delete photo" }).click();
+    await expect(dialog.getByRole("button", { name: "Really delete?" })).toBeVisible();
+    await dialog.getByRole("button", { name: "Keep it" }).click();
+    await expect(dialog.getByRole("button", { name: "Delete photo" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Really delete?" })).toBeHidden();
+    expect((await admin.from("photos").select("id").eq("event_id", eventId)).data).toHaveLength(3);
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(firstTile).toBeFocused();
+  } finally {
+    const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
+    const ids = (left ?? []).map((p) => p.id);
+    if (ids.length) await admin.from("jobs").delete().in("payload->>photo_id", ids);
+    await admin.from("jobs").delete().eq("payload->>event_id", eventId);
+    await admin.from("events").delete().eq("id", eventId);
+    const s3 = new S3Client({
+      endpoint: process.env.S3_ENDPOINT!, region: process.env.S3_REGION || "auto", forcePathStyle: true,
+      credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID!, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY! },
+    });
+    const Bucket = process.env.S3_BUCKET!;
+    const listed = await s3.send(new ListObjectsV2Command({ Bucket, Prefix: `events/${eventId}/` }));
+    const Objects = (listed.Contents ?? []).map((o) => ({ Key: o.Key! }));
+    if (Objects.length) await s3.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }));
+  }
+});

@@ -190,7 +190,7 @@ async function Event({ params, searchParams }: {
 
   const { data: rows } = await supabase
     .from("photos")
-    .select("id, status, thumb_key, original_filename, width, height, created_at, uploader_id, profiles(display_name)")
+    .select("id, status, thumb_key, original_filename, width, height, created_at, taken_at_local, uploader_id, profiles(display_name)")
     .eq("event_id", id)
     .neq("status", "duplicate")
     .order("created_at", { ascending: false });
@@ -209,6 +209,7 @@ async function Event({ params, searchParams }: {
     status: p.status,
     name: p.original_filename,
     createdAt: p.created_at,
+    takenAt: p.taken_at_local,
     processingSince: since.get(p.id) ?? null,
     uploaderId: p.uploader_id,
     uploaderName: (p.profiles as unknown as { display_name: string | null } | null)?.display_name || "Someone",
@@ -278,7 +279,7 @@ async function Event({ params, searchParams }: {
         <p role="alert" className="text-red-text">Couldn&apos;t start the zip. Please try again.</p>
       )}
       <Uploader eventId={id} />
-      <Grid photos={photos} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
+      <Grid photos={photos} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
         currentUserId={user.id} deletePhoto={deletePhoto.bind(null, id)} />
     </main>
     </GroupShell>
