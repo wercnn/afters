@@ -58,7 +58,7 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
   Split for size:
   - [x] **1.4a Job loop. {opus}** `worker/app/jobs.py` (claim with SKIP LOCKED, complete, fail with backoff, requeue stuck) and the loop in `main.py`; psycopg (ADR-0015).
     *Check:* pytest against local Postgres: claim/complete, SKIP LOCKED doesn't block or double-claim, backoff then failed after 3 attempts, stuck-job requeue.
-  - [ ] **1.4b Image functions. {opus}** Pure functions in `worker/app/images.py`: decode (incl. HEIC), EXIF rotation, 1000px WebP thumbnail, `taken_at_local` + offset, phash, Laplacian blur score.
+  - [x] **1.4b Image functions. {opus}** Pure functions in `worker/app/images.py`: decode (incl. HEIC), EXIF rotation, 1000px WebP thumbnail, `taken_at_local` + offset, phash, Laplacian blur score.
     *Check:* pytest with generated JPEGs (with/without EXIF, rotated, near-duplicate); real fixtures if present, skipped if empty.
   - [ ] **1.4c process_photo job. {opus}** Download original, recompute sha256 (fail on mismatch), run 1.4b, upload thumbnail, update the photo row, mark near-duplicates within the event as `duplicate`, status ready/failed.
     *Check:* pytest against local S3 + Postgres end to end; e2e-uploaded photo becomes `ready` with a thumbnail.
