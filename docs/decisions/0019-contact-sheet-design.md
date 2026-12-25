@@ -24,6 +24,8 @@ After trying the app locally, the owner found the plain look and navigation uncl
   - zip progress and size;
   - "New photos since the last zip".
 
+- **One actions element.** "Upload photos" and "Download all" are rendered once: a bar pinned to the bottom on phone and inline in the header on desktop. Text and role queries then match one element, and the zip states can't drift between two copies. Only one red button shows per view, so the zip buttons are secondary.
+
 ## Alternatives considered
 - **Keep the big "I was there" button:** rejected. Most people would never tap it, and uploads already tell us who came.
 - **Drop attendance marking entirely:** rejected. It's the only way to count someone who came but is in no photos and took none.
