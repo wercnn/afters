@@ -58,6 +58,7 @@ export function FilmStrip({
           <div className="aspect-square overflow-hidden bg-frame">{f.children}</div>
           <div
             aria-hidden="true"
+            data-frame-number={f.number}
             className="h-5 text-center text-sm leading-5 text-frame-no"
           >
             {f.number ?? ""}

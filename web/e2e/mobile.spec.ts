@@ -75,7 +75,7 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
     for (const n of ["one.png", "two.png", "three.png"]) {
       await expect(page.getByRole("img", { name: n })).toBeVisible({ timeout: 60_000 });
     }
-    await expect(page.getByText("by Mia")).toHaveCount(3);
+    await expect(page.getByRole("img", { name: /, by Mia$/ })).toHaveCount(3);
     await expect(page.locator("header").getByText("3 photos from 1 person")).toBeVisible();
 
     // The pinned bar is visible and the last tile isn't hidden behind it.
@@ -83,7 +83,7 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
     await expect(bar).toBeVisible();
     await expect(bar.getByRole("button", { name: "Upload photos" })).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-    const tile = (await page.getByRole("region", { name: "Photos" }).locator("li[data-status]").last().boundingBox())!;
+    const tile = (await page.getByRole("region", { name: "Photos" }).locator("[data-status]").last().boundingBox())!;
     const barBox = (await bar.boundingBox())!;
     expect(tile.y + tile.height).toBeLessThanOrEqual(barBox.y);
     expect(await pageWidth(page)).toBeLessThanOrEqual(390);

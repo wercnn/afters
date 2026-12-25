@@ -71,7 +71,7 @@ test("grid shows the thumbnail, downloads the exact original, retries a failed p
     await admin.from("jobs").delete().eq("payload->>photo_id", photoId);
     await admin.from("photos").update({ status: "failed" }).eq("id", photoId);
     await page.reload();
-    await expect(page.getByText("Couldn't process this photo")).toBeVisible();
+    await expect(page.getByText("Failed", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Retry" }).click();
     await expect(async () => {
       const { data: jobs } = await admin.from("jobs").select("id").eq("type", "process_photo").eq("payload->>photo_id", photoId);
@@ -89,6 +89,45 @@ test("grid shows the thumbnail, downloads the exact original, retries a failed p
     await expect(otherPage.getByRole("button", { name: "Continue" })).toBeHidden();
     expect((await anon.request.get(`/api/photos/${photoId}/download`, { maxRedirects: 0 })).status()).toBe(404);
     await anon.close();
+  } finally {
+    const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
+    const ids = (left ?? []).map((p) => p.id);
+    if (ids.length) await admin.from("jobs").delete().in("payload->>photo_id", ids);
+    await admin.from("events").delete().eq("id", eventId);
+  }
+});
+
+test("frame numbers follow upload order and never shift; newest is shown first; empty event invites the first upload", async ({ page }) => {
+  test.setTimeout(150_000);
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await admin.storage.createBucket(process.env.S3_BUCKET!);
+
+  await signIn(page, `e2e-frames-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await page.getByLabel("What should friends call you?").fill("Fran");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await page.getByLabel("Title").fill(`Frames night ${Date.now()}`);
+  await page.getByLabel("Date").fill("2026-12-22");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  const eventId = page.url().split("/").pop()!;
+
+  try {
+    await expect(page.getByRole("heading", { name: "Nobody’s developed this one" })).toBeVisible();
+    await expect(page.getByText("Upload the first photos and everyone in The Regulars can add theirs.")).toBeVisible();
+
+    const numbers = () => page.locator("[data-frame-number]").evaluateAll((els) => els.map((e) => e.getAttribute("data-frame-number")));
+    const names = ["a.png", "b.png", "c.png"];
+    const colours: [number, number, number][] = [[200, 20, 20], [20, 200, 20], [20, 20, 200]];
+    for (let i = 0; i < 3; i++) {
+      await page.getByLabel("Choose photos").setInputFiles({ name: names[i], mimeType: "image/png", buffer: png(...colours[i]) });
+      await expect(page.locator('li[data-status="done"]')).toHaveCount(i + 1);
+      await expect(page.getByRole("img", { name: names[i] })).toBeVisible({ timeout: 60_000 });
+      // Newest first; oldest keeps number 1.
+      const expected = Array.from({ length: i + 1 }, (_, k) => String(i + 1 - k));
+      await expect.poll(numbers).toEqual(expected);
+      await expect(page.getByRole("region", { name: "Photos" }).locator("[data-status]").first().getByRole("img")).toHaveAccessibleName(new RegExp(`^${names[i]},`));
+    }
   } finally {
     const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
     const ids = (left ?? []).map((p) => p.id);
