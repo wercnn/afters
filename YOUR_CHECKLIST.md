@@ -22,14 +22,14 @@ Expected running cost: Railway about $5/month, domain about £10/year, vision mo
 Two stages, so you can deploy before picking the product name. NEEDS_YOU.md has the exact steps. Values go in `.env.production`.
 
 **Stage 1, no domain (~30 min):**
-- [ ] **Cloudflare R2:** create an account (no domain needed), an R2 bucket (e.g. `afters-photos`) and an R2 API token with read/write on that bucket.
+- [ ] **Cloudflare R2:** create an account (no domain needed), an R2 bucket (ours is `afters-photo`) and an R2 API token with read/write on that bucket.
 - [ ] **Supabase:** create a project (EU/London region). Built-in email is enough for now; it only reaches your own Supabase account address.
 - [ ] **Vercel:** sign in with GitHub, import the repo (root `web`), add the env vars Claude lists, and note the `.vercel.app` address.
 - [ ] **Railway:** sign up for Hobby ($5/month), create a service from the repo (root `worker`), add the env vars Claude lists, and **set a usage limit** (e.g. $10).
 - [ ] For the smoke test, use the email you signed up to Supabase with.
 - [ ] Say "continue".
 
-**Stage 2, once you've picked the name (~20 min), when Claude stops at 1.8b:**
+**Stage 2, once you've picked the name (~20 min), when Claude stops at 1.8c:**
 - [ ] **Cloudflare:** buy the domain (Registrar).
 - [ ] **Email (Resend or Brevo, free tier):** create an account and verify the domain (add its DNS records in Cloudflare). Then in Supabase → Authentication → SMTP Settings, enable custom SMTP with its details, and raise the email rate limit to 30/hour.
 - [ ] **Vercel:** add the domain.
