@@ -52,4 +52,4 @@ An object whose `complete` never arrives, that turns out to be a duplicate, or t
 Each task gets one PR. Sonnet implements most tasks, and Opus orchestrates and implements `{opus}` tasks (ADR-0005). Opus reviews risky PRs and Sonnet reviews the rest (ADR-0010). See CLAUDE.md.
 
 ## Related decisions
-ADR-0001, ADR-0002, ADR-0005, ADR-0006, ADR-0008, ADR-0010, ADR-0011, ADR-0013, ADR-0014, ADR-0017
+ADR-0001, ADR-0002, ADR-0005, ADR-0006, ADR-0008, ADR-0010, ADR-0011, ADR-0013, ADR-0014, ADR-0017, ADR-0018

@@ -20,3 +20,4 @@
 note — flaky: signin.spec status locator matched Next's "Compiling…" indicator in CI run 51709026875 (passed on re-run); follow-up task 1.5d
 1.5b — Grid, lightbox, download original (presigned GET with filename), retry for failed/stuck photos — PR #18
 1.5c1 — Zip job: build_zip worker handler (ready originals, stored, deduped names, keeps newest zip) — PR #19
+1.5c2 — Download all: button, preparing state, access-checked zip download route, e2e — PR #21

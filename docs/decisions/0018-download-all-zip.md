@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2026-12-25
 - Tasks: 1.5c1, 1.5c2
-- PRs: #19
+- PRs: #19, #20, #21
 - Docs affected: docs/worker.md, docs/architecture.md
 
 ## Context
