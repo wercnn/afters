@@ -15,7 +15,9 @@ The worker uses **psycopg 3** (`psycopg[binary]`), a plain driver rather than an
 Queue rules:
 - Up to 3 attempts, counted when a job is claimed.
 - Retry backoff of 30 s, then 60 s.
-- A job left `running` for more than 10 minutes is requeued, or marked failed if it is out of attempts. The worker checks for these every 60 s.
+- A job left `running` for more than 10 minutes is requeued with no backoff (`run_after = now()`), or marked failed if it is out of attempts. The worker checks for these every 60 s.
+- `complete` and `fail` match on `attempts` as well as `status`, so a worker that outlived a stuck requeue can't overwrite a newer claim's result.
+- Error text is stored without NUL bytes and is cut from the front, so the last traceback frame survives. Any `psycopg.Error` in the loop is logged and followed by a reconnect, never a crash.
 - The worker claims only the job types it has handlers for.
 
 ## Alternatives considered

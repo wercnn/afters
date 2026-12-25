@@ -60,10 +60,19 @@ def claim(conn: psycopg.Connection, types: list[str]) -> Job | None:
     return Job(**row) if row else None
 
 
+def _clean_error(error: str) -> str:
+    """Postgres text can't hold NUL bytes (they would raise DataError). Keep the tail: the last frame matters."""
+    error = error.replace("\x00", "")
+    return error if len(error) <= MAX_ERROR_CHARS else "…" + error[-(MAX_ERROR_CHARS - 1):]
+
+
+# `complete` and `fail` also match `attempts`, so a worker that outlived a stuck-requeue can't overwrite the
+# outcome of a newer claim of the same job.
 def complete(conn: psycopg.Connection, job: Job) -> None:
     conn.execute(
-        "update public.jobs set status = 'done', locked_at = null, error = null where id = %s and status = 'running'",
-        (job.id,),
+        """update public.jobs set status = 'done', locked_at = null, error = null
+        where id = %s and status = 'running' and attempts = %s""",
+        (job.id, job.attempts),
     )
 
 
@@ -76,9 +85,10 @@ def fail(conn: psycopg.Connection, job: Job, error: str) -> None:
             run_after = now() + make_interval(secs => %(base)s * power(2, greatest(attempts - 1, 0))),
             locked_at = null,
             error = %(error)s
-        where id = %(id)s and status = 'running'
+        where id = %(id)s and status = 'running' and attempts = %(attempts)s
         """,
-        {"max": MAX_ATTEMPTS, "base": BACKOFF_BASE_SECONDS, "error": error[:MAX_ERROR_CHARS], "id": job.id},
+        {"max": MAX_ATTEMPTS, "base": BACKOFF_BASE_SECONDS, "error": _clean_error(error), "id": job.id,
+         "attempts": job.attempts},
     )
 
 

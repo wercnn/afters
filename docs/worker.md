@@ -12,7 +12,7 @@ The `jobs` table is the queue (ADR-0002). `worker/app/jobs.py` drives it with ps
 |---|---|
 | claim | The oldest `queued` job with `run_after <= now()` whose type has a handler, taken with `FOR UPDATE SKIP LOCKED`. Sets `status = running`, `locked_at = now()`, `attempts + 1`. |
 | complete | `status = done`, error cleared. |
-| fail | The error text is stored (with traceback, up to 4000 chars). If `attempts < 3` the job is requeued with backoff (30 s, then 60 s), otherwise `status = failed`. |
+| fail | The error text is stored: traceback included, NUL bytes removed, last 4000 chars kept. If `attempts < 3` the job is requeued with backoff (30 s, then 60 s), otherwise `status = failed`. |
 | requeue_stuck | Jobs `running` with `locked_at` older than 10 minutes go back to `queued`, or to `failed` if out of attempts, with a note added to `error`. |
 
 Handlers are registered in `HANDLERS` in `main.py` (`process_photo` arrives in 1.4c). Tests: `worker/tests/test_jobs.py` runs against the local database and covers SKIP LOCKED, backoff, max attempts and stuck jobs.

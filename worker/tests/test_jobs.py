@@ -96,6 +96,38 @@ def test_requeue_stuck(conn, jtype):
     assert row(conn, fresh)["status"] == "running"  # still within the 10-minute window
 
 
+def test_error_with_nul_bytes_is_recorded_not_fatal(conn, jtype):
+    jid = jobs.enqueue(conn, jtype, {})
+
+    def handler(_payload):
+        raise ValueError("bad EXIF \x00\x00 in file")
+
+    assert main.run_once(conn, {jtype: handler})
+    r = row(conn, jid)
+    assert r["status"] == "queued" and r["error"].startswith("ValueError: bad EXIF  in file")
+
+
+def test_long_error_keeps_the_tail(conn, jtype):
+    jobs.enqueue(conn, jtype, {})
+    job = jobs.claim(conn, [jtype])
+    jobs.fail(conn, job, "x" * 10_000 + "LAST FRAME")
+    err = row(conn, job.id)["error"]
+    assert len(err) == jobs.MAX_ERROR_CHARS and err.endswith("LAST FRAME")
+
+
+def test_stale_worker_cannot_overwrite_newer_claim(conn, jtype):
+    jid = jobs.enqueue(conn, jtype, {})
+    stale = jobs.claim(conn, [jtype])
+    conn.execute("update public.jobs set locked_at = now() - interval '11 minutes' where id = %s", (jid,))
+    jobs.requeue_stuck(conn)
+    fresh = jobs.claim(conn, [jtype])
+    assert fresh.attempts == stale.attempts + 1
+    jobs.complete(conn, stale)  # the old worker finally returns: ignored
+    assert row(conn, jid)["status"] == "running"
+    jobs.complete(conn, fresh)
+    assert row(conn, jid)["status"] == "done"
+
+
 def test_run_once_records_success_and_failure(conn, jtype):
     ok = jobs.enqueue(conn, jtype, {"ok": True})
     bad = jobs.enqueue(conn, jtype, {"ok": False})

@@ -6,7 +6,7 @@ Links go both ways: each record lists the tasks and PRs it affected, and each PR
 | ID | Decision | Status | Tasks | PRs | Docs |
 |---|---|---|---|---|---|
 | ADR-0001 | Stack: Next.js + Supabase + one Python worker | accepted; storage part superseded by ADR-0006 | 0.1 | #1 | architecture.md |
-| ADR-0002 | Background jobs via a Postgres `jobs` table, not a queue service | accepted | 0.5a, 1.4 | | worker.md, data-model.md |
+| ADR-0002 | Background jobs via a Postgres `jobs` table, not a queue service | accepted | 0.5a, 1.4 | #5, #13 | worker.md, data-model.md |
 | ADR-0003 | InsightFace (buffalo_l, CPU) behind `faces.py`; non-commercial licence accepted for now | accepted | 2.1 | | worker.md, auth-and-privacy.md |
 | ADR-0004 | Per-person crops for vision-model attributes | accepted | 3.2 | | worker.md, awards.md |
 | ADR-0005 | Workflow: one task per PR, Sonnet implements, Opus orchestrates, auto-merge | accepted; review part amended by ADR-0010 | all | | CLAUDE.md |

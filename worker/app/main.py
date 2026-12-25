@@ -42,7 +42,7 @@ def main() -> None:
     last_stuck_check = 0.0
     while True:
         try:
-            if conn is None or conn.closed:
+            if conn is None or conn.closed or conn.broken:
                 conn = jobs.connect()
             if time.monotonic() - last_stuck_check > STUCK_CHECK_EVERY_SECONDS:
                 if n := jobs.requeue_stuck(conn):
@@ -50,8 +50,11 @@ def main() -> None:
                 last_stuck_check = time.monotonic()
             if not run_once(conn, HANDLERS):
                 time.sleep(IDLE_SLEEP_SECONDS)
-        except psycopg.OperationalError as e:
-            print(f"database unavailable, retrying: {e}", flush=True)
+        except psycopg.Error as e:
+            # Any database error (connection lost, bad data, ...) must not kill the worker: log, reconnect, retry.
+            print(f"database error, reconnecting: {type(e).__name__}: {e}", flush=True)
+            if conn is not None:
+                conn.close()
             conn = None
             time.sleep(IDLE_SLEEP_SECONDS)
 
