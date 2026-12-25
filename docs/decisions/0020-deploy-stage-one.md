@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2026-12-25
 - Tasks: 1.7, 1.8a, 1.8b, 1.8c, 1.8d
-- PRs: #42, #43, #44, #45
+- PRs: #42, #43, #44, #45, #47
 - Docs affected: docs/architecture.md, docs/worker.md, YOUR_CHECKLIST.md
 
 ## Context
@@ -39,6 +39,8 @@ The owner chose to deploy before building more features (1.6g/1.6h), and before 
   - In a throwaway group and event, it checks the event page, upload prepare, the browser's CORS preflight from the site, the direct upload, complete, the worker's thumbnail and the download. The downloaded bytes must hash to the upload's sha256.
   - It cleans up the storage objects, jobs, event and group.
   - It prints step names only.
+
+- **Vercel functions run in London (`lhr1`)**, next to the database (eu-west-2). This is set in `web/vercel.json` and in the dashboard (task 1.8g). On Vercel's default region, signed-in group and event pages took 1.1–1.9 s, because each page makes about 10 sequential database calls. In London they take 0.34–0.57 s, about 3× faster. Running the independent calls in parallel is the next step if pages need to get faster.
 
 ## Alternatives considered
 - **Accepting the magic link from the default email in stage 1:** rejected by the owner. It would add a second sign-in path that ADR-0007 deliberately avoids.

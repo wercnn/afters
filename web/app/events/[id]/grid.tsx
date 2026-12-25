@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { FilmStrip } from "@/components/film-strip";
 import { Viewer } from "./viewer";
 import { frameNumbers, newestFirst } from "@/lib/frames";
+import { SubmitButton } from "@/components/submit-button";
+export { SubmitButton };
 
 export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; createdAt: string; processingSince: string | null; uploaderId: string; uploaderName: string; takenAt: string | null };
 
@@ -14,8 +16,6 @@ export type ZipState = { state: "none" | "preparing" | "failed" } | { state: "re
 const REFRESH_MS = 3000;
 const STUCK_AFTER_MS = 2 * 60 * 1000; // show "Stuck?" only after this long in processing (ADR-0017)
 
-export { SubmitButton } from "@/components/submit-button";
-import { SubmitButton } from "@/components/submit-button";
 
 const tile = "relative flex h-full w-full flex-col items-center justify-center gap-1 p-1 text-center";
 const whiteBtn = "min-h-11 bg-white px-3 text-sm font-semibold text-ink";
