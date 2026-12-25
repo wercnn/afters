@@ -2,8 +2,8 @@
 
 - Status: accepted
 - Date: 2026-12-25
-- Tasks: 1.4b, 1.4c, 3.3
-- PRs: #14, #15
+- Tasks: 1.4b, 1.4c, 3.3, 1.6d1
+- PRs: #14, #15, #28
 - Docs affected: docs/worker.md
 
 ## Context

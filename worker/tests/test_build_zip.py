@@ -178,6 +178,26 @@ def test_older_job_skips_publish_and_prune_when_a_newer_one_exists(event, conn, 
         conn.execute("delete from public.jobs where id = %s", (newer,))
 
 
+def test_newer_job_arriving_mid_build_stops_publish_and_prune(event, conn, add_photo, monkeypatch):
+    add_photo(b"1", "a.jpg")
+    storage.put_bytes(f"events/{event}/zips/old.zip", b"old", "application/zip")
+    job_id = conn.execute("select coalesce(max(id), 0) as m from public.jobs").fetchone()["m"]
+    created: list[int] = []
+    real_get = storage.get_bytes
+
+    def get_and_enqueue(key):
+        if not created:  # a newer build is requested while this one is reading originals
+            created.append(jobs.enqueue(conn, "build_zip", {"event_id": event}))
+        return real_get(key)
+
+    monkeypatch.setattr(storage, "get_bytes", get_and_enqueue)
+    try:
+        run(event, job_id)
+        assert zips(event) == [f"events/{event}/zips/old.zip"]  # nothing published, nothing pruned
+    finally:
+        conn.execute("delete from public.jobs where id = any(%s)", (created,))
+
+
 def test_missing_original_is_skipped_not_fatal(event, conn, add_photo):
     add_photo(b"1", "a.jpg")
     gone = add_photo(b"2", "gone.jpg")

@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-25
-- Tasks: 1.5c1, 1.5c2
+- Tasks: 1.5c1, 1.5c2, 1.6d1
 - PRs: #19, #20, #21, #28
 - Docs affected: docs/worker.md, docs/architecture.md
 

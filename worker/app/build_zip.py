@@ -77,33 +77,35 @@ def newer_job_exists(conn, event_id: str, job_id: int) -> bool:
 
 def handle(job: jobs.Job) -> None:
     event_id = str(job.payload["event_id"])
-    conn = jobs.connect()
-    try:
-        # A newer build owns the event's zip: a retried older job must not publish or prune (ADR-0018).
-        # Checked before building to save work, and again before upload/prune in case one arrived meanwhile.
-        def superseded() -> bool:
-            if newer_job_exists(conn, event_id, job.id):
-                print(f"build_zip: newer job exists for event {event_id}, skipping job {job.id}", flush=True)
-                return True
-            return False
 
-        if superseded():
-            return
+    # A newer build owns the event's zip: a retried older job must not publish or prune (ADR-0018).
+    # Checked before building to save work, and again before upload/prune in case one arrived meanwhile.
+    # Each check uses its own short connection, so no connection sits idle during a long build (pooler timeouts).
+    def superseded() -> bool:
+        with jobs.connect() as conn:
+            newer = newer_job_exists(conn, event_id, job.id)
+        if newer:
+            print(f"build_zip: newer job exists for event {event_id}, skipping job {job.id}", flush=True)
+        return newer
+
+    if superseded():
+        return
+    with jobs.connect() as conn:
         photos = conn.execute(
             """select id, storage_key, original_filename, taken_at_local, created_at
                from public.photos
                where event_id = %s and status = 'ready' order by created_at, id""",
             (event_id,),
         ).fetchall()
-        new_key = _write_zip(event_id, job.id, photos, superseded) if photos else None
-        if superseded():  # also covers the no-zip case, which prunes
-            return
-        # Always prune: an event whose photos were all deleted or failed must not keep serving an old zip (ADR-0018).
-        for key in storage.list_keys(zip_prefix(event_id)):
-            if key != new_key:
-                storage.delete(key)
-    finally:
-        conn.close()
+    new_key = _write_zip(event_id, job.id, photos, superseded) if photos else None
+    if superseded():  # also covers the no-zip case, which prunes
+        if new_key:
+            storage.delete(new_key)  # never served; don't leave it for the next build to prune
+        return
+    # Always prune: an event whose photos were all deleted or failed must not keep serving an old zip (ADR-0018).
+    for key in storage.list_keys(zip_prefix(event_id)):
+        if key != new_key:
+            storage.delete(key)
 
 
 def _write_zip(event_id: str, job_id: int, photos: list[dict], superseded=lambda: False) -> str | None:
