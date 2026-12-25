@@ -44,4 +44,4 @@
 - Instagram strips EXIF, so photos shared through it have no `taken_at_local`. The time-based awards (Night Owl, First Home) skip an event if fewer than 50% of its photos have a time, so friends should upload from their phones, not from Instagram (task 3.3).
 
 ## Consequences
-Small dependencies and low idle memory. Hash and blur values are our own, so they're stable across library upgrades, but they aren't comparable with other tools' pHashes. The near-duplicate threshold is a guess backed by synthetic tests. Revisit it with real photos once `worker/fixtures/photos/` is filled; `test_real_photo` runs on them automatically.
+Small dependencies and low idle memory. Hash and blur values are our own, so they're stable across library upgrades, but they aren't comparable with other tools' pHashes. The near-duplicate threshold is a guess backed by synthetic tests. It was checked against 96 real photos (see above) and kept; check again on photos uploaded straight from phones.
