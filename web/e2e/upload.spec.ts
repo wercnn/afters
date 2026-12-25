@@ -5,7 +5,7 @@ import { rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -40,8 +40,7 @@ const file = (name: string, buf: Buffer, mimeType = "image/png") => ({ name, mim
 
 test("uploads originals, skips duplicates, queues one job per photo, rejects video, accepts typeless HEIC", async ({ page }) => {
   await signIn(page, `e2e-upload-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
-  await page.getByLabel("What should friends call you?").fill("Uma");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await finishProfile(page, "Uma");
   await page.getByRole("button", { name: "Join The Regulars" }).click();
   await page.getByLabel("Title").fill(`Upload night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-20");
@@ -100,8 +99,7 @@ test("uploads originals, skips duplicates, queues one job per photo, rejects vid
 
 test("hardening: bad UUID, oversized file, storage_key clash", async ({ page }) => {
   await signIn(page, `e2e-harden-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
-  await page.getByLabel("What should friends call you?").fill("Hana");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await finishProfile(page, "Hana");
   await page.getByRole("button", { name: "Join The Regulars" }).click();
 
   await page.getByLabel("Title").fill(`Harden night ${Date.now()}`);

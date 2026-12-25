@@ -43,6 +43,12 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
   await page.goto("/signin");
   await expect(page.getByLabel("Email")).toBeVisible();
   expect(await pageWidth(page)).toBeLessThanOrEqual(390);
+  if (process.env.UPDATE_SCREENSHOTS === "1") {
+    await page.screenshot({ path: "../docs/screenshots/signin-mobile-390.png", fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.screenshot({ path: "../docs/screenshots/signin-desktop-1280.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
   await page.goto("/join/seedinvite01");
   await expect(page.getByRole("heading", { name: "Join The Regulars" })).toBeVisible();
   expect(await pageWidth(page)).toBeLessThanOrEqual(390);
