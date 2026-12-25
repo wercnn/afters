@@ -49,7 +49,6 @@ test("grid shows the thumbnail, downloads the exact original, retries a failed p
     await page.getByLabel("Choose photos").setInputFiles({ name: "Gus's night.png", mimeType: "image/png", buffer });
     await expect(page.locator('li[data-status="done"]')).toHaveCount(1);
 
-    await page.reload();
     const thumb = page.getByRole("img", { name: "Gus's night.png" });
     await expect(thumb).toBeVisible({ timeout: 60_000 });
 

@@ -152,16 +152,18 @@ async function Event({ params, searchParams }: {
 
   const { data: rows } = await supabase
     .from("photos")
-    .select("id, status, thumb_key, original_filename, width, height, created_at, uploader_id")
+    .select("id, status, thumb_key, original_filename, width, height, created_at, uploader_id, profiles(display_name)")
     .eq("event_id", id)
     .neq("status", "duplicate")
     .order("created_at", { ascending: false });
+  // Many-to-one embed again; a deleted uploader has no profile, so the name falls back to "Someone".
   const photos: GridPhoto[] = await Promise.all((rows ?? []).map(async (p) => ({
     id: p.id,
     status: p.status,
     name: p.original_filename,
     createdAt: p.created_at,
     uploaderId: p.uploader_id,
+    uploaderName: (p.profiles as unknown as { display_name: string | null } | null)?.display_name || "Someone",
     thumbUrl: p.status === "ready" && p.thumb_key
       ? await presignThumb(p.thumb_key) : null,
   })));
@@ -178,7 +180,7 @@ async function Event({ params, searchParams }: {
         <p role="alert" className="text-red-600">Couldn&apos;t update that just now. Please try again.</p>
       )}
       <form action={setAttendance.bind(null, id, !there)}>
-        <button className="rounded-lg bg-zinc-900 px-3 py-2 text-white">{there ? "I wasn't there" : "I was there"}</button>
+        <button className="min-h-11 rounded-lg bg-zinc-900 px-4 py-2 text-white">{there ? "I wasn't there" : "I was there"}</button>
       </form>
       <section aria-labelledby="attendees">
         <h2 id="attendees" className="mb-2 font-medium">Who was there</h2>
@@ -189,7 +191,7 @@ async function Event({ params, searchParams }: {
             ))}
           </ul>
         ) : (
-          <p className="text-zinc-500">Nobody yet</p>
+          <p className="text-zinc-500">Nobody has said they were there yet. Tap &quot;I was there&quot; to go first.</p>
         )}
       </section>
       <Uploader eventId={id} />
@@ -204,7 +206,7 @@ export default function EventPage({ params, searchParams }: {
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 p-6">
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-4 sm:p-6">
       <Suspense fallback={<p>Loading…</p>}>
         <Event params={params} searchParams={searchParams} />
       </Suspense>
