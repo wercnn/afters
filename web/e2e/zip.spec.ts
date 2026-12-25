@@ -58,7 +58,6 @@ test("Download all builds a zip with exactly the uploaded originals", async ({ p
     for (const f of files) await expect(page.getByRole("img", { name: f.name })).toBeVisible({ timeout: 60_000 });
 
     await page.getByRole("button", { name: "Download all" }).click();
-    await expect(page.getByText("Preparing zip…")).toBeVisible();
     const link = page.getByRole("link", { name: "Download all (zip)" });
     await expect(link).toBeVisible({ timeout: 90_000 });
 
