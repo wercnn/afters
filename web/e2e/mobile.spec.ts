@@ -43,6 +43,12 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
   await page.goto("/signin");
   await expect(page.getByLabel("Email")).toBeVisible();
   expect(await pageWidth(page)).toBeLessThanOrEqual(390);
+  if (process.env.UPDATE_SCREENSHOTS === "1") {
+    await page.screenshot({ path: "../docs/screenshots/signin-mobile-390.png", fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.screenshot({ path: "../docs/screenshots/signin-desktop-1280.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
   await page.goto("/join/seedinvite01");
   await expect(page.getByRole("heading", { name: "Join The Regulars" })).toBeVisible();
   expect(await pageWidth(page)).toBeLessThanOrEqual(390);
@@ -85,6 +91,11 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
     for (const n of ["one.png", "two.png", "three.png"]) {
       await expect(page.getByRole("img", { name: n })).toBeVisible({ timeout: 60_000 });
     }
+    if (process.env.UPDATE_SCREENSHOTS === "1") {
+      await page.screenshot({ path: "../docs/screenshots/upload-mobile-390.png" });
+    }
+    // The upload list is full screen on a phone; close it to reach the page.
+    await page.getByRole("button", { name: "Close", exact: true }).click();
     await expect(page.getByRole("img", { name: /, by Mia$/ })).toHaveCount(3);
     await expect(page.locator("header").getByText("3 photos from 1 person")).toBeVisible();
 

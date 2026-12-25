@@ -111,11 +111,11 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
     *Check:* e2e: states render with their words; numbering stable when a new photo arrives; unit/e2e for the plain grid with `FILM_GRID=false`.
   - [x] **1.6e5 Photo viewer.** Black viewer with holes, "9 of 48", uploader and time taken, white "Download original", "Delete photo" → "Really delete?" + "Keep it", arrow keys and Escape.
     *Check:* e2e: arrows move between photos and the counter updates; Escape closes; delete flow still works; Keep it cancels.
-  - [ ] **1.6e6 Upload list + Download all.** Full-screen uploader on phone, 400 px bottom-right panel on desktop, overall progress, per-file rows with preview (grey fallback), "Done", "Skipped, already uploaded", "Failed" + "Retry", videos "Not added, photos only"; Download all states "Making zip" (disabled, "You can leave this page"), "Download all (zip)", failed "The zip didn’t finish. Your photos are fine." + "Try again".
+  - [x] **1.6e6 Upload list + Download all.** Full-screen uploader on phone, 400 px bottom-right panel on desktop, overall progress, per-file rows with preview (grey fallback), "Done", "Skipped, already uploaded", "Failed" + "Retry", videos "Not added, photos only"; Download all states "Making zip" (disabled, "You can leave this page"), "Download all (zip)", failed "The zip didn’t finish. Your photos are fine." + "Try again".
     *Check:* upload, zip and delete specs pass with the new wording.
-  - [ ] **1.6e7 Invite, sign-in and group pages.** Split for size (the sign-in wording change touches every spec, so a shared `finishProfile` e2e helper comes first):
+  - [x] **1.6e7 Invite, sign-in and group pages.** Split for size (the sign-in wording change touches every spec, so a shared `finishProfile` e2e helper comes first):
     - [x] **1.6e7a Invite + group pages.** Join page, group page (first night out / New event form, members, Copy invite link), `finishProfile` helper.
-    - [ ] **1.6e7b Sign-in page.** Email, code boxes, name steps; helper switched to the new wording.
+    - [x] **1.6e7b Sign-in page.** Email, code boxes, name steps; helper switched to the new wording.
     Tilted blank film strip, "Join The Regulars", "What’s your email?" / "Send me a code", "Check your email" with six code boxes (VT323), "Send a new code", "What should friends call you?" / "That’s me", group page with no events ("What was the first night out?", members list, New event + Copy invite link).
     *Check:* signin, join and mobile specs pass with the new wording; no group photos shown before joining.
 - [ ] **1.7 [YOU] Accounts for deploy.** See YOUR_CHECKLIST.md, Session 2.

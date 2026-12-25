@@ -278,7 +278,7 @@ async function Event({ params, searchParams }: {
       {error === "zip" && (
         <p role="alert" className="text-red-text">Couldn&apos;t start the zip. Please try again.</p>
       )}
-      <Uploader eventId={id} />
+      <Uploader eventId={id} title={event.title} />
       <Grid photos={photos} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
         currentUserId={user.id} deletePhoto={deletePhoto.bind(null, id)} />
     </main>

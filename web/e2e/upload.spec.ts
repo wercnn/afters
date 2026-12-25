@@ -5,7 +5,7 @@ import { rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -40,8 +40,7 @@ const file = (name: string, buf: Buffer, mimeType = "image/png") => ({ name, mim
 
 test("uploads originals, skips duplicates, queues one job per photo, rejects video, accepts typeless HEIC", async ({ page }) => {
   await signIn(page, `e2e-upload-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
-  await page.getByLabel("What should friends call you?").fill("Uma");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await finishProfile(page, "Uma");
   await page.getByRole("button", { name: "Join The Regulars" }).click();
   await page.getByLabel("Title").fill(`Upload night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-20");
@@ -58,7 +57,7 @@ test("uploads originals, skips duplicates, queues one job per photo, rejects vid
     await expect(page.locator('li[data-status="done"]')).toHaveCount(3);
 
     await input.setInputFiles([file("a-copy.png", a)]);
-    await expect(page.getByText("Skipped (already in this event)")).toHaveCount(1);
+    await expect(page.getByText("Skipped, already uploaded")).toHaveCount(1);
 
     const { data: photos } = await admin.from("photos").select("id, status").eq("event_id", eventId);
     expect(photos).toHaveLength(3);
@@ -72,7 +71,7 @@ test("uploads originals, skips duplicates, queues one job per photo, rejects vid
     expect(jobs!.map((j) => j.payload.photo_id).sort()).toEqual(ids);
 
     await input.setInputFiles([file("clip.mp4", Buffer.from("not a real video"), "video/mp4")]);
-    await expect(page.getByText("Videos aren't supported")).toBeVisible();
+    await expect(page.getByText("Not added, photos only")).toBeVisible();
 
     // iPhone HEIC often arrives with an empty MIME type; the .heic name is enough.
     await input.setInputFiles([file("IMG_0001.HEIC", png(9, 9, 9), "")]);
@@ -100,8 +99,7 @@ test("uploads originals, skips duplicates, queues one job per photo, rejects vid
 
 test("hardening: bad UUID, oversized file, storage_key clash", async ({ page }) => {
   await signIn(page, `e2e-harden-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
-  await page.getByLabel("What should friends call you?").fill("Hana");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await finishProfile(page, "Hana");
   await page.getByRole("button", { name: "Join The Regulars" }).click();
 
   await page.getByLabel("Title").fill(`Harden night ${Date.now()}`);
@@ -120,7 +118,7 @@ test("hardening: bad UUID, oversized file, storage_key clash", async ({ page }) 
     const huge = join(tmpdir(), `huge-${Date.now()}.png`);
     writeFileSync(huge, Buffer.alloc(51 * 1024 * 1024));
     try { await page.getByLabel("Choose photos").setInputFiles(huge); } finally { rmSync(huge, { force: true }); }
-    await expect(page.getByText(/Too large \(max 50 MB\)/)).toBeVisible();
+    await expect(page.getByText("Not added, over 50 MB")).toBeVisible();
     expect(prepared).toBe(0);
 
     // Same storage_key, different sha256: the second complete is a conflict, not "skipped".

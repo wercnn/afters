@@ -7,7 +7,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -56,8 +56,7 @@ test("Download all builds a zip with exactly the uploaded originals", async ({ p
   await admin.storage.createBucket(process.env.S3_BUCKET!);
 
   await signIn(page, `e2e-zip-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
-  await page.getByLabel("What should friends call you?").fill("Zed");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await finishProfile(page, "Zed");
   await page.getByRole("button", { name: "Join The Regulars" }).click();
   await page.getByLabel("Title").fill(`Zip night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-22");
@@ -94,9 +93,8 @@ test("Download all builds a zip with exactly the uploaded originals", async ({ p
     const other = await browser.newContext();
     const otherPage = await other.newPage();
     await signIn(otherPage, `e2e-zip-other-${Date.now()}@example.com`);
-    await otherPage.getByLabel("What should friends call you?").fill("Nobody");
-    await otherPage.getByRole("button", { name: "Continue" }).click();
-    await expect(otherPage.getByRole("button", { name: "Continue" })).toBeHidden();
+    await finishProfile(otherPage, "Nobody");
+    await expect(otherPage.getByRole("button", { name: "That’s me" })).toBeHidden();
     expect((await other.request.get(`/api/events/${eventId}/zip`, { maxRedirects: 0 })).status()).toBe(404);
     await other.close();
   } finally {
@@ -110,8 +108,7 @@ test("zip states: not while pending, failed shows Try again", async ({ page }) =
   await admin.storage.createBucket(process.env.S3_BUCKET!);
 
   await signIn(page, `e2e-zipstate-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
-  await page.getByLabel("What should friends call you?").fill("Zoe");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await finishProfile(page, "Zoe");
   await page.getByRole("button", { name: "Join The Regulars" }).click();
   await page.getByLabel("Title").fill(`Zip state night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-22");
@@ -135,7 +132,8 @@ test("zip states: not while pending, failed shows Try again", async ({ page }) =
     }).select("id").single();
     expect(error).toBeNull();
     await page.reload();
-    await expect(page.getByText("Preparing zip…")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Making zip" })).toBeDisabled();
+    await expect(page.getByText("You can leave this page")).toBeVisible();
     for (const name of ["Download all", "Make a new zip", "Try again"]) {
       await expect(page.getByRole("button", { name })).toHaveCount(0);
     }
@@ -147,7 +145,7 @@ test("zip states: not while pending, failed shows Try again", async ({ page }) =
     // Failed: the error and a Try again button; clicking it enqueues a new job.
     await admin.from("jobs").update({ status: "failed", error: "test" }).eq("id", inserted!.id);
     await page.reload();
-    await expect(page.getByText("Couldn't build the zip.")).toBeVisible();
+    await expect(page.getByText("The zip didn’t finish. Your photos are fine.")).toBeVisible();
     // In-flight guard: hold the server-action POST and check the button is disabled meanwhile.
     let release!: () => void;
     const held = new Promise<void>((r) => { release = r; });
