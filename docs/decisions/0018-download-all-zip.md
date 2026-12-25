@@ -24,4 +24,6 @@ Friends want every original from an event in one go. An event can be hundreds of
 - Including duplicates. People asked for "the photos", and near-identical extras are hidden in the grid too.
 
 ## Consequences
-A zip is a snapshot: photos added later need a new zip, and the web side offers to rebuild. The worker needs temporary disk space about the size of the event's originals. Railway's ephemeral disk is enough at friend scale.
+- **A zip is a copy of originals, so deleting must delete zips too.** Deleting a photo (task 1.6) deletes every zip under that event's `zips/` folder. Deleting an account or turning off face matching (task 2.5) deletes the zips of every event that contained that user's photos. Otherwise a deleted photo could still be downloaded from an old zip. The next "Download all" rebuilds the zip without it.
+- A photo whose original has gone missing from storage is skipped and logged, so one missing file doesn't fail the whole zip.
+- A zip is a snapshot: photos added later need a new zip, and the web side offers to rebuild. The worker needs temporary disk space about the size of the event's originals. Railway's ephemeral disk is enough at friend scale.

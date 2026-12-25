@@ -3,6 +3,9 @@ import os
 import re
 import tempfile
 import zipfile
+from datetime import datetime
+
+from botocore.exceptions import ClientError
 
 from app import jobs, storage
 
@@ -14,11 +17,19 @@ def zip_prefix(event_id: str) -> str:
 
 
 def entry_name(original_filename: str | None, photo_id: str, key: str) -> str:
-    name = _BAD_CHARS.sub("", original_filename or "").strip()
-    if not name or set(name) == {"."}:
+    name = _BAD_CHARS.sub("", original_filename or "").strip().lstrip(".")
+    if not name:
         ext = os.path.splitext(key)[1]
         name = f"photo-{photo_id}{ext}"
     return name
+
+
+def entry_date(taken_at_local: datetime | None, created_at: datetime | None) -> tuple:
+    """ZipInfo needs a 6-tuple with year >= 1980."""
+    d = taken_at_local or created_at
+    if d is None or d.year < 1980:
+        return (1980, 1, 1, 0, 0, 0)
+    return (d.year, d.month, d.day, d.hour, d.minute, d.second)
 
 
 def unique_name(name: str, used: set[str]) -> str:
@@ -37,7 +48,8 @@ def handle(job: jobs.Job) -> None:
     conn = jobs.connect()
     try:
         photos = conn.execute(
-            """select id, storage_key, original_filename from public.photos
+            """select id, storage_key, original_filename, taken_at_local, created_at
+               from public.photos
                where event_id = %s and status = 'ready' order by created_at, id""",
             (event_id,),
         ).fetchall()
@@ -52,8 +64,16 @@ def handle(job: jobs.Job) -> None:
         used: set[str] = set()
         with zipfile.ZipFile(tmp, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as zf:
             for p in photos:
+                try:
+                    data = storage.get_bytes(p["storage_key"])
+                except ClientError as e:
+                    if e.response.get("Error", {}).get("Code") in ("NoSuchKey", "404"):
+                        print(f"build_zip: original missing for photo {p['id']}, skipping", flush=True)
+                        continue
+                    raise
                 name = unique_name(entry_name(p["original_filename"], str(p["id"]), p["storage_key"]), used)
-                zf.writestr(zipfile.ZipInfo(name), storage.get_bytes(p["storage_key"]), zipfile.ZIP_STORED)
+                info = zipfile.ZipInfo(name, entry_date(p["taken_at_local"], p["created_at"]))
+                zf.writestr(info, data, zipfile.ZIP_STORED)
         new_key = f"{zip_prefix(event_id)}{job.id}.zip"
         storage.put_file(new_key, tmp, "application/zip")
     finally:

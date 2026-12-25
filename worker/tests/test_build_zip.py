@@ -3,6 +3,7 @@ import io
 import os
 import uuid
 import zipfile
+from datetime import datetime
 
 import psycopg
 import pytest
@@ -93,9 +94,12 @@ def test_clashing_names_are_deduped_case_insensitively(event, add_photo):
 def test_unsafe_and_missing_names_are_sanitised(event, add_photo):
     add_photo(b"1", "../../etc/passwd.jpg")
     add_photo(b"2", "a/b\\c\x01.jpg")
+    add_photo(b"4", ".hidden.jpg")
     p3 = add_photo(b"3", None)
     run(event)
-    assert open_zip(zips(event)[0]).namelist() == ["....etcpasswd.jpg", "abc.jpg", f"photo-{p3}.jpg"]
+    names = open_zip(zips(event)[0]).namelist()
+    assert names == ["etcpasswd.jpg", "abc.jpg", "hidden.jpg", f"photo-{p3}.jpg"]
+    assert not any(n.startswith(".") for n in names)
 
 
 def test_older_zip_is_deleted_after_a_new_one(event, add_photo):
@@ -116,3 +120,25 @@ def test_no_ready_photos_means_no_zip(event, add_photo):
     add_photo(b"1", "a.jpg", "failed")
     run(event)
     assert zips(event) == []
+
+
+def test_missing_original_is_skipped_not_fatal(event, conn, add_photo):
+    add_photo(b"1", "a.jpg")
+    gone = add_photo(b"2", "gone.jpg")
+    add_photo(b"3", "c.jpg")
+    storage.delete(f"events/{event}/originals/{gone}.jpg")
+    run(event)
+    assert sorted(open_zip(zips(event)[0]).namelist()) == ["a.jpg", "c.jpg"]
+
+
+def test_entries_carry_the_photo_date(event, conn, add_photo):
+    p1 = add_photo(b"1", "taken.jpg")
+    add_photo(b"2", "created.jpg")
+    conn.execute("update public.photos set taken_at_local = %s where id = %s", (datetime(2023, 5, 6, 7, 8, 10), p1))
+    run(event)
+    z = open_zip(zips(event)[0])
+    assert z.getinfo("taken.jpg").date_time == (2023, 5, 6, 7, 8, 10)
+    created = conn.execute(
+        "select created_at from public.photos where event_id = %s and original_filename = 'created.jpg'", (event,)
+    ).fetchone()["created_at"]
+    assert z.getinfo("created.jpg").date_time[:3] == (created.year, created.month, created.day)
