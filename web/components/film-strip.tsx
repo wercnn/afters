@@ -59,7 +59,7 @@ export function FilmStrip({
           <div
             aria-hidden="true"
             data-frame-number={f.number}
-            className="h-5 text-center text-sm leading-5 text-frame-no"
+            className="h-5 pl-1 text-left text-sm leading-5 text-frame-no"
           >
             {f.number ?? ""}
           </div>
