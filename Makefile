@@ -1,4 +1,4 @@
-.PHONY: install env dev stop test test-db test-web test-e2e test-e2e-ui test-worker db-reset eval s3-check
+.PHONY: install env dev stop test test-db test-web test-e2e test-e2e-ui test-worker db-reset eval s3-check deploy-db r2-cors
 
 # Export .env (if present) to child processes
 ifneq (,$(wildcard .env))
@@ -57,3 +57,14 @@ eval:
 
 s3-check:
 	cd worker && uv run python -m app.s3_smoke
+
+# ---- Production (task 1.8). Values come from .env.production and are never printed. ----
+PROD = cd worker && uv run python ../scripts/with_prod_env.py --
+
+# Apply supabase/migrations to the hosted database (no seed data).
+deploy-db:
+	$(PROD) supabase db push --remote={DATABASE_URL} --yes
+
+# Allow browser uploads to R2 from PUBLIC_APP_URL. Prints the JSON to paste in Cloudflare if refused.
+r2-cors:
+	$(PROD) python scripts/r2_cors.py

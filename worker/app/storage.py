@@ -12,7 +12,12 @@ def client():
         region_name=env("S3_REGION", "auto"),
         aws_access_key_id=env("S3_ACCESS_KEY_ID"),
         aws_secret_access_key=env("S3_SECRET_ACCESS_KEY"),
-        config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+        # Checksums only when the API requires them: newer boto3 adds them by default, and S3-compatible
+        # stores such as R2 don't accept every algorithm (the web side does the same, web/lib/storage.ts).
+        config=Config(
+            signature_version="s3v4", s3={"addressing_style": "path"},
+            request_checksum_calculation="when_required", response_checksum_validation="when_required",
+        ),
     )
 
 
