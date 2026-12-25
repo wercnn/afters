@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { createClient } from "@supabase/supabase-js";
 import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
@@ -55,4 +56,22 @@ test("an impossible event date shows an error instead of throwing", async ({ pag
   await page.getByRole("button", { name: "Create event" }).click();
   await expect(page.getByText("Pick a valid date.")).toBeVisible();
   await expect(page).toHaveURL(/error=date/);
+});
+
+test("double-clicking Create event makes exactly one event", async ({ page }) => {
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await signIn(page, `e2e-events-dbl-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await finishProfile(page, "Dot");
+  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  const title = `Double night ${Date.now()}`;
+  try {
+    await page.getByLabel("Title").fill(title);
+    await page.getByLabel("Date").fill("2026-12-20");
+    await page.getByRole("button", { name: "Create event" }).dblclick();
+    await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+    const { data } = await admin.from("events").select("id").eq("title", title);
+    expect(data).toHaveLength(1);
+  } finally {
+    await admin.from("events").delete().eq("title", title);
+  }
 });

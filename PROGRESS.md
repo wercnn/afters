@@ -49,3 +49,4 @@ note — flaky: signin.spec status locator matched Next's "Compiling…" indicat
 1.8b — Live smoke test passes against https://afters-beta.vercel.app (sign-in, upload + CORS, worker thumbnail on Railway, download sha256); make signin-code for stage-1 owner sign-in; ADR-0020; worker memory on Railway 152 MB while processing, ~110 MB idle (owner read Metrics) — PR #44
 1.8d — "I already have a code" on the sign-in page (no email sent, works after a rate-limit error, code still verified); signin-code instructions updated — PR #45
 1.8e — Home (/) routes you to your group, lists several, or offers Start a group; sign-in goes to / or next, also when already signed in — PR #46
+1.8g — No duplicate submits (shared pending-disabled SubmitButton on Create event, Start the group, attendance); Vercel functions pinned to London (lhr1) next to Supabase — PR #47

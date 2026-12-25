@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { GroupShell, PageSkeleton } from "../../group-shell";
 import { CopyInviteLink } from "./copy-invite-link";
 import { FilmStrip } from "@/components/film-strip";
+import { SubmitButton } from "@/components/submit-button";
 import { supabaseForUser } from "@/lib/supabase-server";
 import { isValidDateString } from "@/lib/upload-rules";
 
@@ -76,7 +77,7 @@ async function Group({ params, searchParams }: {
       <label className="flex flex-col gap-1 font-semibold">Date
         <input name="date" type="date" required className={field} />
       </label>
-      <button className="btn btn-primary w-full">Create event</button>
+      <SubmitButton className="btn btn-primary w-full">Create event</SubmitButton>
     </form>
   );
 
