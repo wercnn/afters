@@ -46,3 +46,4 @@ note — flaky: signin.spec status locator matched Next's "Compiling…" indicat
 1.6e — Contact-sheet design done (1.6e1a–1.6e7b); review follow-ups noted under Later polish — PR #40
 1.6f — Page changes keep the nav (shell-shaped skeleton instead of white "Loading…"), menu-only event list on phone — PR #41
 1.8a — Deploy infra: worker Dockerfile, with_prod_env (no value printing), make deploy-db (migrations pushed) and r2-cors, R2-safe boto3 checksums — PR #43
+1.8b — Live smoke test passes against https://afters-beta.vercel.app (sign-in, upload + CORS, worker thumbnail on Railway, download sha256); make signin-code for stage-1 owner sign-in; ADR-0020; worker memory on Railway 152 MB while processing, ~110 MB idle (owner read Metrics) — PR #44

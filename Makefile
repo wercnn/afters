@@ -1,4 +1,4 @@
-.PHONY: install env dev stop test test-db test-web test-e2e test-e2e-ui test-worker db-reset eval s3-check deploy-db r2-cors
+.PHONY: install env dev stop test test-db test-web test-e2e test-e2e-ui test-worker db-reset eval s3-check deploy-db r2-cors signin-code smoke
 
 # Export .env (if present) to child processes
 ifneq (,$(wildcard .env))
@@ -68,3 +68,12 @@ deploy-db:
 # Allow browser uploads to R2 from PUBLIC_APP_URL. Prints the JSON to paste in Cloudflare if refused.
 r2-cors:
 	$(PROD) python scripts/r2_cors.py
+
+# Stage 1 sign-in: request a code on the sign-in page FIRST, then run this and type the printed code.
+# (Running it first and then requesting on the page cancels this code.) Prints only the 6 digits.
+signin-code:
+	@$(PROD) node --experimental-strip-types --no-warnings web/scripts/signin-code.ts
+
+# Live smoke test against PUBLIC_APP_URL: sign in → upload → thumbnail → download, then clean up.
+smoke:
+	@$(PROD) node --experimental-strip-types --no-warnings web/scripts/smoke.ts

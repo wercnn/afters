@@ -3,7 +3,7 @@
 Purpose: what the Python worker does, how it picks up jobs, and how it talks to storage and models.
 
 ## Runtime
-One Python 3.12 process managed with uv (`worker/`). It runs on Railway Hobby in production (ADR-0008). Locally it starts with `make dev` (`uv run python -m app.main`). The loop is in `worker/app/main.py`: it claims one job at a time, sleeps 3 s when idle (which also keeps the free Supabase project awake, ADR-0006), checks for stuck jobs every 60 s, and reconnects if the database drops.
+One Python 3.12 process managed with uv (`worker/`). It runs on Railway in production (ADR-0008), built from `worker/Dockerfile` with the service root `worker`: python:3.12-slim, uv pinned, `uv sync --frozen --no-dev`, a non-root user with a home directory, and settings from Railway variables (ADR-0020). Locally it starts with `make dev` (`uv run python -m app.main`). The loop is in `worker/app/main.py`: it claims one job at a time, sleeps 3 s when idle (which also keeps the free Supabase project awake, ADR-0006), checks for stuck jobs every 60 s, and reconnects if the database drops.
 
 ## Jobs
 The `jobs` table is the queue (ADR-0002). `worker/app/jobs.py` drives it with psycopg and plain SQL (ADR-0015):
@@ -57,7 +57,7 @@ Edge cases: the event's old zips are always pruned, even when there are no ready
 HEIC/HEIF is decoded through pillow-heif. Unreadable bytes raise `ImageError`. Tests in `worker/tests/test_images.py` use generated JPEG, PNG and HEIC images, with and without EXIF, rotated, near-duplicate and blurred. A parametrized test also runs on every file in `worker/fixtures/photos/`, and is skipped if the folder is empty.
 
 ## Storage
-`worker/app/storage.py` is the only S3 client. It uses boto3 with `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and `S3_BUCKET`, which point at R2 in production (ADR-0006) and at Supabase local storage's S3 endpoint in dev (ADR-0011). `make s3-check` runs a put/get round-trip.
+`worker/app/storage.py` is the only S3 client. It uses boto3 with `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` and `S3_BUCKET`, which point at R2 in production (ADR-0006) and at Supabase local storage's S3 endpoint in dev (ADR-0011). `make s3-check` runs a put/get round-trip. Checksums are sent only when the API requires them (`when_required`), because R2 doesn't accept every algorithm newer SDKs add by default (ADR-0020).
 
 ## Faces
 InsightFace `buffalo_l` on CPU, only through `worker/app/faces.py` (ADR-0003). It loads only when there is face work and unloads after 5 idle minutes (ADR-0008). Task 2.1.
