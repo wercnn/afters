@@ -40,3 +40,4 @@ note — flaky: signin.spec status locator matched Next's "Compiling…" indicat
 1.6e3 — Event header (title sizes, VT323 date stamp, photo/people count), Who was there = uploaders ∪ attendees, quiet attendance link, pinned phone actions — PR #34
 1.6e7a — Invite + group pages (tilted blank strip, first-night-out form, members, Copy invite link), finishProfile e2e helper — PR #35
 1.6e4 — Photo grid in film strips (frame numbers by upload order), Processing / Failed (pen circle) / Taking a while states, empty event — PR #36
+1.6e6 — Upload list (full screen on phone, 400 px panel on desktop, previews, new state wording) and Download all states (Making zip, didn’t finish + Try again) — PR #38
