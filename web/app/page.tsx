@@ -22,8 +22,9 @@ async function startGroup(formData: FormData) {
   const { error: memberError } = await supabase
     .from("group_members").insert({ group_id: group.id, user_id: user.id, role: "owner" });
   if (memberError) {
-    // Don't leave an ownerless group behind. If this delete fails too, the empty group is harmless.
-    await supabase.from("groups").delete().eq("id", group.id);
+    // No rollback: deleting needs owner rights, which the failed insert didn't grant. The empty group is
+    // visible only to its creator, holds nothing, and a retry makes a new one.
+    console.error("start group: owner membership failed", memberError.message);
     back("create");
   }
   redirect(`/groups/${group.id}`);
@@ -45,6 +46,9 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
     supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
   ]);
   // Many-to-one embed: one group object (the untyped client infers an array).
+  // Signed in but never named (code entered, then left): finish the name step first.
+  const displayName = (me.data as { display_name: string | null } | null)?.display_name;
+  if (!displayName) redirect("/signin");
   const groups = (memberships.data ?? []) as unknown as { group_id: string; groups: { name: string } | null }[];
   if (groups.length === 1) redirect(`/groups/${groups[0].group_id}`);
 
@@ -65,14 +69,13 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
     );
   }
 
-  const displayName = (me.data as { display_name: string | null } | null)?.display_name;
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 pb-6">
       <FilmStrip variant="tilted" blank={6} />
       <form action={startGroup} className="flex flex-1 flex-col gap-3 px-4">
         <h1 className="text-[40px] leading-[1.05] font-bold">Start a group</h1>
         <p className="text-ink-2">Name it, then send friends the invite link.</p>
-        {displayName && <p className="text-[15px] text-ink-2">Signed in as {displayName}</p>}
+        <p className="text-[15px] text-ink-2">Signed in as {displayName}</p>
         <div className="mt-auto flex flex-col gap-2">
           {error && ERRORS[error] && <p role="alert" className="text-red-text">{ERRORS[error]}</p>}
           <label htmlFor="name" className="font-semibold">Group name</label>

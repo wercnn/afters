@@ -53,10 +53,14 @@ function SignIn() {
     router.replace(safeNext(nextParam) ?? "/");
   }
 
-  // Already signed in: nothing to do here.
+  // Already signed in: go on, unless the name step was never finished (e.g. the code was entered, then the
+  // tab closed). Then ask for the name first, or they'd stay "Someone" with no other place to set it.
   useEffect(() => {
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      if (user) router.replace(safeNext(nextParam) ?? "/");
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) return;
+      const { data: profile } = await supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle();
+      if (profile?.display_name) router.replace(safeNext(nextParam) ?? "/");
+      else setStep("name");
     });
   }, [supabase, router, nextParam]);
 

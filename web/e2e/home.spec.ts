@@ -56,9 +56,11 @@ test("a user in two groups sees both on /", async ({ page }) => {
     await expect(page.getByRole("heading", { name: "What was the first night out?" })).toBeVisible();
 
     // There's no button for a second group inside a group, so add one with the service role.
-    const { data: profile } = await db.from("profiles").select("id").eq("display_name", "Twyla").order("created_at", { ascending: false }).limit(1).single();
-    const { data: group } = await db.from("groups").insert({ name: names[1], created_by: profile!.id }).select("id").single();
-    await db.from("group_members").insert({ group_id: group!.id, user_id: profile!.id, role: "owner" });
+    // Find this run's user through the group they just started (its name is unique to this run).
+    const { data: first } = await db.from("groups").select("created_by").eq("name", names[0]).single();
+    const userId = first!.created_by as string;
+    const { data: group } = await db.from("groups").insert({ name: names[1], created_by: userId }).select("id").single();
+    await db.from("group_members").insert({ group_id: group!.id, user_id: userId, role: "owner" });
 
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Your groups" })).toBeVisible();
@@ -78,4 +80,19 @@ test("already signed in, /signin goes to / or to next", async ({ page }) => {
   await page.goto("/signin?next=/join/seedinvite01");
   await expect(page).toHaveURL(/\/join\/seedinvite01$/);
   await expect(page.getByRole("heading", { name: "Join The Regulars" })).toBeVisible();
+});
+
+test("signed in but never named: /signin and / ask for the name before going on", async ({ page }) => {
+  const email = `e2e-home-noname-${Date.now()}@example.com`;
+  await signIn(page, email);
+  await expect(page.getByLabel("Your name")).toBeVisible();
+  // Leave before naming: the session cookie stays, the profile has no name.
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/signin$/);
+  await expect(page.getByLabel("Your name")).toBeVisible();
+  await page.goto("/signin?next=/join/seedinvite01");
+  await expect(page.getByLabel("Your name")).toBeVisible();
+  await finishProfile(page, "Noor");
+  // Named now: the pending invite still wins.
+  await expect(page).toHaveURL(/\/join\/seedinvite01$/);
 });
