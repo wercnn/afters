@@ -2,7 +2,7 @@ import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/c
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 import { deflateSync } from "node:zlib";
-import { signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 test.use({ viewport: { width: 390, height: 844 } });
@@ -39,14 +39,24 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
   const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
   await admin.storage.createBucket(process.env.S3_BUCKET!);
 
+  // Wait for the content (not the Suspense "Loading…"), so the width check and screenshots see the real page.
   await page.goto("/signin");
+  await expect(page.getByLabel("Email")).toBeVisible();
   expect(await pageWidth(page)).toBeLessThanOrEqual(390);
+  await page.goto("/join/seedinvite01");
+  await expect(page.getByRole("heading", { name: "Join The Regulars" })).toBeVisible();
+  expect(await pageWidth(page)).toBeLessThanOrEqual(390);
+  if (process.env.UPDATE_SCREENSHOTS === "1") {
+    await page.screenshot({ path: "../docs/screenshots/join-mobile-390.png", fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.screenshot({ path: "../docs/screenshots/join-desktop-1280.png", fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
 
   await signIn(page, `e2e-mobile-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
-  await page.getByLabel("What should friends call you?").fill("Mia");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await finishProfile(page, "Mia");
   await page.getByRole("button", { name: "Join The Regulars" }).click();
-  await expect(page.getByRole("heading", { name: "Events" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New event" })).toBeVisible();
   expect(await pageWidth(page)).toBeLessThanOrEqual(390);
 
   await page.getByLabel("Title").fill(`Mobile night ${Date.now()}`);

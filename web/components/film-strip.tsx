@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { FILM_GRID } from "@/lib/config";
+import { FILM_GRID } from "../lib/config";
 
 export type Frame = {
   key: string;
@@ -18,6 +18,17 @@ const holeStyle = {
   backgroundRepeat: "repeat-x, repeat-x",
 } as const;
 
+/** One row of sprocket holes on an `ink` background, for the photo viewer (decoration, hidden from screen readers). */
+export function SprocketRow() {
+  return (
+    <div
+      aria-hidden="true"
+      className="h-5 shrink-0 bg-ink"
+      style={{ backgroundImage: hole, backgroundSize: "19px 8px", backgroundPosition: "5px 6px", backgroundRepeat: "repeat-x" }}
+    />
+  );
+}
+
 const cols = "grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5";
 
 /**
@@ -28,22 +39,25 @@ export function FilmStrip({
   frames,
   blank = 0,
   variant = "grid",
+  plain = !FILM_GRID,
 }: {
   frames?: Frame[];
   /** Number of empty `frame`-coloured frames to append (invite, sign-in, empty event). */
   blank?: number;
   variant?: "grid" | "tilted";
+  /** Plain grid without strips. Defaults to the FILM_GRID switch; callers don't pass it. */
+  plain?: boolean;
 }) {
   const all: Frame[] = [
     ...(frames ?? []),
     ...Array.from({ length: blank }, (_, i) => ({ key: `blank-${i}` })),
   ];
 
-  if (!FILM_GRID && variant === "grid") {
+  if (plain && variant === "grid") {
     return (
-      <div className={`grid gap-1 ${cols}`}>
+      <div role="list" className={`grid gap-1 ${cols}`}>
         {all.map((f) => (
-          <div key={f.key} className="aspect-square overflow-hidden bg-frame">
+          <div key={f.key} role="listitem" className="aspect-square overflow-hidden bg-frame">
             {f.children}
           </div>
         ))}
@@ -52,9 +66,9 @@ export function FilmStrip({
   }
 
   const strip = (
-    <div className={`grid gap-y-2 ${cols}`}>
+    <div role="list" className={`grid gap-y-2 ${cols}`}>
       {all.map((f) => (
-        <div key={f.key} className="bg-ink px-[3px] pt-5 pb-5" style={holeStyle}>
+        <div key={f.key} role="listitem" className="bg-ink px-[3px] pt-5 pb-5" style={holeStyle}>
           <div className="aspect-square overflow-hidden bg-frame">{f.children}</div>
           <div
             aria-hidden="true"

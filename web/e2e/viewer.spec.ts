@@ -58,6 +58,12 @@ test("viewer: position, arrows and keys, Escape returns focus, Keep it cancels a
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
     await expect(dialog.getByText("1 of 3")).toBeVisible();
+    if (process.env.UPDATE_SCREENSHOTS === "1") {
+      await page.screenshot({ path: "../docs/screenshots/viewer-desktop-1280.png" });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({ path: "../docs/screenshots/viewer-mobile-390.png" });
+      await page.setViewportSize({ width: 1280, height: 720 });
+    }
     await expect(dialog.getByText("Uploaded by you")).toBeVisible();
     const name = async () => dialog.getByRole("img").getAttribute("alt");
     const first = await name();

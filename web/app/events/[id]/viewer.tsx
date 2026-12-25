@@ -3,6 +3,7 @@
 // No sprocket holes here: only FilmStrip may draw them (ADR-0019).
 import { useEffect, useRef, useState } from "react";
 import type { GridPhoto } from "./grid";
+import { SprocketRow } from "@/components/film-strip";
 
 const iconBtn = "flex size-11 items-center justify-center border border-white/40 bg-ink/70 text-white";
 const outlineBtn = "min-h-11 border-2 border-white px-4 text-base font-semibold text-white";
@@ -51,6 +52,7 @@ export function Viewer({ photos, index, eventTitle, currentUserId, deletePhoto, 
           <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 5l14 14M19 5L5 19" /></svg>
         </button>
       </div>
+      <SprocketRow />
       <div className="relative flex min-h-0 flex-1 items-center justify-center px-3">
         {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL */}
         <img src={photo.thumbUrl!} alt={photo.name ?? "Photo"} className="max-h-full max-w-full object-contain" />
@@ -65,6 +67,7 @@ export function Viewer({ photos, index, eventTitle, currentUserId, deletePhoto, 
           </button>
         )}
       </div>
+      <SprocketRow />
       <div className="flex flex-col gap-3 px-3 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] lg:flex-row lg:items-center lg:justify-between">
         <p className="text-base">
           Uploaded by {mine ? "you" : photo.uploaderName}
