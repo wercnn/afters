@@ -1,6 +1,6 @@
 import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Route } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
@@ -43,6 +43,7 @@ async function cleanup(admin: SupabaseClient, eventId: string) {
     credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID!, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY! },
   });
   const Bucket = process.env.S3_BUCKET!;
+  // Not paginated: fine for tests, which hold a handful of objects.
   const list = await s3.send(new ListObjectsV2Command({ Bucket, Prefix: `events/${eventId}/` }));
   const Objects = (list.Contents ?? []).map((o) => ({ Key: o.Key! }));
   if (Objects.length) await s3.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }));
@@ -138,15 +139,39 @@ test("zip states: not while pending, failed shows Try again", async ({ page }) =
     for (const name of ["Download all", "Make a new zip", "Try again"]) {
       await expect(page.getByRole("button", { name })).toHaveCount(0);
     }
-    await page.reload();
-    expect(await zipJobs()).toHaveLength(1);
+
+    // Enqueue-failure banner.
+    await page.goto(`/events/${eventId}?error=zip`);
+    await expect(page.getByRole("alert").filter({ hasText: "Couldn't start the zip. Please try again." })).toBeVisible();
 
     // Failed: the error and a Try again button; clicking it enqueues a new job.
     await admin.from("jobs").update({ status: "failed", error: "test" }).eq("id", inserted!.id);
     await page.reload();
     await expect(page.getByText("Couldn't build the zip.")).toBeVisible();
-    await page.getByRole("button", { name: "Try again" }).click();
-    await expect.poll(async () => (await zipJobs()).length).toBe(2);
+    // In-flight guard: hold the server-action POST and check the button is disabled meanwhile.
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    const handler = async (route: Route) => {
+      const req = route.request();
+      if (req.method() !== "POST" || !("next-action" in req.headers())) return route.fallback();
+      await held;
+      await route.continue();
+    };
+    await page.route(`**/events/${eventId}*`, handler);
+    try {
+      const retry = page.getByRole("button", { name: "Try again" });
+      await retry.click();
+      await expect(retry).toBeDisabled();
+      expect(await zipJobs()).toHaveLength(1);
+      release();
+      await expect.poll(async () => (await zipJobs()).length).toBe(2);
+    } finally {
+      release();
+      await page.unroute(`**/events/${eventId}*`, handler);
+    }
+    // The new job is real; push it out so the worker can't publish a zip after cleanup.
+    await admin.from("jobs").update({ run_after: new Date(Date.now() + 3600_000).toISOString() })
+      .eq("type", "build_zip").eq("payload->>event_id", eventId).eq("status", "queued");
   } finally {
     await cleanup(admin, eventId);
   }
