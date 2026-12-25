@@ -2,7 +2,7 @@ import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/c
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 import { deflateSync } from "node:zlib";
-import { signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -33,8 +33,7 @@ test("viewer: position, arrows and keys, Escape returns focus, Keep it cancels a
   await admin.storage.createBucket(process.env.S3_BUCKET!);
 
   await signIn(page, `e2e-viewer-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
-  await page.getByLabel("What should friends call you?").fill("Vee");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await finishProfile(page, "Vee");
   await page.getByRole("button", { name: "Join The Regulars" }).click();
   await page.getByLabel("Title").fill(`Viewer night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-24");

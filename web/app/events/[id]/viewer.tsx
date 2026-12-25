@@ -1,6 +1,6 @@
 "use client";
 // Full-screen photo viewer (docs/design.md, "Photo viewer"). Opened from the grid; the grid owns which photo is open.
-// No sprocket holes here: only FilmStrip may draw them (ADR-0019).
+// Its sprocket rows come from film-strip.tsx, the only file that draws holes (ADR-0019).
 import { useEffect, useRef, useState } from "react";
 import type { GridPhoto } from "./grid";
 import { SprocketRow } from "@/components/film-strip";
