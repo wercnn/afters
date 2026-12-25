@@ -4,7 +4,6 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { supabaseForUser } from "@/lib/supabase-server";
-import { Uploader } from "./uploader";
 
 // Many-to-one embed: PostgREST returns one profile object (untyped client infers an array).
 type Attendee = { user_id: string; profiles: { display_name: string | null } | null };
@@ -67,7 +66,6 @@ async function Event({ params, searchParams }: {
           <p className="text-zinc-500">Nobody yet</p>
         )}
       </section>
-      <Uploader eventId={id} />
     </>
   );
 }
