@@ -22,7 +22,8 @@ export function validateFile(f: unknown): { ok: true; file: FileDesc; contentTyp
   if (!isFileDesc(f)) return { ok: false, reason: "Bad file description." };
   const { name, type, bytes, sha256 } = f;
   if (type.startsWith("video/")) return { ok: false, reason: "Videos aren't supported. Upload photos only." };
-  const isImage = type.toLowerCase() in EXT_BY_MIME;
+  // Own keys only: `in` / indexing would also match inherited names like "constructor" (PR #12 review).
+  const isImage = Object.hasOwn(EXT_BY_MIME, type.toLowerCase());
   if (!isImage && !(type === "" && HEIC_NAME.test(name))) return { ok: false, reason: "Only photos can be uploaded." };
   if (!Number.isInteger(bytes) || bytes <= 0) return { ok: false, reason: "This file is empty." };
   if (bytes > MAX_BYTES) return { ok: false, reason: `Too large (max ${MAX_BYTES / 1024 / 1024} MB).` };
@@ -32,7 +33,8 @@ export function validateFile(f: unknown): { ok: true; file: FileDesc; contentTyp
 
 /** Storage-key extension: from the MIME type if known, else a known image extension in the name, else jpg. */
 export function extensionFor(contentType: string, name: string): string {
-  const fromMime = EXT_BY_MIME[contentType.toLowerCase()];
+  const mime = contentType.toLowerCase();
+  const fromMime = Object.hasOwn(EXT_BY_MIME, mime) ? EXT_BY_MIME[mime] : undefined;
   if (fromMime) return fromMime;
   const fromName = /\.([A-Za-z0-9]{1,8})$/.exec(name)?.[1].toLowerCase();
   return fromName && KNOWN_EXTS.has(fromName) ? fromName : "jpg";

@@ -52,7 +52,8 @@ export function Uploader({ eventId }: { eventId: string }) {
       const { results } = await post<{ results: Prepared[] }>("/api/uploads/prepare", {
         eventId, files: [{ name: file.name, type: file.type, bytes: file.size, sha256 }],
       });
-      const r = results[0];
+      const r = results?.[0];
+      if (!r) throw new Error("Upload failed. Please retry.");
       if (r.status === "rejected") return patch(id, { status: "rejected", message: r.reason });
       if (r.status === "skipped") return patch(id, { status: "skipped" });
       await put(r.url, file, r.contentType, (pct) => patch(id, { pct }));

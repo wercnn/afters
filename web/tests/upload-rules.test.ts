@@ -14,6 +14,8 @@ describe("validateFile", () => {
     ["video", { name: "a.mp4", type: "video/mp4" }, false, /Videos/],
     ["svg", { name: "a.svg", type: "image/svg+xml" }, false, /Only photos/],
     ["other image/*", { type: "image/x-foo" }, false, /Only photos/],
+    ["inherited key constructor", { type: "constructor" }, false, /Only photos/],
+    ["inherited key __proto__", { type: "__proto__" }, false, /Only photos/],
     ["0 bytes", { bytes: 0 }, false, /empty/],
     ["MAX_BYTES + 1", { bytes: MAX_BYTES + 1 }, false, /Too large/],
     ["exactly MAX_BYTES", { bytes: MAX_BYTES }, true],
@@ -38,5 +40,7 @@ describe("extensionFor", () => {
     ["image/png", "x.html", "png"],
     ["", "IMG.HEIC", "heic"],
     ["image/unknown", "noext", "jpg"],
+    ["constructor", "x", "jpg"],
+    ["__proto__", "x.png", "png"],
   ])("%s %s -> %s", (t, n, e) => expect(extensionFor(t, n)).toBe(e));
 });
