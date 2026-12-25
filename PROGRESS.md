@@ -33,3 +33,4 @@ note — flaky: signin.spec status locator matched Next's "Compiling…" indicat
 1.6c2 — Grid hardening: safe event date, Retry double-click guard, Stuck? from processing start, no hydration mismatch, filename header tests — PR #27
 1.6d1 — Zip worker: reserved/long names, newer-job skip; ADR-0016/0018 notes — PR #28
 1.6d2 — Download-all UX: error and failed states, buttons disabled in flight, pending e2e, zip spec cleans storage, isZipPrefix tests — PR #29
+1.6d3 — Jobs payload indexes, constraint-name guard test, e2e storage cleanup, build_zip name edge cases — PR #30

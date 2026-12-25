@@ -1,7 +1,7 @@
 -- 0.5c tests: last-owner guard, unique storage keys, anon access to sensitive tables.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(16);
 
 insert into public.photos (id, event_id, uploader_id, storage_key, sha256) values
   ('99999999-0000-0000-0000-000000000001', 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee',
@@ -61,6 +61,15 @@ select lives_ok($$delete from public.groups where id = 'aaaaaaaa-aaaa-aaaa-aaaa-
 reset role;
 select is((select count(*) from public.group_members where group_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')::int, 0,
           'deleting the group removed its members');
+
+-- Constraint names and indexes other code relies on --------------------------
+select has_unique('public', 'photos', 'photos has unique constraints');
+select is((select count(*) from pg_constraint
+           where conrelid = 'public.photos'::regclass and contype = 'u'
+             and conname in ('photos_event_id_sha256_key', 'photos_storage_key_key'))::int, 2,
+          'photos_event_id_sha256_key and photos_storage_key_key exist (web/app/api/uploads/complete maps 23505 by these names)');
+select has_index('public', 'jobs', 'jobs_build_zip_event_idx', 'jobs_build_zip_event_idx exists');
+select has_index('public', 'jobs', 'jobs_process_photo_photo_idx', 'jobs_process_photo_photo_idx exists');
 
 select * from finish();
 rollback;

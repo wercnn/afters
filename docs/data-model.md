@@ -70,6 +70,8 @@ Primary key (`group_id`, `user_id`). `role` is `owner` or `member`. `joined_at`.
 | duplicate_of | the photo this one is a near-duplicate of |
 | created_at | |
 
+`web/app/api/uploads/complete` tells a duplicate upload (`photos_event_id_sha256_key`) from a storage-key clash (`photos_storage_key_key`) by these constraint names. `supabase/tests/rls_hardening.test.sql` fails if either is renamed.
+
 ### face_clusters
 `id`, `event_id`, `suggested_user_id`, `suggested_by`, `confirmed_user_id` (all three set to null if that user is deleted), `status` (`unnamed` | `suggested` | `confirmed`), `created_at`.
 
@@ -83,7 +85,7 @@ Primary key (`user_id`, `group_id`). `centroid vector(512)`, `n_faces`, `updated
 Primary key (`face_id`, `model`, `prompt_version`), which is the cache key for vision-model results (ADR-0004). `holding_drink`, `drink_type`, `smiling`, `sunglasses`, `raw_json`, `created_at`. Cascades from `faces`, so it goes when the face goes.
 
 ### jobs
-Background work queue (ADR-0002). `id` (bigint identity), `type`, `payload` jsonb, `status` (`queued` | `running` | `done` | `failed`), `attempts`, `error`, `run_after`, `locked_at`, `created_at`, `updated_at` (set by trigger). Partial indexes cover queued jobs by `run_after` and running jobs by `locked_at`, which is used to find stuck jobs.
+Background work queue (ADR-0002). `id` (bigint identity), `type`, `payload` jsonb, `status` (`queued` | `running` | `done` | `failed`), `attempts`, `error`, `run_after`, `locked_at`, `created_at`, `updated_at` (set by trigger). Partial indexes cover queued jobs by `run_after` and running jobs by `locked_at`, which is used to find stuck jobs. Two more partial indexes serve the payload lookups: `jobs_build_zip_event_idx` on `(payload->>'event_id') where type = 'build_zip'` and `jobs_process_photo_photo_idx` on `(payload->>'photo_id') where type = 'process_photo'`.
 
 ### awards
 `id`, `event_id`, `title`, `user_id` (cascades), `value` numeric, `detail` jsonb, `hidden` (default false; set by "That's wrong"), `computed_at`, `algo_version`.

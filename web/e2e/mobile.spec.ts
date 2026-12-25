@@ -1,3 +1,4 @@
+import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 import { deflateSync } from "node:zlib";
@@ -80,5 +81,14 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
     const ids = (left ?? []).map((p) => p.id);
     if (ids.length) await admin.from("jobs").delete().in("payload->>photo_id", ids);
     await admin.from("events").delete().eq("id", eventId);
+    // Remove every storage object under events/<id>/ (originals, thumbs, zips). Not paginated: tests hold a handful.
+    const s3c = new S3Client({
+      endpoint: process.env.S3_ENDPOINT!, region: process.env.S3_REGION || "auto", forcePathStyle: true,
+      credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID!, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY! },
+    });
+    const Bucket = process.env.S3_BUCKET!;
+    const listed = await s3c.send(new ListObjectsV2Command({ Bucket, Prefix: `events/${eventId}/` }));
+    const Objects = (listed.Contents ?? []).map((o) => ({ Key: o.Key! }));
+    if (Objects.length) await s3c.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }));
   }
 });
