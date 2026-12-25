@@ -2,7 +2,7 @@ import { DeleteObjectsCommand, ListObjectsV2Command, HeadObjectCommand, S3Client
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 import { deflateSync } from "node:zlib";
-import { signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -46,8 +46,7 @@ test("uploader deletes a photo: row, original, thumbnail and zips go; its duplic
   await admin.storage.createBucket(process.env.S3_BUCKET!);
 
   await signIn(page, `e2e-del-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
-  await page.getByLabel("What should friends call you?").fill("Dee");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await finishProfile(page, "Dee");
   await page.getByRole("button", { name: "Join The Regulars" }).click();
   await page.getByLabel("Title").fill(`Delete night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-23");
@@ -87,8 +86,7 @@ test("uploader deletes a photo: row, original, thumbnail and zips go; its duplic
     const otherEmail = `e2e-del-other-${Date.now()}@example.com`;
     const op = await other.newPage();
     await signIn(op, otherEmail, "/signin?next=/join/seedinvite01");
-    await op.getByLabel("What should friends call you?").fill("Other");
-    await op.getByRole("button", { name: "Continue" }).click();
+    await finishProfile(op, "Other");
     await op.getByRole("button", { name: "Join The Regulars" }).click();
     await expect(op).toHaveURL(/\/groups\//);
     await op.goto(eventUrl);
