@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: worker/uv.lock
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.8.0
+
+      # Keep auth, db, rest, storage, kong and mailpit; skip the rest.
+      - name: Start Supabase
+        run: supabase start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+
+      - name: Write .env from supabase status
+        run: ./scripts/make-env.sh
+
+      - name: Install dependencies
+        run: make install
+
+      - name: Test
+        run: make test

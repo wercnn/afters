@@ -7,7 +7,7 @@ export
 endif
 
 install:
-	cd web && npm ci && npx playwright install chromium
+	cd web && npm ci && npx playwright install $(if $(CI),--with-deps) chromium
 	cd worker && uv sync
 
 env:

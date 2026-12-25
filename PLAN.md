@@ -14,7 +14,7 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
   *Check:* `make dev` starts everything; homepage loads; `make test` runs (trivial tests pass); a script can put and get one object in local S3.
 - [x] **0.2 Docs skeleton.** `docs/architecture.md` (mermaid diagram, linking ADR-0001/0002/0006), `docs/data-model.md`, `docs/worker.md`, `docs/auth-and-privacy.md`, `docs/awards.md`, `docs/eval.md`, each with a purpose line and a "Related decisions" section. Empty PROGRESS.md and NEEDS_YOU.md.
   *Check:* every ADR in docs/DECISIONS.md is referenced by at least one topic doc.
-- [ ] **0.3 CI.** GitHub Actions on every PR: Node, Python, Supabase CLI (`supabase/setup-cli`), `supabase start`, local S3, Playwright browsers, `make test`. Cache npm and pip.
+- [x] **0.3 CI.** GitHub Actions on every PR: Node, Python, Supabase CLI (`supabase/setup-cli`), `supabase start`, local S3, Playwright browsers, `make test`. Cache npm and pip.
   *Check:* the CI run on this PR itself is green.
 - [ ] **0.4 [YOU] Branch protection.** See YOUR_CHECKLIST.md, Session 1b.
 - [ ] **0.5a Schema: tables. {opus}** Migration with pgvector and:
