@@ -1,7 +1,7 @@
 // Group page. Reads as the signed-in user, so RLS decides what's visible: non-members get a 404.
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { GroupShell } from "../../group-shell";
+import { GroupShell, PageSkeleton } from "../../group-shell";
 import { CopyInviteLink } from "./copy-invite-link";
 import { FilmStrip } from "@/components/film-strip";
 import { supabaseForUser } from "@/lib/supabase-server";
@@ -128,7 +128,7 @@ export default function GroupPage({ params, searchParams }: {
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <Suspense fallback={<main className="p-[14px] lg:p-7">Loading…</main>}>
+    <Suspense fallback={<PageSkeleton />}>
       <Group params={params} searchParams={searchParams} />
     </Suspense>
   );

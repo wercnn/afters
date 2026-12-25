@@ -13,7 +13,7 @@ After trying the app locally, the owner found the plain look and navigation uncl
 - **Look:** follow `docs/design.md`. It uses one light theme (no dark mode) and a fixed set of tokens in `globals.css` under `@theme`. Barlow Condensed is the main type, with VT323 for date stamps and the code boxes. Corners are square, and the primary colour is red.
 - **Film strips:** all strip drawing (sprocket holes, frame numbers, tilt, blank frames) lives in one `FilmStrip` component. One constant, `FILM_GRID` in `web/lib/config.ts`, switches the event grid between strips and a plain grid, so dropping the strips later is a one-line change.
 - **Frame numbers** follow upload order (oldest is 1), so they don't shift when new photos arrive. The newest photo is still shown first.
-- **Navigation:** a 256 px sidebar from 1024 px. Below that there's a top bar with event chips that scroll sideways, plus a slide-in menu holding the same sidebar.
+- **Navigation:** a 256 px sidebar from 1024 px. Below that there's a top bar plus a slide-in menu holding the same sidebar. The event chips row was dropped after owner feedback; the menu is the only event list on phone.
 - **Who was there** = everyone who has a photo in the event (any status) **∪** everyone with an `event_attendees` row. Uploading is enough, so nobody has to tap anything after a normal night.
   - The attendance control is a quiet text link. "+ I was there too" is shown only to someone with no photos in the event who hasn't marked themselves. "I wasn't there" is shown only to someone who has marked themselves.
   - Someone with photos counts as there however the mark is set, so they see neither link.

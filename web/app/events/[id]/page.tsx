@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { deleteObject, deletePrefix, headObject, presignThumb } from "@/lib/storage";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
-import { GroupShell } from "../../group-shell";
+import { GroupShell, PageSkeleton } from "../../group-shell";
 import { EventActions } from "./actions";
 import { Grid, type GridPhoto, type ZipState } from "./grid";
 import { Uploader } from "./uploader";
@@ -291,7 +291,7 @@ export default function EventPage({ params, searchParams }: {
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <Suspense fallback={<main className="p-[14px] lg:p-7">Loading…</main>}>
+    <Suspense fallback={<PageSkeleton />}>
       <Event params={params} searchParams={searchParams} />
     </Suspense>
   );
