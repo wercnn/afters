@@ -62,8 +62,6 @@ Primary key (`group_id`, `user_id`). `role` is `owner` or `member`. `joined_at`.
 | original_filename, mime_type, bytes, width, height | |
 | sha256 | unique per event, so exact duplicates are never stored twice |
 | storage_key | unique, so each row owns its object and deleting a row can't touch another member's original |
-
-`web/app/api/uploads/complete` tells a duplicate upload (`photos_event_id_sha256_key`) from a storage-key clash (`photos_storage_key_key`) by these constraint names. `supabase/tests/rls_hardening.test.sql` fails if either is renamed.
 | phash | perceptual hash (hex), used to find near-duplicates |
 | taken_at_local | EXIF wall-clock time, no zone |
 | taken_at_offset | EXIF offset in minutes east of UTC; null if absent |
@@ -71,6 +69,8 @@ Primary key (`group_id`, `user_id`). `role` is `owner` or `member`. `joined_at`.
 | status | `processing` \| `ready` \| `failed` \| `duplicate` |
 | duplicate_of | the photo this one is a near-duplicate of |
 | created_at | |
+
+`web/app/api/uploads/complete` tells a duplicate upload (`photos_event_id_sha256_key`) from a storage-key clash (`photos_storage_key_key`) by these constraint names. `supabase/tests/rls_hardening.test.sql` fails if either is renamed.
 
 ### face_clusters
 `id`, `event_id`, `suggested_user_id`, `suggested_by`, `confirmed_user_id` (all three set to null if that user is deleted), `status` (`unnamed` | `suggested` | `confirmed`), `created_at`.
