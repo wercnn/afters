@@ -3,7 +3,7 @@
 -- Adds Casey, who belongs only to another group.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(35);
 
 -- Fixture data (as postgres, bypassing RLS) --------------------------------
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -79,6 +79,15 @@ select lives_ok(
             'events/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee/originals/y.jpg', 'sha-y')$$,
   'member can register an upload under the event prefix');
 select throws_ok(
+  $$insert into public.photos (event_id, uploader_id, storage_key, sha256)
+    values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', '22222222-2222-2222-2222-222222222222',
+            'events/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee/originals/../../bbbbbbbb/x.jpg', 'sha-z')$$,
+  '42501', null, 'photo key cannot escape its event with ..');
+select throws_ok(
+  $$insert into public.events (group_id, title, date, created_by, status)
+    values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'x', '2026-12-31', '22222222-2222-2222-2222-222222222222', 'ready')$$,
+  '42501', null, 'clients cannot set event status');
+select throws_ok(
   $$update public.profiles set face_matching_consent = true where id = '22222222-2222-2222-2222-222222222222'$$,
   '42501', null, 'consent changes only through server routes');
 select throws_ok('select * from public.jobs', '42501', null, 'jobs are service-role only');
@@ -113,8 +122,21 @@ select throws_ok(
     where user_id = '22222222-2222-2222-2222-222222222222'$$,
   '42501', null, 'owner cannot swap a membership row to another user');
 select throws_ok(
+  $$update public.groups set invite_code = 'a' where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$$,
+  '42501', null, 'owner cannot change the invite code');
+select throws_ok(
   $$insert into public.groups (name, created_by, invite_code) values ('x', '11111111-1111-1111-1111-111111111111', 'mine')$$,
   '42501', null, 'clients cannot choose invite codes');
+
+-- Casey created group 2; once removed from it they can no longer read it (invite code included).
+reset role;
+delete from public.group_members where user_id = '33333333-3333-3333-3333-333333333333'
+  and group_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+insert into public.group_members (group_id, user_id, role)
+values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '22222222-2222-2222-2222-222222222222', 'owner');
+set local role authenticated;
+select pg_temp.login('33333333-3333-3333-3333-333333333333');
+select is((select count(*) from public.groups)::int, 0, 'removed creator cannot read the group');
 
 -- Anonymous ------------------------------------------------------------------
 reset role;

@@ -35,6 +35,9 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
 - [x] **0.5b Schema: RLS. {opus}** Row-level security on every table: members read/write only their groups' data; only the uploader deletes their photo; only the owner changes events; `jobs` and embeddings are service-role only.
   *Check:* RLS tests show a non-member can't read another group's photos, faces or awards; `docs/data-model.md` lists every policy.
 
+- [ ] **0.5c RLS hardening. {opus}** (split from 0.5b for size) Trigger so a client can't demote or remove a group's last owner (group/user deletion cascades still work); indexes on FKs that cascade or set null (from the 0.5a review).
+  *Check:* pgTAP tests for last-owner demote/leave and owner deleting a group; `make db-reset` clean.
+
 ## M1 — Album (goal: friends use it at a real event)
 
 - [ ] **1.1 Sign-in and joining. {opus}** `/join/<invite_code>` → enter email → 6-digit code (Supabase email OTP; not magic links) → display name on first sign-in → added to group. Locally, codes go to the Supabase CLI mail catcher.

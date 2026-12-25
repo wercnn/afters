@@ -88,7 +88,7 @@ Background work queue (ADR-0002). `id` (bigint identity), `type`, `payload` json
 `id`, `event_id`, `title`, `user_id` (cascades), `value` numeric, `detail` jsonb, `hidden` (default false; set by "That's wrong"), `computed_at`, `algo_version`.
 
 ## Storage key layout
-- Originals: `events/<event_id>/originals/<uuid>.<ext>`. The insert policy enforces the prefix, so a photo row can only point inside its own event.
+- Originals: `events/<event_id>/originals/<uuid>.<ext>`. The insert policy checks the key with a regex: the name may contain only `[A-Za-z0-9_-]` plus one optional extension, so it can't contain `/` or `..`. A photo row can only point inside its own event.
 - Worker outputs (thumbnails, zips) go under `events/<event_id>/`. The worker writes them with the service role.
 
 ## Deleting a user
@@ -102,11 +102,11 @@ Membership is checked by `SECURITY DEFINER` helpers in the `private` schema, whi
 | Table | select | insert | update | delete |
 |---|---|---|---|---|
 | profiles | self + co-members | (trigger) | self; only `display_name`, `hidden_from_awards` | (cascade from auth) |
-| groups | members, creator | only `name`, `created_by = self` (invite code is generated) | owner | owner |
+| groups | members; creator only until the first member row exists | only `name`, `created_by = self` (invite code is generated) | owner; only `name` | owner |
 | group_members | members | creator adds self as owner of a group with no members yet | owner; only `role` | self (leave) or owner |
-| events | members | members, `created_by = self` | owner | owner |
+| events | members | members; only `group_id, title, date, created_by = self` | owner; only `title`, `date` | owner |
 | event_attendees | members | self, if a member | — | self |
-| photos | members | members, `uploader_id = self`, key under `events/<event_id>/originals/`; only the upload columns | — (worker) | uploader |
+| photos | members | members, `uploader_id = self`, key matches `events/<event_id>/originals/<name>[.ext]`; only the upload columns | — (worker) | uploader |
 | face_clusters | members | — (worker) | — (server routes, 2.3) | — |
 | faces | members | — | — | — |
 | person_attributes | members | — | — | — |
@@ -115,6 +115,7 @@ Membership is checked by `SECURITY DEFINER` helpers in the `private` schema, whi
 | jobs | — | — | — | — |
 
 Column grants:
+- Clients can't change `groups.invite_code`, `groups.created_by` or `events.status`. Server routes and the worker set them.
 - Clients can't change `profiles.face_matching_consent`. Server routes change it so they can delete face data in the same step (tasks 2.3 and 2.5).
 - When inserting a photo, clients can set only `event_id, uploader_id, storage_key, original_filename, mime_type, bytes, sha256`. The worker sets every other column.
 - `profiles.email` and `faces.embedding` aren't granted to clients, so clients must name the columns they select (`select *` fails on those tables).

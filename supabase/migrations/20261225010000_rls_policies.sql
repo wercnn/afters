@@ -63,8 +63,13 @@ grant select (id, display_name, face_matching_consent, hidden_from_awards, creat
 grant update (display_name, hidden_from_awards) on public.profiles to authenticated;
 
 -- Clients may not pick invite codes, swap membership rows, or set storage/worker columns on photos.
-revoke insert on public.groups from authenticated;
+revoke insert, update on public.groups from authenticated;
 grant insert (name, created_by) on public.groups to authenticated;
+grant update (name) on public.groups to authenticated;
+-- Event status is set by the worker / server routes.
+revoke insert, update on public.events from authenticated;
+grant insert (group_id, title, date, created_by) on public.events to authenticated;
+grant update (title, date) on public.events to authenticated;
 revoke update on public.group_members from authenticated;
 grant update (role) on public.group_members to authenticated;
 revoke insert, update on public.photos from authenticated;
@@ -89,7 +94,8 @@ create policy "profiles: update self" on public.profiles for update to authentic
 
 -- groups --------------------------------------------------------------------
 create policy "groups: members read" on public.groups for select to authenticated
-  using (private.is_group_member(id) or created_by = (select auth.uid()));
+  using (private.is_group_member(id)
+         or (created_by = (select auth.uid()) and not private.group_has_members(id)));
 create policy "groups: create as self" on public.groups for insert to authenticated
   with check (created_by = (select auth.uid()));
 create policy "groups: owner updates" on public.groups for update to authenticated
@@ -132,7 +138,7 @@ create policy "photos: members read" on public.photos for select to authenticate
   using (private.is_event_member(event_id));
 create policy "photos: members upload as self" on public.photos for insert to authenticated
   with check (uploader_id = (select auth.uid()) and private.is_event_member(event_id) and status = 'processing'
-              and storage_key like 'events/' || event_id::text || '/originals/%');
+              and storage_key ~ ('^events/' || event_id::text || '/originals/[A-Za-z0-9_-]+(\.[A-Za-z0-9]+)?$'));
 create policy "photos: uploader deletes" on public.photos for delete to authenticated
   using (uploader_id = (select auth.uid()));
 
@@ -155,13 +161,3 @@ create policy "awards: members hide" on public.awards for update to authenticate
   using (private.is_event_member(event_id)) with check (private.is_event_member(event_id));
 
 -- user_face_profiles, jobs: no policies (service role only).
-
--- FK indexes for cascades / set-null on delete (review of PR #5) -----------
-create index awards_user_id_idx on public.awards (user_id);
-create index user_face_profiles_group_id_idx on public.user_face_profiles (group_id);
-create index face_clusters_suggested_user_id_idx on public.face_clusters (suggested_user_id);
-create index face_clusters_suggested_by_idx on public.face_clusters (suggested_by);
-create index face_clusters_confirmed_user_id_idx on public.face_clusters (confirmed_user_id);
-create index photos_duplicate_of_idx on public.photos (duplicate_of);
-create index groups_created_by_idx on public.groups (created_by);
-create index events_created_by_idx on public.events (created_by);
