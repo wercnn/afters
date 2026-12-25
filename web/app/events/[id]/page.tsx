@@ -8,7 +8,6 @@ import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
 import { Grid, type GridPhoto, type ZipState } from "./grid";
 import { Uploader } from "./uploader";
 
-// Many-to-one embed: PostgREST returns one profile object (untyped client infers an array).
 type Attendee = { user_id: string; profiles: { display_name: string | null } | null };
 
 async function setAttendance(eventId: string, present: boolean) {
@@ -58,8 +57,12 @@ async function requestZip(eventId: string) {
   const admin = supabaseAdmin();
   const { data: live } = await admin.from("jobs").select("id").eq("type", "build_zip")
     .in("status", ["queued", "running"]).eq("payload->>event_id", eventId).limit(1);
-  if ((live ?? []).length === 0) await admin.from("jobs").insert({ type: "build_zip", payload: { event_id: eventId } });
-  redirect(`/events/${eventId}`);
+  let failed = false;
+  if ((live ?? []).length === 0) {
+    const { error } = await admin.from("jobs").insert({ type: "build_zip", payload: { event_id: eventId } });
+    if (error) { console.error("zip enqueue failed", error.message); failed = true; }
+  }
+  redirect(`/events/${eventId}${failed ? "?error=zip" : ""}`);
 }
 
 // Only the uploader may delete. The row is deleted as the user, so the RLS policy "photos: uploader deletes"
@@ -115,7 +118,7 @@ async function deletePhoto(eventId: string, photoId: string) {
   redirect(`/events/${eventId}`);
 }
 
-// Latest build_zip job decides: pending means preparing; done with the zip present in storage means ready.
+// Latest build_zip job decides: pending means preparing; failed means failed; done with the zip present in storage means ready.
 async function zipState(eventId: string): Promise<ZipState> {
   const { data: jobs } = await supabaseAdmin().from("jobs").select("id, status, updated_at")
     .eq("type", "build_zip").eq("payload->>event_id", eventId).order("id", { ascending: false }).limit(1);
@@ -125,6 +128,7 @@ async function zipState(eventId: string): Promise<ZipState> {
   if (job.status === "done" && (await headObject(`events/${eventId}/zips/${job.id}.zip`)) !== null) {
     return { state: "ready", at: job.updated_at };
   }
+  if (job.status === "failed") return { state: "failed" };
   return { state: "none" };
 }
 
@@ -156,7 +160,6 @@ async function Event({ params, searchParams }: {
     .eq("event_id", id)
     .neq("status", "duplicate")
     .order("created_at", { ascending: false });
-  // Many-to-one embed again; a deleted uploader has no profile, so the name falls back to "Someone".
   // "Stuck?" is measured from when processing started: the latest process_photo job per processing photo.
   const processingIds = (rows ?? []).filter((p) => p.status === "processing").map((p) => p.id as string);
   const since = new Map<string, string>();
@@ -165,6 +168,8 @@ async function Event({ params, searchParams }: {
       .eq("type", "process_photo").in("payload->>photo_id", processingIds).order("created_at");
     for (const j of jobs ?? []) since.set((j.payload as { photo_id: string }).photo_id, j.created_at as string); // later wins
   }
+  // Many-to-one embed: PostgREST returns one profile object (untyped client infers an array). A deleted
+  // uploader has no profile, so the name falls back to "Someone".
   const photos: GridPhoto[] = await Promise.all((rows ?? []).map(async (p) => ({
     id: p.id,
     status: p.status,
@@ -187,6 +192,9 @@ async function Event({ params, searchParams }: {
       </p>
       {error === "attendance" && (
         <p role="alert" className="text-red-600">Couldn&apos;t update that just now. Please try again.</p>
+      )}
+      {error === "zip" && (
+        <p role="alert" className="text-red-600">Couldn&apos;t start the zip. Please try again.</p>
       )}
       <form action={setAttendance.bind(null, id, !there)}>
         <button className="min-h-11 rounded-lg bg-zinc-900 px-4 py-2 text-white">{there ? "I wasn't there" : "I was there"}</button>

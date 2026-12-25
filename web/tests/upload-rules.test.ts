@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contentDispositionFor, extensionFor, isFileDesc, isUuid, isValidDateString, MAX_BYTES, validateFile } from "../lib/upload-rules";
+import { contentDispositionFor, extensionFor, isFileDesc, isUuid, isZipPrefix, isValidDateString, MAX_BYTES, validateFile } from "../lib/upload-rules";
 
 const sha = "a".repeat(64);
 const f = (o: Record<string, unknown> = {}) => ({ name: "a.jpg", type: "image/jpeg", bytes: 10, sha256: sha, ...o });
@@ -95,4 +95,18 @@ describe("contentDispositionFor", () => {
   });
   it("falls back for an empty name", () =>
     expect(contentDispositionFor("  ")).toBe(`attachment; filename="download"; filename*=UTF-8''download`));
+});
+
+describe("isZipPrefix", () => {
+  const id = "123e4567-e89b-12d3-a456-426614174000";
+  it("accepts an event's zips folder", () => expect(isZipPrefix(`events/${id}/zips/`)).toBe(true));
+  it.each([
+    ["event root", `events/${id}/`],
+    ["originals", `events/${id}/originals/`],
+    ["non-uuid event", "events/x/zips/"],
+    ["no trailing slash", `events/${id}/zips`],
+    ["empty", ""],
+    ["parent traversal", "../"],
+    ["traversal inside", `events/${id}/zips/../originals/`],
+  ])("rejects %s", (_n, prefix) => expect(isZipPrefix(prefix)).toBe(false));
 });
