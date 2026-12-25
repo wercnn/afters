@@ -1,4 +1,5 @@
 // Group page. Reads as the signed-in user, so RLS decides what's visible: non-members get a 404.
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { supabaseForUser } from "@/lib/supabase-server";
@@ -7,8 +8,39 @@ import { supabaseForUser } from "@/lib/supabase-server";
 // TODO: replace with generated database types (`supabase gen types`) once a task adds them.
 type Member = { user_id: string; role: string; profiles: { display_name: string | null } | null };
 
-async function Group({ params }: { params: Promise<{ id: string }> }) {
+async function createEvent(groupId: string, formData: FormData) {
+  "use server";
+  function back(error: string): never { redirect(`/groups/${groupId}?error=${error}`); }
+  const supabase = await supabaseForUser();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect(`/signin?next=${encodeURIComponent(`/groups/${groupId}`)}`);
+  const title = String(formData.get("title") ?? "").trim();
+  const date = String(formData.get("date") ?? "");
+  if (title.length < 1 || title.length > 80) back("title");
+  // Must be a real calendar date (rejects 2026-02-31, which Date would roll over).
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || new Date(`${date}T00:00:00Z`).toISOString().slice(0, 10) !== date) back("date");
+  // Only these columns are granted to clients (ADR-0013); status keeps its default.
+  const { data, error } = await supabase
+    .from("events")
+    .insert({ group_id: groupId, title, date, created_by: user.id })
+    .select("id")
+    .single();
+  if (error || !data) back("create");
+  redirect(`/events/${data.id}`);
+}
+
+const ERRORS: Record<string, string> = {
+  title: "Give the event a title of 1 to 80 characters.",
+  date: "Pick a valid date.",
+  create: "Couldn't create the event just now. Please try again.",
+};
+
+async function Group({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
   const { id } = await params;
+  const { error } = await searchParams;
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/signin?next=${encodeURIComponent(`/groups/${id}`)}`);
@@ -21,9 +53,42 @@ async function Group({ params }: { params: Promise<{ id: string }> }) {
     .eq("group_id", id)
     .order("joined_at");
 
+  const { data: events } = await supabase
+    .from("events")
+    .select("id, title, date")
+    .eq("group_id", id)
+    .order("date", { ascending: false })
+    .order("created_at", { ascending: false });
+
   return (
     <>
       <h1 className="text-2xl font-semibold">{group.name}</h1>
+      <section aria-labelledby="events">
+        <h2 id="events" className="mb-2 font-medium">Events</h2>
+        {events && events.length > 0 ? (
+          <ul className="flex flex-col gap-1">
+            {events.map((e) => (
+              <li key={e.id}>
+                <Link className="underline" href={`/events/${e.id}`}>{e.title}</Link>
+                <span className="text-zinc-500"> {e.date}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-zinc-500">No events yet</p>
+        )}
+        <form action={createEvent.bind(null, id)} className="mt-3 flex flex-col gap-2">
+          <h3 className="font-medium">New event</h3>
+          {error && ERRORS[error] && <p role="alert" className="text-red-600">{ERRORS[error]}</p>}
+          <label className="flex flex-col gap-1">Title
+            <input name="title" required maxLength={80} className="rounded-lg border px-3 py-2" />
+          </label>
+          <label className="flex flex-col gap-1">Date
+            <input name="date" type="date" required className="rounded-lg border px-3 py-2" />
+          </label>
+          <button className="rounded-lg bg-zinc-900 px-3 py-2 text-white">Create event</button>
+        </form>
+      </section>
       <section aria-labelledby="members">
         <h2 id="members" className="mb-2 font-medium">Members</h2>
         <ul className="flex flex-col gap-1">
@@ -40,11 +105,14 @@ async function Group({ params }: { params: Promise<{ id: string }> }) {
   );
 }
 
-export default function GroupPage({ params }: { params: Promise<{ id: string }> }) {
+export default function GroupPage({ params, searchParams }: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
   return (
     <main className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-6 p-6">
       <Suspense fallback={<p>Loading…</p>}>
-        <Group params={params} />
+        <Group params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );

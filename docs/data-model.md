@@ -134,3 +134,6 @@ Tests: `supabase/tests/rls.test.sql` and `supabase/tests/rls_hardening.test.sql`
 
 ## Related decisions
 ADR-0002, ADR-0004, ADR-0006, ADR-0011, ADR-0012, ADR-0013
+
+## Events and attendance
+No schema change. The web app inserts events as the signed-in user with only `group_id, title, date, created_by`; `status` keeps its default (`open`). Attendance is one `event_attendees` row per user: "I was there" inserts your own row (a repeat is ignored), "I wasn't there" deletes it. Both go through RLS (ADR-0013), so non-members can't see or change anything. The server checks the title (trimmed, 1 to 80 characters) and the date (a real calendar date) before inserting.

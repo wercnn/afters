@@ -98,7 +98,7 @@ select is((select count(*) from public.photos where id = '99999999-0000-0000-000
           'only the uploader can delete a photo');
 
 update public.events set title = 'Renamed' where id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
-select is((select title from public.events), 'Friendsgiving', 'member cannot change events');
+select is((select title from public.events where id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'), 'Friendsgiving', 'member cannot change events');
 
 insert into public.event_attendees (event_id, user_id)
 values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', '22222222-2222-2222-2222-222222222222');
@@ -111,7 +111,7 @@ select is((select bool_and(hidden) from public.awards), true, 'member can hide a
 select pg_temp.login('11111111-1111-1111-1111-111111111111');
 
 update public.events set title = 'Renamed' where id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
-select is((select title from public.events), 'Renamed', 'owner can change events');
+select is((select title from public.events where id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'), 'Renamed', 'owner can change events');
 
 delete from public.photos where id = '99999999-0000-0000-0000-000000000001';
 select is((select count(*) from public.photos where id = '99999999-0000-0000-0000-000000000001')::int, 0,

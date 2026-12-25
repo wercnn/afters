@@ -45,7 +45,7 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
     *Check:* e2e reads the code from the local mail catcher; a second sign-in with the same email reaches the same profile (no name prompt).
   - [x] **1.1b Joining. {opus}** `/join/<invite_code>` shows the group name, sends signed-out users through `/signin?next=…`, then a server route adds them as a member (service role, invite code checked) and lands on the group page listing members.
     *Check:* e2e: invite link → sign in with code from mail catcher → group page; invalid code shows an error; joining twice is harmless.
-- [ ] **1.2 Events + attendance.** Group page lists events; create event (title, date); "I was there" button.
+- [x] **1.2 Events + attendance.** Group page lists events; create event (title, date); "I was there" button.
   *Check:* e2e: create event, mark attendance.
 - [ ] **1.3 Upload.** Multi-file picker (images incl. HEIC; reject videos with a clear message). For each file: compute sha256 in the browser; skip if already in the event; get a presigned PUT URL for R2/local S3 from a server route; upload the original directly; insert `photos` row (status processing; key `events/<event_id>/originals/…`) and have a server route insert the `jobs` row (`process_photo`) with the service role (clients can't write `jobs`, ADR-0013). Per-file progress; retry failed files.
   *Check:* e2e: upload 3 generated images + 1 duplicate → 3 photo rows, 3 queued jobs, duplicate reported as skipped.
