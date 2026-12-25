@@ -12,6 +12,7 @@ Task 0.5b says: members read and write only their own groups' data, only the upl
 ## Decision
 - Membership checks are `SECURITY DEFINER` SQL functions in a `private` schema, which PostgREST doesn't expose and only `authenticated` can execute.
 - Embeddings and emails are hidden with column-level grants (`faces.embedding`, `profiles.email`), not by splitting tables. `jobs` and `user_face_profiles` get no client grants at all.
+- Clients can set only the columns they need. Group inserts can't set `invite_code`, owners can update only `role` on memberships, and photo inserts are limited to the upload columns with `storage_key` under `events/<event_id>/originals/`. Face clusters and face-matching consent change only through server routes, because those changes need checks across several rows (who may confirm whom) and must delete data at the same time.
 - "Owner" means the group owner. Members can create events, but only the owner can change or delete them.
 - Joining a group by invite code isn't a client policy. It goes through a server route using the service role (task 1.1), because a non-member can't see the group.
 - RLS is tested with pgTAP (`supabase test db`), which the Supabase CLI already ships, so no extra tools are needed.

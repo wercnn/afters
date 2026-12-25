@@ -3,7 +3,7 @@
 -- Adds Casey, who belongs only to another group.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(24);
+select plan(31);
 
 -- Fixture data (as postgres, bypassing RLS) --------------------------------
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
@@ -61,11 +61,32 @@ select is((select count(*) from public.faces)::int, 1, 'member reads group faces
 select is((select count(*) from public.awards)::int, 1, 'member reads group awards');
 select throws_ok('select embedding from public.faces', '42501', null, 'embeddings are hidden from clients');
 select throws_ok('select email from public.profiles', '42501', null, 'emails are hidden from clients');
+select throws_ok(
+  $$update public.face_clusters set confirmed_user_id = '11111111-1111-1111-1111-111111111111', status = 'confirmed'$$,
+  '42501', null, 'member cannot confirm a cluster as someone else');
+select throws_ok(
+  $$insert into public.photos (event_id, uploader_id, storage_key, sha256)
+    values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', '22222222-2222-2222-2222-222222222222', 'events/other/originals/x.jpg', 'sha-y')$$,
+  '42501', null, 'photo key must be under its own event');
+select throws_ok(
+  $$insert into public.photos (event_id, uploader_id, storage_key, sha256, thumb_key)
+    values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', '22222222-2222-2222-2222-222222222222',
+            'events/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee/originals/y.jpg', 'sha-y', 'k')$$,
+  '42501', null, 'clients cannot set worker columns on photos');
+select lives_ok(
+  $$insert into public.photos (event_id, uploader_id, storage_key, sha256)
+    values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', '22222222-2222-2222-2222-222222222222',
+            'events/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee/originals/y.jpg', 'sha-y')$$,
+  'member can register an upload under the event prefix');
+select throws_ok(
+  $$update public.profiles set face_matching_consent = true where id = '22222222-2222-2222-2222-222222222222'$$,
+  '42501', null, 'consent changes only through server routes');
 select throws_ok('select * from public.jobs', '42501', null, 'jobs are service-role only');
 select throws_ok('select * from public.user_face_profiles', '42501', null, 'centroids are service-role only');
 
 delete from public.photos where id = '99999999-0000-0000-0000-000000000001';
-select is((select count(*) from public.photos)::int, 1, 'only the uploader can delete a photo');
+select is((select count(*) from public.photos where id = '99999999-0000-0000-0000-000000000001')::int, 1,
+          'only the uploader can delete a photo');
 
 update public.events set title = 'Renamed' where id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
 select is((select title from public.events), 'Friendsgiving', 'member cannot change events');
@@ -84,7 +105,16 @@ update public.events set title = 'Renamed' where id = 'eeeeeeee-eeee-eeee-eeee-e
 select is((select title from public.events), 'Renamed', 'owner can change events');
 
 delete from public.photos where id = '99999999-0000-0000-0000-000000000001';
-select is((select count(*) from public.photos)::int, 0, 'uploader can delete own photo');
+select is((select count(*) from public.photos where id = '99999999-0000-0000-0000-000000000001')::int, 0,
+          'uploader can delete own photo');
+
+select throws_ok(
+  $$update public.group_members set user_id = '33333333-3333-3333-3333-333333333333'
+    where user_id = '22222222-2222-2222-2222-222222222222'$$,
+  '42501', null, 'owner cannot swap a membership row to another user');
+select throws_ok(
+  $$insert into public.groups (name, created_by, invite_code) values ('x', '11111111-1111-1111-1111-111111111111', 'mine')$$,
+  '42501', null, 'clients cannot choose invite codes');
 
 -- Anonymous ------------------------------------------------------------------
 reset role;
