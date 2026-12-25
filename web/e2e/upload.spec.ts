@@ -34,7 +34,7 @@ function png(r: number, g: number, b: number) {
 }
 const file = (name: string, buf: Buffer, mimeType = "image/png") => ({ name, mimeType, buffer: buf });
 
-test("uploads originals, skips duplicates, queues one job per photo, rejects video", async ({ page }) => {
+test("uploads originals, skips duplicates, queues one job per photo, rejects video, accepts typeless HEIC", async ({ page }) => {
   await signIn(page, `e2e-upload-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await page.getByLabel("What should friends call you?").fill("Uma");
   await page.getByRole("button", { name: "Continue" }).click();
@@ -45,29 +45,41 @@ test("uploads originals, skips duplicates, queues one job per photo, rejects vid
   await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
   const eventId = page.url().split("/").pop()!;
 
-  const a = png(255, 0, 0), b = png(0, 255, 0), c = png(0, 0, 255);
-  const input = page.getByLabel("Choose photos");
-  await input.setInputFiles([file("a.png", a), file("b.png", b), file("c.png", c), file("d.heic", png(9, 9, 9), "")]);
-  await expect(page.locator('li[data-status="done"]')).toHaveCount(4);
-
-  await input.setInputFiles([file("a-copy.png", a)]);
-  await expect(page.getByText("Skipped (already in this event)")).toHaveCount(1);
-
-  await input.setInputFiles([file("clip.mp4", Buffer.from("not a real video"), "video/mp4")]);
-  await expect(page.getByText("Videos aren't supported")).toBeVisible();
-
   const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
-  const { data: photos } = await admin.from("photos").select("id, status").eq("event_id", eventId);
-  expect(photos).toHaveLength(4);
-  expect(photos!.every((p) => p.status === "processing")).toBe(true);
-  const ids = photos!.map((p) => p.id).sort();
-  const { data: jobs } = await admin.from("jobs").select("payload, status").eq("type", "process_photo")
-    .in("payload->>photo_id", ids);
-  expect(jobs).toHaveLength(4);
-  expect(jobs!.every((j) => j.status === "queued")).toBe(true);
-  expect(jobs!.map((j) => j.payload.photo_id).sort()).toEqual(ids);
+  // Always leave the shared seed group as we found it (the pgTAP suite counts its photos); jobs don't cascade.
+  try {
+    const a = png(255, 0, 0), b = png(0, 255, 0), c = png(0, 0, 255);
+    const input = page.getByLabel("Choose photos");
+    await input.setInputFiles([file("a.png", a), file("b.png", b), file("c.png", c)]);
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(3);
 
-  // Leave the shared seed group as we found it (the pgTAP suite counts its photos): jobs don't cascade.
-  await admin.from("jobs").delete().in("payload->>photo_id", ids);
-  await admin.from("events").delete().eq("id", eventId);
+    await input.setInputFiles([file("a-copy.png", a)]);
+    await expect(page.getByText("Skipped (already in this event)")).toHaveCount(1);
+
+    const { data: photos } = await admin.from("photos").select("id, status").eq("event_id", eventId);
+    expect(photos).toHaveLength(3);
+    expect(photos!.every((p) => p.status === "processing")).toBe(true);
+    const ids: string[] = photos!.map((p) => p.id).sort();
+    const { data: jobs } = await admin.from("jobs").select("payload, status").eq("type", "process_photo")
+      .in("payload->>photo_id", ids);
+    expect(jobs).toHaveLength(3);
+    expect(jobs!.every((j) => j.status === "queued")).toBe(true);
+    expect(jobs!.map((j) => j.payload.photo_id).sort()).toEqual(ids);
+
+    await input.setInputFiles([file("clip.mp4", Buffer.from("not a real video"), "video/mp4")]);
+    await expect(page.getByText("Videos aren't supported")).toBeVisible();
+
+    // iPhone HEIC often arrives with an empty MIME type; the .heic name is enough.
+    await input.setInputFiles([file("IMG_0001.HEIC", png(9, 9, 9), "")]);
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(4); // the list keeps earlier uploads
+    const { data: all } = await admin.from("photos").select("id, mime_type, storage_key").eq("event_id", eventId);
+    expect(all).toHaveLength(4);
+    const heic = all!.find((p) => !ids.includes(p.id))!;
+    expect(heic.storage_key).toMatch(/\.heic$/);
+  } finally {
+    const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
+    const all = (left ?? []).map((p) => p.id);
+    if (all.length) await admin.from("jobs").delete().in("payload->>photo_id", all);
+    await admin.from("events").delete().eq("id", eventId);
+  }
 });
