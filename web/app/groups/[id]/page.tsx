@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { supabaseForUser } from "@/lib/supabase-server";
 
 // Many-to-one embed: PostgREST returns one profile object (untyped client infers an array).
+// TODO: replace with generated database types (`supabase gen types`) once a task adds them.
 type Member = { user_id: string; role: string; profiles: { display_name: string | null } | null };
 
 async function Group({ params }: { params: Promise<{ id: string }> }) {

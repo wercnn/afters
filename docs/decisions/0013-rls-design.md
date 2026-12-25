@@ -2,8 +2,8 @@
 
 - Status: accepted
 - Date: 2026-12-25
-- Tasks: 0.5b, 0.5c
-- PRs: #6, #7
+- Tasks: 0.5b, 0.5c, 1.1
+- PRs: #6, #7, #9
 - Docs affected: docs/data-model.md, docs/auth-and-privacy.md
 
 ## Context

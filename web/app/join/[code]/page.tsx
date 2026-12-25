@@ -20,12 +20,16 @@ async function joinGroup(code: string) {
   const { error } = await supabaseAdmin()
     .from("group_members")
     .upsert({ group_id: group.id, user_id: user.id, role: "member" }, { onConflict: "group_id,user_id", ignoreDuplicates: true });
-  if (error) throw new Error("Could not join the group");
+  if (error) redirect(`/join/${encodeURIComponent(code)}?error=join`);
   redirect(`/groups/${group.id}`);
 }
 
-async function Join({ params }: { params: Promise<{ code: string }> }) {
+async function Join({ params, searchParams }: {
+  params: Promise<{ code: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
   const { code } = await params;
+  const { error } = await searchParams;
   const group = await findGroup(code);
   if (!group) {
     return <p role="alert">This invite link doesn&apos;t work. Ask a friend for a new one.</p>;
@@ -42,6 +46,7 @@ async function Join({ params }: { params: Promise<{ code: string }> }) {
   return (
     <>
       <h1 className="text-2xl font-semibold">Join {group.name}</h1>
+      {error === "join" && <p role="alert" className="text-red-600">Couldn&apos;t join just now. Please try again.</p>}
       {user ? (
         <form action={joinGroup.bind(null, code)}>
           <button className="w-full rounded-lg bg-zinc-900 px-3 py-2 text-white">Join {group.name}</button>
@@ -56,11 +61,14 @@ async function Join({ params }: { params: Promise<{ code: string }> }) {
   );
 }
 
-export default function JoinPage({ params }: { params: Promise<{ code: string }> }) {
+export default function JoinPage({ params, searchParams }: {
+  params: Promise<{ code: string }>;
+  searchParams: Promise<{ error?: string }>;
+}) {
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 p-6">
       <Suspense fallback={<p>Loading…</p>}>
-        <Join params={params} />
+        <Join params={params} searchParams={searchParams} />
       </Suspense>
     </main>
   );

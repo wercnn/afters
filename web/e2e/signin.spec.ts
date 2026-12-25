@@ -20,22 +20,22 @@ async function latestCode(email: string, after: number): Promise<string> {
 
 // After `supabase start` / `db reset`, auth fetches the custom email template over HTTP and uses the default
 // (link-only) template until it succeeds. Wait until a probe email shows the 6-digit-code template.
+// At most 15 probes, so a slow start can't eat the local 100-emails/hour limit.
 test.beforeAll(async () => {
   const apikey = process.env.SUPABASE_ANON_KEY!;
-  const deadline = Date.now() + 60_000;
-  for (let i = 0; Date.now() < deadline; i++) {
+  for (let i = 0; i < 15; i++) {
     const email = `template-probe-${Date.now()}-${i}@example.com`;
     await fetch(`${process.env.SUPABASE_URL}/auth/v1/otp`, {
       method: "POST",
       headers: { apikey, "Content-Type": "application/json" },
       body: JSON.stringify({ email, create_user: true }),
     });
-    await new Promise((r) => setTimeout(r, 1500));
+    await new Promise((r) => setTimeout(r, 3000));
     const res = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`);
     const { messages } = (await res.json()) as { messages: { Subject: string }[] };
     if (messages[0]?.Subject === "Your sign-in code") return;
   }
-  throw new Error("custom sign-in email template never loaded");
+  throw new Error("custom sign-in email template never loaded (or the local auth email rate limit was hit)");
 });
 
 async function signIn(page: Page, email: string, path = "/signin") {

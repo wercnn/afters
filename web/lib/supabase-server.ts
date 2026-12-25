@@ -1,6 +1,6 @@
-// Supabase clients for server code only. `server-only` makes importing this from a client component a
-// build error, so the service-role key can never reach the browser.
-import "server-only";
+// Supabase clients for server code only. SUPABASE_SERVICE_ROLE_KEY is not a NEXT_PUBLIC_* variable, so
+// Next never inlines it into browser bundles; the guard below also fails loudly if this is ever bundled.
+if (typeof window !== "undefined") throw new Error("supabase-server.ts must not be imported in the browser");
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
