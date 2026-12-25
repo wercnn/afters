@@ -16,7 +16,7 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
   *Check:* every ADR in docs/DECISIONS.md is referenced by at least one topic doc.
 - [x] **0.3 CI.** GitHub Actions on every PR: Node, Python, Supabase CLI (`supabase/setup-cli`), `supabase start`, local S3, Playwright browsers, `make test`. Cache npm and pip.
   *Check:* the CI run on this PR itself is green.
-- [ ] **0.4 [YOU] Branch protection.** See YOUR_CHECKLIST.md, Session 1b.
+- [x] **0.4 [YOU] Branch protection.** See YOUR_CHECKLIST.md, Session 1b.
 - [ ] **0.5a Schema: tables. {opus}** Migration with pgvector and:
   - `profiles` (id = auth.users.id, display_name, email, face_matching_consent bool default false, hidden_from_awards bool default false, created_at)
   - `groups` (id, name, invite_code unique, created_by)
