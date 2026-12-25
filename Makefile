@@ -1,4 +1,4 @@
-.PHONY: install env dev stop test test-db test-web test-e2e test-e2e-ui test-worker db-reset eval s3-check deploy-db r2-cors signin-code smoke
+.PHONY: install env dev stop test test-db test-web test-e2e test-e2e-ui test-worker db-reset eval s3-check deploy-db r2-cors signin-code smoke allow-group-creator
 
 # Export .env (if present) to child processes
 ifneq (,$(wildcard .env))
@@ -78,3 +78,7 @@ signin-code:
 # Live smoke test against PUBLIC_APP_URL: sign in → upload → thumbnail → download, then clean up.
 smoke:
 	@$(PROD) node --experimental-strip-types --no-warnings web/scripts/smoke.ts
+
+# Let the owner (SMOKE_TEST_EMAIL) start groups in production (ADR-0021). Sign in once on the site first.
+allow-group-creator:
+	@$(PROD) node --experimental-strip-types --no-warnings web/scripts/allow-group-creator.ts

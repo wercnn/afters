@@ -52,3 +52,4 @@ note — flaky: signin.spec status locator matched Next's "Compiling…" indicat
 1.8g — No duplicate submits (shared pending-disabled SubmitButton on Create event, Start the group, attendance); Vercel functions pinned to London (lhr1) next to Supabase — PR #47
 rules — Edge-case checklist in CLAUDE.md (reviewer returns CHANGES without a test or reason), agents follow it and never touch owner accounts/production, 1.8h audit + 1.8i bug bash + milestone bug bashes planned, London timings in ADR-0020 — PR #48
 1.8f1 — Group creation allow-list in the database: private.group_creators + RLS insert policy, can_create_groups / allow_group_creator (service role), 10 pgTAP tests, ADR-0021 — PR #49
+1.8f2 — Home shows "You’re not in a group yet" to users not on the allow-list; make allow-group-creator; migration pushed to production and the owner added; smoke passes — PR #51

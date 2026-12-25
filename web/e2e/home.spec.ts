@@ -87,7 +87,8 @@ test("a user in two groups sees both on /", async ({ page }) => {
 test("already signed in, /signin goes to / or to next", async ({ page }) => {
   await signIn(page, `e2e-home-again-${Date.now()}@example.com`);
   await finishProfile(page, "Aria");
-  await expect(page.getByRole("heading", { name: "Start a group" })).toBeVisible();
+  // Not on the allow-list, no group: home says so (ADR-0021).
+  await expect(page.getByRole("heading", { name: "You’re not in a group yet" })).toBeVisible();
 
   await page.goto("/signin");
   await expect(page).toHaveURL(/\/$/);
@@ -111,13 +112,23 @@ test("signed in but never named: /signin and / ask for the name before going on"
   await expect(page).toHaveURL(/\/join\/seedinvite01$/);
 });
 
-test("a user not on the allow-list can't start a group, even by submitting the form (RLS, 1.8f)", async ({ page }) => {
+test("a user not on the allow-list sees no Start a group, and the database refuses a direct insert (1.8f)", async ({ page }) => {
+  const email = `e2e-home-notallowed-${Date.now()}@example.com`;
   const groupName = `E2E not allowed ${Date.now()}`;
-  await signIn(page, `e2e-home-notallowed-${Date.now()}@example.com`);
+  await signIn(page, email);
   await finishProfile(page, "Nell");
-  // 1.8f2 hides this form for such users; the database must refuse it regardless.
-  await page.getByLabel("Group name").fill(groupName);
-  await page.getByRole("button", { name: "Start the group" }).click();
-  await expect(page.locator("main").getByRole("alert")).toHaveText("Couldn’t start the group just now. Please try again.");
-  expect((await admin().from("groups").select("id").eq("name", groupName)).data).toHaveLength(0);
+  await expect(page.getByRole("heading", { name: "You’re not in a group yet" })).toBeVisible();
+  await expect(page.getByText("Ask a friend for their group’s invite link.", { exact: false })).toBeVisible();
+  await expect(page.getByLabel("Group name")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Start the group" })).toHaveCount(0);
+
+  // Bypass the UI: a real session for this user inserting straight through the API is refused by RLS.
+  const db = admin();
+  const { data: link } = await db.auth.admin.generateLink({ type: "magiclink", email });
+  const user = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!, { auth: { persistSession: false } });
+  const { data: session, error: authError } = await user.auth.verifyOtp({ email, token: link!.properties!.email_otp, type: "email" });
+  expect(authError).toBeNull();
+  const { error } = await user.from("groups").insert({ name: groupName, created_by: session.user!.id });
+  expect(error?.code).toBe("42501");
+  expect((await db.from("groups").select("id").eq("name", groupName)).data).toHaveLength(0);
 });
