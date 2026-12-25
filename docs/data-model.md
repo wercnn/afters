@@ -2,13 +2,101 @@
 
 Purpose: every table, its columns and its row-level security policies. Any migration change updates this file in the same PR.
 
-The schema supports many groups even though one friend group uses it first. Every event belongs to a group, and membership controls access.
+The schema supports many groups even though one friend group uses it first. Every event belongs to a group, and group membership controls access. The schema is in `supabase/migrations/`, and the local seed is in `supabase/seed.sql`.
+
+Conventions (ADR-0012):
+- Keys are uuids, except `jobs.id`, which is a bigint.
+- Times are `timestamptz`.
+- Statuses are `text` with a `CHECK` constraint.
+- Rows cascade from their owning parent.
+- RLS is on for every table.
+
+```mermaid
+erDiagram
+  profiles ||--o{ group_members : ""
+  groups ||--o{ group_members : ""
+  groups ||--o{ events : ""
+  events ||--o{ event_attendees : ""
+  events ||--o{ photos : ""
+  photos ||--o{ faces : ""
+  events ||--o{ face_clusters : ""
+  face_clusters ||--o{ faces : ""
+  faces ||--o{ person_attributes : ""
+  profiles ||--o{ user_face_profiles : ""
+  groups ||--o{ user_face_profiles : ""
+  events ||--o{ awards : ""
+```
 
 ## Tables
-To be filled in by task 0.5a (tables) and task 0.5b (RLS policies).
 
-## Jobs
-Background work is rows in `jobs`, which the worker polls (ADR-0002).
+### profiles
+One row per auth user. The `on_auth_user_created` trigger creates it, copying `id` and `email` from `auth.users`.
+
+| Column | Notes |
+|---|---|
+| id | = `auth.users.id`; cascades on delete |
+| display_name | set on first sign-in (task 1.1) |
+| email | copied from auth |
+| face_matching_consent | default false; faces are linked to a user only when this is true |
+| hidden_from_awards | default false |
+| created_at | |
+
+### groups
+`id`, `name`, `invite_code` (unique; random 12-character default), `created_by` (set to null if the user is deleted), `created_at`.
+
+### group_members
+Primary key (`group_id`, `user_id`). `role` is `owner` or `member`. `joined_at`.
+
+### events
+`id`, `group_id`, `title`, `date`, `status` (`open` | `processing` | `ready`), `created_by`, `created_at`.
+
+### event_attendees
+"I was there". Primary key (`event_id`, `user_id`), `created_at`.
+
+### photos
+| Column | Notes |
+|---|---|
+| id, event_id | |
+| uploader_id | set to null if the uploader is deleted (ADR-0012; revisited in 2.5) |
+| storage_key, thumb_key | object keys in R2 / local S3 (ADR-0006, ADR-0011) |
+| original_filename, mime_type, bytes, width, height | |
+| sha256 | unique per event, so exact duplicates are never stored twice |
+| phash | perceptual hash (hex), used to find near-duplicates |
+| taken_at_local | EXIF wall-clock time, no zone |
+| taken_at_offset | EXIF offset in minutes east of UTC; null if absent |
+| blur_score | Laplacian variance (higher = sharper) |
+| status | `processing` \| `ready` \| `failed` \| `duplicate` |
+| duplicate_of | the photo this one is a near-duplicate of |
+| created_at | |
+
+### face_clusters
+`id`, `event_id`, `suggested_user_id`, `suggested_by`, `confirmed_user_id` (all three set to null if that user is deleted), `status` (`unnamed` | `suggested` | `confirmed`), `created_at`.
+
+### faces
+`id`, `photo_id`, `bbox` (jsonb `{x,y,w,h}` in original pixels), `embedding vector(512)`, `det_score`, `cluster_id` (set to null if the cluster is deleted), `user_id` (**cascades**, so deleting a user deletes their faces), `created_at`.
+
+### user_face_profiles
+Primary key (`user_id`, `group_id`). `centroid vector(512)`, `n_faces`, `updated_at` (set by trigger). Cascades from both the user and the group.
+
+### person_attributes
+Primary key (`face_id`, `model`, `prompt_version`), which is the cache key for vision-model results (ADR-0004). `holding_drink`, `drink_type`, `smiling`, `sunglasses`, `raw_json`, `created_at`. Cascades from `faces`, so it goes when the face goes.
+
+### jobs
+Background work queue (ADR-0002). `id` (bigint identity), `type`, `payload` jsonb, `status` (`queued` | `running` | `done` | `failed`), `attempts`, `error`, `run_after`, `locked_at`, `created_at`, `updated_at` (set by trigger). Partial indexes cover queued jobs by `run_after` and running jobs by `locked_at`, which is used to find stuck jobs.
+
+### awards
+`id`, `event_id`, `title`, `user_id` (cascades), `value` numeric, `detail` jsonb, `hidden` (default false; set by "That's wrong"), `computed_at`, `algo_version`.
+
+## Deleting a user
+Deleting the `auth.users` row cascades to the profile, and from there to `group_members`, `event_attendees`, `faces`, `person_attributes` (through faces), `user_face_profiles` and `awards`. It sets these links to null: `photos.uploader_id`, `groups.created_by`, `events.created_by` and the user links on `face_clusters` (ADR-0012).
+
+## Policies
+RLS is enabled on every table with no policies yet, so the anon and authenticated roles can't read or write anything. The service role (used by the worker) bypasses RLS. Policies come in task 0.5b.
+
+## Seed
+- Users: Alex (`11111111-…`, `alex@example.com`, owner) and Sam (`22222222-…`, `sam@example.com`, member).
+- Group: "The Regulars" (`aaaaaaaa-…`, invite code `seedinvite01`).
+- Event: "Friendsgiving" (`eeeeeeee-…`).
 
 ## Related decisions
-ADR-0002
+ADR-0002, ADR-0004, ADR-0006, ADR-0011, ADR-0012
