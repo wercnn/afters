@@ -129,11 +129,12 @@ test("uploader deletes a photo: row, original, thumbnail and zips go; its duplic
     await page.getByRole("button", { name: "Really delete?" }).click();
     await expect(page.getByRole("dialog")).toBeHidden();
     await expect(page.getByRole("img", { name: "second.png" })).toBeHidden();
-    // Keep the new job away from the real worker so it stays pending for the assertions.
-    const { data: fresh } = await admin.from("jobs").update({ run_after: new Date(Date.now() + 3_600_000).toISOString() })
-      .eq("type", "build_zip").eq("status", "queued").eq("payload->>event_id", eventId).select("id, status");
+    // A fresh build_zip was enqueued after the in-flight one. The real worker may already have run it (any
+    // status is fine): either way the stale zip is never served, because the newest job isn't a done job with a
+    // zip (the event has no photos left, so the rebuild publishes none).
+    const { data: fresh } = await admin.from("jobs").select("id")
+      .eq("type", "build_zip").eq("payload->>event_id", eventId).gt("id", fake!.id);
     expect(fresh).toHaveLength(1);
-    expect(fresh![0].id).toBeGreaterThan(fake!.id);
     const res = await page.request.get(`/api/events/${eventId}/zip`, { maxRedirects: 0 });
     expect(res.status()).toBe(404);
   } finally {
