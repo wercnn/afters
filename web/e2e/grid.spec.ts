@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { deflateSync } from "node:zlib";
-import { signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -34,8 +34,7 @@ test("grid shows the thumbnail, downloads the exact original, retries a failed p
   await admin.storage.createBucket(process.env.S3_BUCKET!);
 
   await signIn(page, `e2e-grid-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
-  await page.getByLabel("What should friends call you?").fill("Gus");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await finishProfile(page, "Gus");
   await page.getByRole("button", { name: "Join The Regulars" }).click();
   await page.getByLabel("Title").fill(`Grid night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-21");
@@ -101,9 +100,8 @@ test("grid shows the thumbnail, downloads the exact original, retries a failed p
     expect((await anon.request.get(`/api/photos/${photoId}/download`, { maxRedirects: 0 })).status()).toBe(401);
     const otherPage = await anon.newPage();
     await signIn(otherPage, `e2e-grid-other-${Date.now()}@example.com`);
-    await otherPage.getByLabel("What should friends call you?").fill("Nobody");
-    await otherPage.getByRole("button", { name: "Continue" }).click();
-    await expect(otherPage.getByRole("button", { name: "Continue" })).toBeHidden();
+    await finishProfile(otherPage, "Nobody");
+    await expect(otherPage.getByRole("button", { name: "That’s me" })).toBeHidden();
     expect((await anon.request.get(`/api/photos/${photoId}/download`, { maxRedirects: 0 })).status()).toBe(404);
     await anon.close();
   } finally {
@@ -120,8 +118,7 @@ test("frame numbers follow upload order and never shift; newest is shown first; 
   await admin.storage.createBucket(process.env.S3_BUCKET!);
 
   await signIn(page, `e2e-frames-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
-  await page.getByLabel("What should friends call you?").fill("Fran");
-  await page.getByRole("button", { name: "Continue" }).click();
+  await finishProfile(page, "Fran");
   await page.getByRole("button", { name: "Join The Regulars" }).click();
   await page.getByLabel("Title").fill(`Frames night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-22");

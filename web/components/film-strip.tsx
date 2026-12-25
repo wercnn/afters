@@ -55,7 +55,8 @@ export function FilmStrip({
   }
 
   const strip = (
-    <div role="list" className={`grid gap-y-2 ${cols}`}>
+    // Tilted strips sit in narrow columns (invite, sign-in), so they keep 3 frames per row at every width.
+    <div role="list" className={`grid gap-y-2 ${variant === "tilted" ? "grid-cols-3" : cols}`}>
       {all.map((f) => (
         <div key={f.key} role="listitem" className="bg-ink px-[3px] pt-5 pb-5" style={holeStyle}>
           <div className="aspect-square overflow-hidden bg-frame">{f.children}</div>
