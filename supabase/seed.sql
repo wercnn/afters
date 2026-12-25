@@ -34,3 +34,6 @@ insert into public.group_members (group_id, user_id, role) values
 insert into public.events (id, group_id, title, date, created_by) values
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
    'Friendsgiving', '2026-11-26', '11111111-1111-1111-1111-111111111111');
+
+-- Alex may create groups (1.8f, ADR-0021). In production the owner is added with `make allow-group-creator`.
+insert into private.group_creators (user_id) values ('11111111-1111-1111-1111-111111111111');

@@ -44,6 +44,9 @@ One row per auth user. The `on_auth_user_created` trigger creates it, copying `i
 ### groups
 `id`, `name`, `invite_code` (unique; random 12-character default), `created_by` (set to null if the user is deleted), `created_at`.
 
+### private.group_creators
+`user_id` (primary key, references `auth.users`, cascade on delete), `added_at`. The allow-list of users who may create groups (ADR-0021). It lives in the `private` schema, which the API doesn't expose, and no client role can read or write it. `public.can_create_groups()` tells the signed-in user whether they're on it, and `public.allow_group_creator(uid)` (service role only) adds someone.
+
 ### group_members
 Primary key (`group_id`, `user_id`). `role` is `owner` or `member`. `joined_at`.
 
@@ -105,7 +108,7 @@ Membership is checked by `SECURITY DEFINER` helpers in the `private` schema, whi
 | Table | select | insert | update | delete |
 |---|---|---|---|---|
 | profiles | self + co-members | (trigger) | self; only `display_name`, `hidden_from_awards` | (cascade from auth) |
-| groups | members; creator only until the first member row exists | only `name`, `created_by = self` (invite code is generated) | owner; only `name` | owner |
+| groups | members; creator only until the first member row exists | only `name`, `created_by = self`, and only users on `private.group_creators` (ADR-0021; invite code is generated) | owner; only `name` | owner |
 | group_members | members | creator adds self as owner of a group with no members yet | owner; only `role` | self (leave) or owner |
 | events | members | members; only `group_id, title, date, created_by = self` | owner; only `title`, `date` | owner |
 | event_attendees | members | self, if a member | — | self |
@@ -133,6 +136,7 @@ Tests: `supabase/tests/rls.test.sql` and `supabase/tests/rls_hardening.test.sql`
 - Users: Alex (`11111111-…`, `alex@example.com`, owner) and Sam (`22222222-…`, `sam@example.com`, member).
 - Group: "The Regulars" (`aaaaaaaa-…`, invite code `seedinvite01`).
 - Event: "Friendsgiving" (`eeeeeeee-…`).
+- Alex is on `private.group_creators`, so he may create groups locally (ADR-0021).
 
 ## Related decisions
 ADR-0002, ADR-0004, ADR-0006, ADR-0011, ADR-0012, ADR-0013
