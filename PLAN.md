@@ -53,7 +53,7 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
   *Check:* pytest with generated JPEGs (with/without EXIF, rotated, near-duplicate) and real files in `worker/fixtures/photos/` if present (skip if empty); stuck-job test.
 - [ ] **1.5 Grid + download.** Event grid (hides duplicates; failed photos show a retry), lightbox, "Download original" via short-lived presigned GET with the original filename. "Download all" is a worker job that builds a zip in storage and returns a link (not a Vercel function).
   *Check:* e2e: thumbnail appears; downloaded file's hash equals the uploaded file's hash.
-- [ ] **1.6 Basic polish.** Mobile layout at 390px; empty states; uploader name per photo; delete own photo (removes original, thumb, rows).
+- [ ] **1.6 Basic polish.** Mobile layout at 390px; empty states; uploader name per photo; delete own photo (removes original, thumb, rows). Also: event-create date check must not throw on impossible dates like `2026-13-45` (check `getTime()` before `toISOString()`; from PR #10 review).
   *Check:* Playwright mobile screenshot attached to PROGRESS.md.
 - [ ] **1.7 [YOU] Accounts for deploy.** See YOUR_CHECKLIST.md, Session 2.
 - [ ] **1.8 Deploy. {opus}** Push migrations to hosted Supabase; set auth to email OTP; R2 bucket CORS set by script through the S3 API (`PutBucketCors`, allowing the Vercel URL); deploy web to Vercel; worker to Railway (Dockerfile, lazy model loading). Write `scripts/smoke.ts` for sign-in (using a test email the owner provides) → upload → thumbnail → download against production.
