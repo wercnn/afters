@@ -16,5 +16,6 @@ Links go both ways: each record lists the tasks and PRs it affected, and each PR
 | ADR-0009 | Keep all face data for now; revisit before a second group | accepted | 2.1, 2.2 | | auth-and-privacy.md |
 | ADR-0010 | Opus reviews risky PRs, Sonnet reviews small ones | accepted | all | | CLAUDE.md |
 | ADR-0011 | Local dev S3 = Supabase local storage S3 endpoint (not MinIO) | accepted | 0.1 | #1 | architecture.md, worker.md |
+| ADR-0012 | Schema conventions: uuid keys, text+CHECK statuses, cascade/null delete rules, RLS on from the start | accepted | 0.5a, 2.5 | | data-model.md |
 
 Status values: proposed, accepted, superseded by ADR-XXXX.
