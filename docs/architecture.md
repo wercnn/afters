@@ -24,9 +24,9 @@ flowchart LR
 
 ## Uploading photos
 Originals go from the browser straight to storage (ADR-0006, ADR-0011, ADR-0014):
-1. The browser hashes each file (sha256) and calls `POST /api/uploads/prepare`. As the user (RLS), the route checks the event is visible, rejects videos, non-images and files over 50 MB, skips sha256s the event already has, and returns a presigned PUT URL for `events/<event_id>/originals/<uuid>.<ext>` (valid 10 minutes).
-2. The browser PUTs the file with the same Content-Type, showing progress. Three files upload at a time.
-3. The browser calls `POST /api/uploads/complete`. The route checks with `HEAD` that the object exists and has the stated size, inserts the `photos` row as the user (status `processing`), then inserts the `process_photo` job with the service role. A unique violation on (event, sha256) is reported as skipped. If the job insert fails, the photo row is deleted so a retry starts clean.
+1. The browser hashes each file (sha256) and calls `POST /api/uploads/prepare`. As the user (RLS), the route checks the event is visible, accepts only JPEG, PNG, WebP, GIF, HEIC/HEIF, AVIF and TIFF (or an empty type with a `.heic`/`.heif` name), rejects videos, SVG, other types and files over 50 MB (rules in `web/lib/upload-rules.ts`, shared by both routes and unit-tested), skips sha256s the event already has, and returns a presigned PUT URL for `events/<event_id>/originals/<uuid>.<ext>` (valid 10 minutes).
+2. The browser PUTs the file with the same Content-Type, showing progress. Three files upload at a time. The uploader (`web/app/events/[id]/uploader.tsx`) shows done / skipped / failed per file, with Retry.
+3. The browser calls `POST /api/uploads/complete`. The route checks with `HEAD` that the object exists and has the stated size, inserts the `photos` row as the user (status `processing`), then inserts the `process_photo` job with the service role. A unique violation is reported as skipped (a 409 for a reused `storage_key` is planned in 1.6, ADR-0014). If the job insert fails, the photo row is deleted so a retry starts clean.
 An object whose `complete` never arrives, that turns out to be a duplicate, or that a Retry replaced stays in storage with nothing pointing to it. A cleanup job is planned (ADR-0014).
 
 ## One external service per module
