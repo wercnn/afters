@@ -40,10 +40,10 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
 
 ## M1 — Album (goal: friends use it at a real event)
 
-- [ ] **1.1 Sign-in and joining. {opus}** `/join/<invite_code>` → enter email → 6-digit code (Supabase email OTP; not magic links) → display name on first sign-in → added to group. Locally, codes go to the Supabase CLI mail catcher. Split for size:
+- [x] **1.1 Sign-in and joining. {opus}** `/join/<invite_code>` → enter email → 6-digit code (Supabase email OTP; not magic links) → display name on first sign-in → added to group. Locally, codes go to the Supabase CLI mail catcher. Split for size:
   - [x] **1.1a Sign-in. {opus}** `/signin?next=<path>`: email → 6-digit code (email template shows the code) → display name on first sign-in. Session cookies refreshed in `web/proxy.ts`.
     *Check:* e2e reads the code from the local mail catcher; a second sign-in with the same email reaches the same profile (no name prompt).
-  - [ ] **1.1b Joining. {opus}** `/join/<invite_code>` shows the group name, sends signed-out users through `/signin?next=…`, then a server route adds them as a member (service role, invite code checked) and lands on the group page listing members.
+  - [x] **1.1b Joining. {opus}** `/join/<invite_code>` shows the group name, sends signed-out users through `/signin?next=…`, then a server route adds them as a member (service role, invite code checked) and lands on the group page listing members.
     *Check:* e2e: invite link → sign in with code from mail catcher → group page; invalid code shows an error; joining twice is harmless.
 - [ ] **1.2 Events + attendance.** Group page lists events; create event (title, date); "I was there" button.
   *Check:* e2e: create event, mark attendance.

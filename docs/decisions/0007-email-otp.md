@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2026-12-19
 - Tasks: 1.1, 1.7, 1.8
-- PRs:
+- PRs: #8, #9
 - Docs affected: docs/auth-and-privacy.md
 
 ## Context

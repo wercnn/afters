@@ -11,7 +11,7 @@ Links go both ways: each record lists the tasks and PRs it affected, and each PR
 | ADR-0004 | Per-person crops for vision-model attributes | accepted | 3.2 | | worker.md, awards.md |
 | ADR-0005 | Workflow: one task per PR, Sonnet implements, Opus orchestrates, auto-merge | accepted; review part amended by ADR-0010 | all | | CLAUDE.md |
 | ADR-0006 | Photos in Cloudflare R2; database and auth on Supabase free | accepted | 0.1, 1.3, 1.5, 1.8 | #1 | architecture.md, worker.md |
-| ADR-0007 | Email + 6-digit code sign-in via custom SMTP | accepted | 1.1, 1.7, 1.8 | | auth-and-privacy.md |
+| ADR-0007 | Email + 6-digit code sign-in via custom SMTP | accepted | 1.1, 1.7, 1.8 | #8, #9 | auth-and-privacy.md |
 | ADR-0008 | Worker on Railway Hobby with lazy model loading | accepted | 1.4, 1.8, 2.1 | | worker.md |
 | ADR-0009 | Keep all face data for now; revisit before a second group | accepted | 2.1, 2.2 | | auth-and-privacy.md |
 | ADR-0010 | Opus reviews risky PRs, Sonnet reviews small ones | accepted | all | | CLAUDE.md |
