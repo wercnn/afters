@@ -61,3 +61,9 @@ export function contentDispositionFor(name: string): string {
   const encoded = encodeURIComponent(base).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }
+
+const ZIPS_PREFIX = /^events\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/zips\/$/i;
+/** True only for an event's zips folder, `events/<uuid>/zips/`. The one prefix `deletePrefix` may delete (ADR-0018). */
+export function isZipPrefix(prefix: string): boolean {
+  return ZIPS_PREFIX.test(prefix);
+}

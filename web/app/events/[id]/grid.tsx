@@ -7,7 +7,7 @@ import { useFormStatus } from "react-dom";
 
 export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; createdAt: string; processingSince: string | null; uploaderId: string; uploaderName: string };
 
-export type ZipState = { state: "none" | "preparing" } | { state: "ready"; at: string };
+export type ZipState = { state: "none" | "preparing" | "failed" } | { state: "ready"; at: string };
 
 const REFRESH_MS = 3000;
 const STUCK_AFTER_MS = 2 * 60 * 1000; // show "Stuck? Retry" only after this long in processing (ADR-0017)
@@ -65,10 +65,15 @@ export function Grid({ photos, retry, zip, requestZip, eventId, currentUserId, d
         ) : zip.state === "ready" ? (
           <>
             <a href={`/api/events/${eventId}/zip`} className="flex min-h-11 items-center rounded-lg bg-zinc-900 px-4 py-2 text-white">Download all (zip)</a>
-            <form action={requestZip}><button className="min-h-11 text-sm underline">Make a new zip</button></form>
+            <form action={requestZip}><SubmitButton className="min-h-11 text-sm underline">Make a new zip</SubmitButton></form>
+          </>
+        ) : zip.state === "failed" ? (
+          <>
+            <p role="alert" className="text-red-600">Couldn&apos;t build the zip.</p>
+            <form action={requestZip}><SubmitButton className="min-h-11 rounded-lg bg-zinc-900 px-4 py-2 text-white">Try again</SubmitButton></form>
           </>
         ) : (
-          <form action={requestZip}><button className="min-h-11 rounded-lg bg-zinc-900 px-4 py-2 text-white">Download all</button></form>
+          <form action={requestZip}><SubmitButton className="min-h-11 rounded-lg bg-zinc-900 px-4 py-2 text-white">Download all</SubmitButton></form>
         )}
       </div>
       {photos.length === 0 ? (

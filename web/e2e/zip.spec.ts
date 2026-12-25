@@ -1,5 +1,6 @@
-import { createClient } from "@supabase/supabase-js";
-import { expect, test } from "@playwright/test";
+import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { expect, test, type Route } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdtemp } from "node:fs/promises";
@@ -29,6 +30,23 @@ function png(r: number, g: number, b: number) {
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr),
     chunk("IDAT", deflateSync(Buffer.concat(Array(8).fill(row)))), chunk("IEND", Buffer.alloc(0)),
   ]);
+}
+// Removes the event's rows and every storage object under events/<id>/ (originals, thumbs, zips).
+async function cleanup(admin: SupabaseClient, eventId: string) {
+  const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
+  const ids = (left ?? []).map((p) => p.id);
+  if (ids.length) await admin.from("jobs").delete().in("payload->>photo_id", ids);
+  await admin.from("jobs").delete().eq("payload->>event_id", eventId);
+  await admin.from("events").delete().eq("id", eventId);
+  const s3 = new S3Client({
+    endpoint: process.env.S3_ENDPOINT!, region: process.env.S3_REGION || "auto", forcePathStyle: true,
+    credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID!, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY! },
+  });
+  const Bucket = process.env.S3_BUCKET!;
+  // Not paginated: fine for tests, which hold a handful of objects.
+  const list = await s3.send(new ListObjectsV2Command({ Bucket, Prefix: `events/${eventId}/` }));
+  const Objects = (list.Contents ?? []).map((o) => ({ Key: o.Key! }));
+  if (Objects.length) await s3.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }));
 }
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 
@@ -82,10 +100,79 @@ test("Download all builds a zip with exactly the uploaded originals", async ({ p
     expect((await other.request.get(`/api/events/${eventId}/zip`, { maxRedirects: 0 })).status()).toBe(404);
     await other.close();
   } finally {
-    const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
-    const ids = (left ?? []).map((p) => p.id);
-    if (ids.length) await admin.from("jobs").delete().in("payload->>photo_id", ids);
-    await admin.from("jobs").delete().eq("payload->>event_id", eventId);
-    await admin.from("events").delete().eq("id", eventId);
+    await cleanup(admin, eventId);
+  }
+});
+
+test("zip states: not while pending, failed shows Try again", async ({ page }) => {
+  test.setTimeout(180_000);
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await admin.storage.createBucket(process.env.S3_BUCKET!);
+
+  await signIn(page, `e2e-zipstate-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await page.getByLabel("What should friends call you?").fill("Zoe");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await page.getByLabel("Title").fill(`Zip state night ${Date.now()}`);
+  await page.getByLabel("Date").fill("2026-12-22");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  const eventId = page.url().split("/").pop()!;
+  const zipJobs = async () => {
+    const { data } = await admin.from("jobs").select("id, status").eq("type", "build_zip").eq("payload->>event_id", eventId).order("id");
+    return data ?? [];
+  };
+
+  try {
+    await page.getByLabel("Choose photos").setInputFiles([{ name: "only.png", mimeType: "image/png", buffer: png(10, 200, 10) }]);
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(1);
+    await page.reload();
+    await expect(page.getByRole("img", { name: "only.png" })).toBeVisible({ timeout: 60_000 });
+
+    // Pending: a queued job an hour out, so the worker leaves it alone.
+    const { data: inserted, error } = await admin.from("jobs").insert({
+      type: "build_zip", payload: { event_id: eventId }, run_after: new Date(Date.now() + 3600_000).toISOString(),
+    }).select("id").single();
+    expect(error).toBeNull();
+    await page.reload();
+    await expect(page.getByText("Preparing zip…")).toBeVisible();
+    for (const name of ["Download all", "Make a new zip", "Try again"]) {
+      await expect(page.getByRole("button", { name })).toHaveCount(0);
+    }
+
+    // Enqueue-failure banner.
+    await page.goto(`/events/${eventId}?error=zip`);
+    await expect(page.getByRole("alert").filter({ hasText: "Couldn't start the zip. Please try again." })).toBeVisible();
+
+    // Failed: the error and a Try again button; clicking it enqueues a new job.
+    await admin.from("jobs").update({ status: "failed", error: "test" }).eq("id", inserted!.id);
+    await page.reload();
+    await expect(page.getByText("Couldn't build the zip.")).toBeVisible();
+    // In-flight guard: hold the server-action POST and check the button is disabled meanwhile.
+    let release!: () => void;
+    const held = new Promise<void>((r) => { release = r; });
+    const handler = async (route: Route) => {
+      const req = route.request();
+      if (req.method() !== "POST" || !("next-action" in req.headers())) return route.fallback();
+      await held;
+      await route.continue();
+    };
+    await page.route(`**/events/${eventId}*`, handler);
+    try {
+      const retry = page.getByRole("button", { name: "Try again" });
+      await retry.click();
+      await expect(retry).toBeDisabled();
+      expect(await zipJobs()).toHaveLength(1);
+      release();
+      await expect.poll(async () => (await zipJobs()).length).toBe(2);
+    } finally {
+      release();
+      await page.unroute(`**/events/${eventId}*`, handler);
+    }
+    // The new job is real; push it out so the worker can't publish a zip after cleanup.
+    await admin.from("jobs").update({ run_after: new Date(Date.now() + 3600_000).toISOString() })
+      .eq("type", "build_zip").eq("payload->>event_id", eventId).eq("status", "queued");
+  } finally {
+    await cleanup(admin, eventId);
   }
 });
