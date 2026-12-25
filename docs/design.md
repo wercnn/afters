@@ -72,7 +72,7 @@ Used in the photo grid, the empty event, invite and sign-in pages, and the viewe
 - all events, newest first: title, then date and photo count; the current one is white on `ink`
 - pinned to the bottom: member count and "Invite friends"
 
-**Phone and tablet:** a 56 px top bar (menu button, group name, your initials), then a row of event chips that scrolls sideways: "+" first, then events newest first, current one white on `ink`. Scroll the current chip into view. The menu button slides in the same sidebar, 312 px wide, over a dark overlay. It closes with its button, Escape or a tap outside, and focus returns to the menu button.
+**Phone and tablet:** a 56 px top bar (menu button, group name, your initials), and nothing else. The event chips row was removed by owner choice, so the menu is the only event list on phone (New event, events, members, Invite friends). The menu button slides in the same sidebar, 312 px wide, over a dark overlay. It closes with its button, Escape or a tap outside, and focus returns to the menu button.
 
 **Pinned bar (phone):** "Upload photos" and "Download all" side by side at the bottom, above the safe area (`env(safe-area-inset-bottom)`). The page needs enough bottom padding that the last photos aren't hidden behind it.
 
@@ -125,7 +125,7 @@ Rounded cards, pill buttons, gradients, soft shadows, cream backgrounds, purple,
 - Text contrast at least 4.5:1. `stamp`, `frame-no` and `pen` are only for dark backgrounds.
 - Never show a state by colour alone; the circle always comes with the word "Failed".
 - Turn off the spinner and slide-in animation for `prefers-reduced-motion`.
-- No sideways page scroll at 360 px. Only the chips scroll sideways.
+- No sideways page scroll at 360 px.
 
 ## Related decisions
 - ADR-0001 (stack: Next.js and Tailwind)

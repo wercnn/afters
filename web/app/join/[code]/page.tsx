@@ -73,7 +73,7 @@ export default function JoinPage({ params, searchParams }: {
 }) {
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4">
-      <Suspense fallback={<p className="p-4">Loading…</p>}>
+      <Suspense fallback={<div aria-busy="true" className="m-4 h-64 bg-table-2" />}>
         <Join params={params} searchParams={searchParams} />
       </Suspense>
     </main>

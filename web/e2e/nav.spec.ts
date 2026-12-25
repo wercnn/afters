@@ -12,7 +12,26 @@ async function createEvent(page: Page, title: string, date: string) {
   return page.url().split("/").pop()!;
 }
 
-test("sidebar, chips and the slide-in menu move between events", async ({ page }) => {
+// Polls the page while `settle` waits for the new content: the chrome must be visible at every sample.
+async function expectChromeThroughout(page: Page, testId: string, settle: () => Promise<void>) {
+  let done = false;
+  let samples = 0;
+  const bad: string[] = [];
+  const watcher = (async () => {
+    while (!done) {
+      // React hides the old tree (display: none) while the skeleton shows, so look for any visible match.
+      const visible = await page.locator(`[data-testid="${testId}"]:visible`).count().then((n) => n > 0).catch(() => false);
+      samples++;
+      if (!visible) bad.push(`sample ${samples}`);
+      await page.waitForTimeout(10);
+    }
+  })();
+  try { await settle(); } finally { done = true; await watcher; }
+  expect(samples).toBeGreaterThan(0);
+  expect(bad).toEqual([]);
+}
+
+test("sidebar and the slide-in menu move between events", async ({ page }) => {
   test.setTimeout(90_000);
   const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
   const ids: string[] = [];
@@ -31,7 +50,7 @@ test("sidebar, chips and the slide-in menu move between events", async ({ page }
     ids.push(await createEvent(page, newer, "2031-02-06"));
 
     // Desktop: sidebar lists both, newest first, the current one is marked.
-    const sidebar = page.locator("aside");
+    const sidebar = page.getByTestId("sidebar");
     await expect(sidebar.getByRole("link", { name: new RegExp(newer) })).toHaveAttribute("aria-current", "page");
     await expect(sidebar.getByRole("link", { name: new RegExp(older) })).not.toHaveAttribute("aria-current", "page");
     await expect(sidebar.getByRole("link", { name: new RegExp(older) })).toContainText("5 Jan, No photos yet");
@@ -42,14 +61,19 @@ test("sidebar, chips and the slide-in menu move between events", async ({ page }
     await sidebar.getByRole("link", { name: "New event" }).click();
     await expect(page).toHaveURL(/\/groups\/[0-9a-f-]{36}#new-event$/);
 
-    // Phone: chips switch events.
+    // Chrome stays: while switching events, a sidebar is on screen at every sample (the real one or its skeleton).
+    await sidebar.getByRole("link", { name: new RegExp(newer) }).click();
+    await expectChromeThroughout(page, "sidebar", () => expect(page.getByRole("heading", { name: newer })).toBeVisible());
+
+    // Phone: the top bar stays while the menu switches events (the menu is the only event list).
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/events/${ids[0]}`);
-    const chips = page.locator("main").locator("xpath=preceding-sibling::div[contains(@class,'lg:hidden')]");
-    await expect(chips.getByRole("link", { name: older })).toHaveAttribute("aria-current", "page");
-    await chips.getByRole("link", { name: newer }).click();
+    await expect(page.getByRole("heading", { name: older })).toBeVisible();
+    await expect(page.getByRole("link", { name: newer })).toHaveCount(0);
+    await page.getByRole("button", { name: "All events" }).click();
+    await page.getByRole("dialog", { name: "The Regulars" }).getByRole("link", { name: new RegExp(newer) }).click();
+    await expectChromeThroughout(page, "topbar", () => expect(page.getByRole("heading", { name: newer })).toBeVisible({ timeout: 20_000 }));
     await expect(page).toHaveURL(new RegExp(`/events/${ids[1]}$`));
-    await expect(chips.getByRole("link", { name: newer })).toHaveAttribute("aria-current", "page");
 
     // Menu: opens, lists events, Escape closes and focus returns; overlay tap closes too.
     const menuButton = page.getByRole("button", { name: "All events" });

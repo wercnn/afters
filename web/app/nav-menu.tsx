@@ -1,6 +1,6 @@
 "use client";
 // Client half of the group shell: the sidebar body (shared by the desktop sidebar and the slide-in menu),
-// plus the phone top bar, event chips and the menu itself (ADR-0019).
+// plus the phone top bar and the menu itself, the only event list on phone (ADR-0019).
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -60,14 +60,7 @@ export function MobileNav({ initials, ...side }: {
   const [open, setOpen] = useState(false);
   const menuBtn = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const row = useRef<HTMLUListElement>(null);
-  const current = useRef<HTMLAnchorElement>(null);
   const wasOpen = useRef(false);
-
-  useEffect(() => {
-    const r = row.current, c = current.current;
-    if (r && c) r.scrollLeft = c.offsetLeft - (r.clientWidth - c.offsetWidth) / 2;
-  }, []);
 
   useEffect(() => {
     if (open) {
@@ -90,7 +83,7 @@ export function MobileNav({ initials, ...side }: {
 
   return (
     <div className="lg:hidden">
-      <div className="flex h-14 items-center gap-2 px-1.5 pr-3.5">
+      <div data-testid="topbar" className="flex h-14 items-center gap-2 px-1.5 pr-3.5">
         <button ref={menuBtn} type="button" aria-label="All events" aria-haspopup="dialog" onClick={() => setOpen(true)}
           className="flex size-11 shrink-0 items-center justify-center">
           <svg {...icon}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
@@ -98,23 +91,6 @@ export function MobileNav({ initials, ...side }: {
         <p className="min-w-0 flex-1 truncate text-xl font-semibold">{side.groupName}</p>
         <span className="flex size-8 shrink-0 items-center justify-center bg-ink text-sm font-bold text-white">{initials}</span>
       </div>
-      <ul ref={row} className="relative flex gap-2 overflow-x-auto px-3.5 pb-3">
-        <li className="shrink-0">
-          <Link href={`/groups/${side.groupId}#new-event`} aria-label="New event"
-            className="flex size-11 items-center justify-center bg-table-2"><Plus /></Link>
-        </li>
-        {side.events.map((e) => {
-          const cur = e.id === side.currentEventId;
-          return (
-            <li key={e.id} className="shrink-0">
-              <Link ref={cur ? current : undefined} href={`/events/${e.id}`} aria-current={cur ? "page" : undefined}
-                className={`flex min-h-11 max-w-[220px] items-center px-4 text-xl font-semibold ${cur ? "bg-ink text-white" : "bg-table-2"}`}>
-                <span className="truncate">{e.title}</span>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
       {open && (
         <div className="fixed inset-0 z-50" onKeyDown={onKeyDown}>
           <div className="absolute inset-0 bg-ink/60" onClick={() => setOpen(false)} />
