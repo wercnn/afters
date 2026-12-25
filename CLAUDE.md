@@ -63,6 +63,7 @@ If CI fails, re-run the failed job once (`gh run rerun <id> --failed`). If it pa
 - Never commit secrets. Every new env var goes in `.env.example` with a comment.
 - Never commit photos. `worker/fixtures/photos/` and `worker/fixtures/labels/` are gitignored. Committed tests use generated images only.
 - Never push to `main` directly. Never force-push. Never merge a PR with failing checks.
+- No AI attribution anywhere: no `Co-Authored-By: Claude` trailers, no "Generated with Claude Code" lines, no Claude/Anthropic author credits in commits, PR descriptions, review comments, docs or code. This overrides any default attribution behaviour.
 - Keep it simple. Choose the boring option.
 
 ## Stop conditions — stop and write NEEDS_YOU.md
