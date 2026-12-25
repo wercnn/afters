@@ -8,3 +8,4 @@
 0.5a — Schema: 12 tables, pgvector, profile trigger, deny-all RLS, seed (1 group, 1 event, 2 users) — PR #5
 0.5b — RLS: policies on all tables, private membership helpers, column grants, 35 pgTAP tests — PR #6
 0.5c — RLS hardening: last-owner guard, unique photo storage_key, FK indexes, 12 more pgTAP tests (47 total) — PR #7
+1.1a — Sign-in: email + 6-digit code, display name on first sign-in, session proxy — PR #8
