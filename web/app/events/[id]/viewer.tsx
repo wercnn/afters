@@ -6,7 +6,7 @@ import type { GridPhoto } from "./grid";
 import { SprocketRow } from "@/components/film-strip";
 
 const iconBtn = "flex size-11 items-center justify-center border border-white/40 bg-ink/70 text-white";
-const outlineBtn = "min-h-11 border-2 border-white px-4 text-base font-semibold text-white";
+const outlineBtn = "btn border-2 border-white text-white";
 
 // "2026-12-21T21:14:05" -> "21:14". A local wall-clock time, so no timezone conversion.
 export function clockTime(local: string | null): string | null {
@@ -55,7 +55,7 @@ export function Viewer({ photos, index, eventTitle, currentUserId, deletePhoto, 
       <SprocketRow />
       <div className="relative flex min-h-0 flex-1 items-center justify-center px-3">
         {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL */}
-        <img src={photo.thumbUrl!} alt={photo.name ?? "Photo"} className="max-h-full max-w-full object-contain" />
+        <img src={photo.thumbUrl!} alt={photo.name ?? "Photo"} className="h-full w-full object-contain" />
         {index > 0 && (
           <button type="button" aria-label="Previous photo" onClick={() => move(index - 1)} className={`${iconBtn} absolute left-3 top-1/2 -translate-y-1/2`}>
             <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M15 4L7 12l8 8" /></svg>
@@ -69,17 +69,17 @@ export function Viewer({ photos, index, eventTitle, currentUserId, deletePhoto, 
       </div>
       <SprocketRow />
       <div className="flex flex-col gap-3 px-3 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] lg:flex-row lg:items-center lg:justify-between">
-        <p className="text-base">
+        <p className="text-[19px] font-semibold">
           Uploaded by {mine ? "you" : photo.uploaderName}
           {time && <span className="hidden lg:inline">, {eventTitle}, taken at {time}</span>}
           {time && <span className="lg:hidden"> · Taken at {time}</span>}
         </p>
         <div className="flex flex-wrap gap-3">
-          <a href={`/api/photos/${photo.id}/download`} className="flex min-h-11 items-center bg-white px-4 text-base font-semibold text-ink">Download original</a>
+          <a href={`/api/photos/${photo.id}/download`} className="btn bg-white text-ink">Download original</a>
           {mine && (confirming ? (
             <>
               <form action={deletePhoto.bind(null, photo.id)}>
-                <button className="min-h-11 bg-red px-4 text-base font-semibold text-white">Really delete?</button>
+                <button className="btn btn-primary">Really delete?</button>
               </form>
               <button type="button" className={outlineBtn} onClick={() => setConfirmId(null)}>Keep it</button>
             </>
