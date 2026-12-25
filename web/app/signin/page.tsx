@@ -1,13 +1,13 @@
 "use client";
 
 // Sign-in with email + 6-digit code (ADR-0007). New users pick a display name once.
-// After sign-in the user goes to ?next=<path> (same-origin paths only) or stays here.
+// After sign-in the user goes to ?next=<path> (same-origin paths only) or to the home page (/).
 import { createBrowserClient } from "@supabase/ssr";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useMemo, useRef, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { FilmStrip } from "@/components/film-strip";
 
-type Step = "email" | "code" | "name" | "done";
+type Step = "email" | "code" | "name";
 
 // Only same-origin paths. Resolving with URL catches tricks like "//evil.com" and "/\\evil.com".
 function safeNext(next: string | null): string | null {
@@ -49,12 +49,20 @@ function SignIn() {
     }
   }
 
-  function finish(displayName: string) {
-    setName(displayName);
-    const next = safeNext(nextParam);
-    if (next) router.push(next);
-    else setStep("done");
+  function finish() {
+    router.replace(safeNext(nextParam) ?? "/");
   }
+
+  // Already signed in: go on, unless the name step was never finished (e.g. the code was entered, then the
+  // tab closed). Then ask for the name first, or they'd stay "Someone" with no other place to set it.
+  useEffect(() => {
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!user) return;
+      const { data: profile } = await supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle();
+      if (profile?.display_name) router.replace(safeNext(nextParam) ?? "/");
+      else setStep("name");
+    });
+  }, [supabase, router, nextParam]);
 
   const sendCode = (e: FormEvent) => {
     e.preventDefault();
@@ -84,7 +92,7 @@ function SignIn() {
       const { data: profile, error: pErr } = await supabase
         .from("profiles").select("display_name").eq("id", data.user.id).single();
       if (pErr) throw pErr;
-      if (profile.display_name) finish(profile.display_name);
+      if (profile.display_name) finish();
       else setStep("name");
     });
   };
@@ -98,7 +106,7 @@ function SignIn() {
       if (!user) throw new Error("Not signed in");
       const { error } = await supabase.from("profiles").update({ display_name: displayName }).eq("id", user.id);
       if (error) throw error;
-      finish(displayName);
+      finish();
     });
   };
 
@@ -168,7 +176,6 @@ function SignIn() {
             </div>
           </form>
         )}
-        {step === "done" && <h1 role="status" className={h1}>Signed in as {name}</h1>}
         {error && <p role="alert" className="text-red-text">{error}</p>}
       </div>
     </main>

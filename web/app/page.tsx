@@ -1,10 +1,109 @@
-import { APP_NAME } from "@/lib/config";
+// Home: sends you to your group. One group goes straight there, several get a list, none get "Start a group".
+// Reads as the signed-in user, so RLS decides which groups are listed.
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { FilmStrip } from "@/components/film-strip";
+import { supabaseForUser } from "@/lib/supabase-server";
 
-export default function Home() {
+async function startGroup(formData: FormData) {
+  "use server";
+  function back(error: string): never { redirect(`/?error=${error}`); }
+  const supabase = await supabaseForUser();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/signin");
+  const name = String(formData.get("name") ?? "").trim();
+  if (name.length < 1 || name.length > 60) back("name");
+  // Owner's choice: anyone signed in may start a group for now. PLAN 1.8f restricts this in the database.
+  // Both inserts are allowed by RLS (ADR-0013). The creator can read their own empty group, so .select() works.
+  const { data: group, error } = await supabase
+    .from("groups").insert({ name, created_by: user.id }).select("id").single();
+  if (error || !group) back("create");
+  const { error: memberError } = await supabase
+    .from("group_members").insert({ group_id: group.id, user_id: user.id, role: "owner" });
+  if (memberError) {
+    // No rollback: deleting needs owner rights, which the failed insert didn't grant. The empty group is
+    // visible only to its creator, holds nothing, and a retry makes a new one.
+    console.error("start group: owner membership failed", memberError.message);
+    back("create");
+  }
+  redirect(`/groups/${group.id}`);
+}
+
+const ERRORS: Record<string, string> = {
+  name: "Give the group a name of 1 to 60 characters.",
+  create: "Couldn’t start the group just now. Please try again.",
+};
+
+async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
+  const supabase = await supabaseForUser();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/signin");
+
+  const [memberships, me] = await Promise.all([
+    supabase.from("group_members").select("group_id, groups(name)").eq("user_id", user.id).order("joined_at"),
+    supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
+  ]);
+  // Many-to-one embed: one group object (the untyped client infers an array).
+  // Signed in but never named (code entered, then left): finish the name step first.
+  const displayName = (me.data as { display_name: string | null } | null)?.display_name;
+  if (!displayName) redirect("/signin");
+  const groups = (memberships.data ?? []) as unknown as { group_id: string; groups: { name: string } | null }[];
+  if (groups.length === 1) redirect(`/groups/${groups[0].group_id}`);
+
+  if (groups.length > 1) {
+    return (
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-[14px] lg:p-7">
+        <h1 className="text-[46px] leading-[1.05] font-bold">Your groups</h1>
+        <ul className="flex flex-col border-t border-rule">
+          {groups.map((g) => (
+            <li key={g.group_id} className="border-b border-rule">
+              <Link href={`/groups/${g.group_id}`} className="flex min-h-12 items-center py-2 text-[22px] font-semibold">
+                {g.groups?.name ?? "Group"}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </main>
+    );
+  }
+
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 p-8">
-      <h1 className="text-4xl font-semibold tracking-tight">{APP_NAME}</h1>
-      <p className="text-zinc-600">Photos from the night, and who was in them.</p>
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 pb-6">
+      <FilmStrip variant="tilted" blank={6} />
+      <form action={startGroup} className="flex flex-1 flex-col gap-3 px-4">
+        <h1 className="text-[40px] leading-[1.05] font-bold">Start a group</h1>
+        <p className="text-ink-2">Name it, then send friends the invite link.</p>
+        <p className="text-[15px] text-ink-2">Signed in as {displayName}</p>
+        <div className="mt-auto flex flex-col gap-2">
+          {error && ERRORS[error] && <p role="alert" className="text-red-text">{ERRORS[error]}</p>}
+          <label htmlFor="name" className="font-semibold">Group name</label>
+          <input id="name" name="name" required maxLength={60} className="h-12 w-full border-2 border-ink bg-white px-3 text-[19px]" />
+          <button className="btn btn-primary w-full">Start the group</button>
+        </div>
+      </form>
     </main>
+  );
+}
+
+// A quiet skeleton: the same strip and blocks, no text.
+function HomeSkeleton() {
+  return (
+    <main aria-busy="true" className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 pb-6">
+      <FilmStrip variant="tilted" blank={6} />
+      <div className="flex flex-col gap-3 px-4">
+        <div className="h-10 w-3/4 bg-table-2" />
+        <div className="h-6 w-2/3 bg-table-2" />
+      </div>
+    </main>
+  );
+}
+
+export default function HomePage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  return (
+    <Suspense fallback={<HomeSkeleton />}>
+      <Home searchParams={searchParams} />
+    </Suspense>
   );
 }

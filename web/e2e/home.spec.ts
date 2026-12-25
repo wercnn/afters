@@ -1,8 +1,98 @@
 import { expect, test } from "@playwright/test";
-import { APP_NAME } from "../lib/config";
+import { createClient } from "@supabase/supabase-js";
+import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
 
-test("homepage loads and shows the app name", async ({ page }) => {
+test.beforeAll(waitForCodeTemplate);
+
+const admin = () => createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+
+test("signed out, / goes to the sign-in page", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(APP_NAME);
-  await expect(page).toHaveTitle(new RegExp(APP_NAME));
+  await expect(page).toHaveURL(/\/signin$/);
+});
+
+test("a new user starts a group, and / then goes straight into it", async ({ page }) => {
+  const db = admin();
+  const groupName = `E2E group ${Date.now()}`;
+  try {
+    await signIn(page, `e2e-home-${Date.now()}@example.com`);
+    await finishProfile(page, "Hollis");
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("heading", { name: "Start a group" })).toBeVisible();
+    await expect(page.getByText("Signed in as Hollis", { exact: true })).toBeVisible();
+
+    if (process.env.UPDATE_SCREENSHOTS === "1") {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.screenshot({ path: "../docs/screenshots/start-group-mobile-390.png", fullPage: true });
+    }
+
+    // Empty and whitespace-only names are refused.
+    await page.getByLabel("Group name").fill("   ");
+    await page.getByRole("button", { name: "Start the group" }).click();
+    await expect(page.locator("main").getByRole("alert")).toHaveText("Give the group a name of 1 to 60 characters.");
+
+    await page.getByLabel("Group name").fill(groupName);
+    await page.getByRole("button", { name: "Start the group" }).click();
+    await expect(page).toHaveURL(/\/groups\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole("heading", { name: "What was the first night out?" })).toBeVisible();
+
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/groups\/[0-9a-f-]{36}$/);
+  } finally {
+    await db.from("groups").delete().eq("name", groupName);
+  }
+});
+
+test("a user in two groups sees both on /", async ({ page }) => {
+  const db = admin();
+  const stamp = Date.now();
+  const names = [`E2E first ${stamp}`, `E2E second ${stamp}`];
+  try {
+    await signIn(page, `e2e-home-two-${stamp}@example.com`);
+    await finishProfile(page, "Twyla");
+    await expect(page.getByRole("heading", { name: "Start a group" })).toBeVisible();
+    await page.getByLabel("Group name").fill(names[0]);
+    await page.getByRole("button", { name: "Start the group" }).click();
+    await expect(page.getByRole("heading", { name: "What was the first night out?" })).toBeVisible();
+
+    // There's no button for a second group inside a group, so add one with the service role.
+    // Find this run's user through the group they just started (its name is unique to this run).
+    const { data: first } = await db.from("groups").select("created_by").eq("name", names[0]).single();
+    const userId = first!.created_by as string;
+    const { data: group } = await db.from("groups").insert({ name: names[1], created_by: userId }).select("id").single();
+    await db.from("group_members").insert({ group_id: group!.id, user_id: userId, role: "owner" });
+
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Your groups" })).toBeVisible();
+    for (const n of names) await expect(page.getByRole("link", { name: n })).toBeVisible();
+  } finally {
+    for (const n of names) await db.from("groups").delete().eq("name", n);
+  }
+});
+
+test("already signed in, /signin goes to / or to next", async ({ page }) => {
+  await signIn(page, `e2e-home-again-${Date.now()}@example.com`);
+  await finishProfile(page, "Aria");
+  await expect(page.getByRole("heading", { name: "Start a group" })).toBeVisible();
+
+  await page.goto("/signin");
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/signin?next=/join/seedinvite01");
+  await expect(page).toHaveURL(/\/join\/seedinvite01$/);
+  await expect(page.getByRole("heading", { name: "Join The Regulars" })).toBeVisible();
+});
+
+test("signed in but never named: /signin and / ask for the name before going on", async ({ page }) => {
+  const email = `e2e-home-noname-${Date.now()}@example.com`;
+  await signIn(page, email);
+  await expect(page.getByLabel("Your name")).toBeVisible();
+  // Leave before naming: the session cookie stays, the profile has no name.
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/signin$/);
+  await expect(page.getByLabel("Your name")).toBeVisible();
+  await page.goto("/signin?next=/join/seedinvite01");
+  await expect(page.getByLabel("Your name")).toBeVisible();
+  await finishProfile(page, "Noor");
+  // Named now: the pending invite still wins.
+  await expect(page).toHaveURL(/\/join\/seedinvite01$/);
 });
