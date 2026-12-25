@@ -18,14 +18,22 @@ Expected running cost: Railway about $5/month, domain about £10/year, vision mo
 - [ ] GitHub repo → Settings → Rules/Branches → protect `main`: require a pull request, require the CI check, block force pushes. Don't require approvals.
 - [ ] Say "continue".
 
-## Session 2 — deploy accounts (~45 min), when Claude stops at 1.7
-- [ ] **Cloudflare:** create an account; buy a domain (Cloudflare Registrar); create an R2 bucket (e.g. `afters-photos`); create an R2 API token with read/write on that bucket. Put the account ID, access key, secret and bucket name in `.env`.
-- [ ] **Supabase:** create a project (EU/London region). Put the project URL, anon key and service role key in `.env`.
-- [ ] **Email (Resend or Brevo, free tier):** create an account, verify your domain (add the DNS records it shows you in Cloudflare), then in Supabase → Authentication → SMTP Settings enable custom SMTP with its details. Raise the email rate limit to 30/hour.
-- [ ] **Vercel:** sign in with GitHub, import the repo (root `web`), add the env vars Claude lists, add your domain.
-- [ ] **Railway:** sign up for Hobby ($5/month), create a service from the repo (root `worker`), add the env vars Claude lists, **set a usage limit** (e.g. $10).
-- [ ] Give Claude a test email address it can use for the smoke test.
+## Session 2 — deploy accounts, when Claude stops at 1.7
+Two stages, so you can deploy before picking the product name. NEEDS_YOU.md has the exact steps. Values go in `.env.production`.
+
+**Stage 1, no domain (~30 min):**
+- [ ] **Cloudflare R2:** create an account (no domain needed), an R2 bucket (e.g. `afters-photos`) and an R2 API token with read/write on that bucket.
+- [ ] **Supabase:** create a project (EU/London region). Built-in email is enough for now; it only reaches your own Supabase account address.
+- [ ] **Vercel:** sign in with GitHub, import the repo (root `web`), add the env vars Claude lists, and note the `.vercel.app` address.
+- [ ] **Railway:** sign up for Hobby ($5/month), create a service from the repo (root `worker`), add the env vars Claude lists, and **set a usage limit** (e.g. $10).
+- [ ] For the smoke test, use the email you signed up to Supabase with.
 - [ ] Say "continue".
+
+**Stage 2, once you've picked the name (~20 min), when Claude stops at 1.8b:**
+- [ ] **Cloudflare:** buy the domain (Registrar).
+- [ ] **Email (Resend or Brevo, free tier):** create an account and verify the domain (add its DNS records in Cloudflare). Then in Supabase → Authentication → SMTP Settings, enable custom SMTP with its details, and raise the email rate limit to 30/hour.
+- [ ] **Vercel:** add the domain.
+- [ ] Tell Claude the domain and say "continue".
 
 ## Session 3 — real use (one evening)
 - [ ] Open the live URL on your phone, sign in, upload some photos, download one.
