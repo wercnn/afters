@@ -43,3 +43,4 @@ note — flaky: signin.spec status locator matched Next's "Compiling…" indicat
 1.6e7b — Sign-in page: email, six-box code (VT323), Send a new code, name step ("That’s me"); tilted strips keep 3 per row — PR #37
 1.6e6 — Upload list (full screen on phone, 400 px panel on desktop, previews, new state wording) and Download all states (Making zip, didn’t finish + Try again) — PR #38
 1.6e5 — Photo viewer: black page with sprocket rows, "N of M", uploader and taken time, arrows + keys, Download original, Delete → Really delete? / Keep it — PR #39
+1.6e — Contact-sheet design done (1.6e1a–1.6e7b); review follow-ups noted under Later polish — PR #40
