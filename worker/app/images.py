@@ -43,6 +43,8 @@ def decode(data: bytes) -> Image.Image:
     try:
         img = Image.open(io.BytesIO(data))
         img.load()
+    except Image.DecompressionBombError as e:  # not an OSError; retrying would never help
+        raise ImageError(f"image too large to process: {e}") from e
     except (UnidentifiedImageError, OSError, SyntaxError) as e:
         raise ImageError(f"not a readable image: {e}") from e
     return img
@@ -122,6 +124,12 @@ def phash(img: Image.Image) -> str:
 
 def hamming(a: str, b: str) -> int:
     return (int(a, 16) ^ int(b, 16)).bit_count()
+
+
+def is_low_detail(h: str) -> bool:
+    """A median-split pHash has ~32 bits set. Flat images (pocket shots, black frames) collapse to ~0 bits, so
+    their hashes all look alike and must not be used for near-duplicate matching."""
+    return not 16 <= int(h, 16).bit_count() <= 48
 
 
 def blur_score(img: Image.Image) -> float:

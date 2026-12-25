@@ -19,6 +19,18 @@ Handlers are registered in `HANDLERS` in `main.py` (`process_photo` arrives in 1
 
 Handlers must be safe to run twice: if `complete()` fails after a handler succeeded, the job runs again once the stuck sweep requeues it.
 
+## process_photo
+`worker/app/process_photo.py`, registered in `HANDLERS` (task 1.4c):
+1. Loads the photo row. If it is missing, or already `ready`/`duplicate`, there's nothing to do, which makes re-runs harmless.
+2. Downloads the original. A storage error raises so the job retries. On the last attempt the photo is also marked `failed`, so it never stays stuck in `processing`.
+3. Recomputes the sha256. If it doesn't match the browser's value, the photo is marked `failed` (ADR-0014).
+4. Runs `images.process`. An unreadable or oversized file marks the photo `failed` straight away, because retrying can't fix it.
+5. Uploads the thumbnail to `events/<event_id>/thumbs/<photo_id>.webp`.
+6. Near-duplicates: if another `ready` photo in the event is within pHash distance 6, the new photo becomes `duplicate` with `duplicate_of` pointing at the earliest such photo. Low-detail hashes, such as flat or black frames, never match.
+7. Updates the row: thumb_key, width, height, taken_at_local, taken_at_offset, phash, blur_score, and status `ready` or `duplicate`.
+
+There is one worker, so near-duplicate marking runs one photo at a time. If two workers ever ran, two near-identical photos processed at the same moment could both end up `ready` (ADR-0016). Tests: `worker/tests/test_process_photo.py` runs against local Postgres and S3.
+
 ## Image functions
 `worker/app/images.py` has pure functions that take bytes and return values, with no storage or database access (ADR-0016). `process(data)` returns:
 
