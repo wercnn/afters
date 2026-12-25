@@ -13,14 +13,14 @@ const REFRESH_MS = 3000;
 const STUCK_AFTER_MS = 2 * 60 * 1000; // show "Stuck? Retry" only after this long in processing (ADR-0017)
 
 // Disabled while its form is submitting, so a double click sends one request.
-function SubmitButton({ className, children }: { className: string; children: React.ReactNode }) {
+export function SubmitButton({ className, children }: { className: string; children: React.ReactNode }) {
   const { pending } = useFormStatus();
   return <button disabled={pending} className={`${className} disabled:opacity-50`}>{children}</button>;
 }
 
-export function Grid({ photos, retry, zip, requestZip, eventId, currentUserId, deletePhoto }: {
+export function Grid({ photos, retry, zip, currentUserId, deletePhoto }: {
   photos: GridPhoto[]; retry: (photoId: string) => Promise<void>;
-  zip: ZipState; requestZip: () => Promise<void>; eventId: string;
+  zip: ZipState;
   currentUserId: string; deletePhoto: (photoId: string) => Promise<void>;
 }) {
   const router = useRouter();
@@ -33,7 +33,6 @@ export function Grid({ photos, retry, zip, requestZip, eventId, currentUserId, d
   // null until mounted, so the server render and the first client render agree (no "Stuck?" yet).
   const [now, setNow] = useState<number | null>(null);
   const busy = photos.some((p) => p.status === "processing") || zip.state === "preparing";
-  const hasReady = photos.some((p) => p.status === "ready");
 
   useEffect(() => {
     const t = setTimeout(() => setNow(Date.now()), 0);
@@ -57,27 +56,8 @@ export function Grid({ photos, retry, zip, requestZip, eventId, currentUserId, d
   return (
     <section aria-labelledby="photos">
       <h2 id="photos" className="mb-2 font-medium">Photos</h2>
-      <div className="mb-3 flex flex-wrap items-center gap-3">
-        {!hasReady ? (
-          <p className="text-ink-2">Nothing to download yet</p>
-        ) : zip.state === "preparing" ? (
-          <p role="status" className="text-ink-2">Preparing zip…</p>
-        ) : zip.state === "ready" ? (
-          <>
-            <a href={`/api/events/${eventId}/zip`} className="btn btn-primary">Download all (zip)</a>
-            <form action={requestZip}><SubmitButton className="min-h-11 text-sm underline">Make a new zip</SubmitButton></form>
-          </>
-        ) : zip.state === "failed" ? (
-          <>
-            <p role="alert" className="text-red-text">Couldn&apos;t build the zip.</p>
-            <form action={requestZip}><SubmitButton className="btn btn-primary">Try again</SubmitButton></form>
-          </>
-        ) : (
-          <form action={requestZip}><SubmitButton className="btn btn-primary">Download all</SubmitButton></form>
-        )}
-      </div>
       {photos.length === 0 ? (
-        <p className="text-ink-2">No photos yet. Add the first ones above.</p>
+        <p className="text-ink-2">No photos yet. Add the first ones with Upload photos.</p>
       ) : (
         <ul className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 md:grid-cols-4">
           {photos.map((p) => (

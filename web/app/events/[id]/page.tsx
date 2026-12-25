@@ -1,15 +1,40 @@
 // Event page. Reads and writes as the signed-in user, so RLS decides: non-members get a 404, and a user
 // can only add or remove their own attendance row (ADR-0013).
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { deleteObject, deletePrefix, headObject, presignThumb } from "@/lib/storage";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
 import { GroupShell } from "../../group-shell";
+import { EventActions } from "./actions";
 import { Grid, type GridPhoto, type ZipState } from "./grid";
 import { Uploader } from "./uploader";
 
 type Attendee = { user_id: string; profiles: { display_name: string | null } | null };
+type Person = { id: string; name: string };
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const PHONE_PEOPLE = 5;
+const DESKTOP_PEOPLE = 10;
+
+// From the YYYY-MM-DD string, so no timezone can shift the day.
+function stampDate(date: string) {
+  const [y, m, d] = date.split("-");
+  return { stamp: `${d} ${m} ’${y.slice(2)}`, long: `${Number(d)} ${MONTHS[Number(m) - 1]} ${y}` };
+}
+
+const initials = (name: string) => {
+  const [a = "", b = ""] = Array.from(name.trim());
+  return a.toUpperCase() + b;
+};
+
+function Initials({ person, className }: { person: Person; className: string }) {
+  return (
+    <li title={person.name} className={`size-11 items-center justify-center bg-ink font-semibold text-white ${className}`}>
+      <span aria-hidden>{initials(person.name)}</span>
+      <span className="sr-only">{person.name}</span>
+    </li>
+  );
+}
 
 async function setAttendance(eventId: string, present: boolean) {
   "use server";
@@ -144,16 +169,24 @@ async function Event({ params, searchParams }: {
   if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${id}`)}`);
 
   const { data: event } = await supabase
-    .from("events").select("id, title, date, group_id, groups(name)").eq("id", id).maybeSingle();
+    .from("events").select("id, title, date, group_id").eq("id", id).maybeSingle();
   if (!event) notFound();
-  const group = event.groups as unknown as { name: string } | null;
   const { data: attendees } = await supabase
     .from("event_attendees")
     .select("user_id, profiles(display_name)")
     .eq("event_id", id)
     .order("created_at");
   const list = (attendees ?? []) as unknown as Attendee[];
-  const there = list.some((a) => a.user_id === user.id);
+  const marked = list.some((a) => a.user_id === user.id);
+  // Everyone with a photo here, in any status (duplicates included), plus everyone who marked themselves (ADR-0019).
+  const { data: uploaders } = await supabase.from("photos").select("uploader_id, profiles(display_name)").eq("event_id", id);
+  const people = new Map<string, Person>();
+  for (const u of (uploaders ?? []) as unknown as { uploader_id: string; profiles: { display_name: string | null } | null }[]) {
+    people.set(u.uploader_id, { id: u.uploader_id, name: u.profiles?.display_name || "Someone" });
+  }
+  for (const a of list) if (!people.has(a.user_id)) people.set(a.user_id, { id: a.user_id, name: a.profiles?.display_name || "Someone" });
+  const hasPhotos = (uploaders ?? []).some((u) => u.uploader_id === user.id);
+  const who = [...people.values()];
 
   const { data: rows } = await supabase
     .from("photos")
@@ -184,37 +217,68 @@ async function Event({ params, searchParams }: {
   })));
 
   const zip = await zipState(id);
+  const hasReady = photos.some((p) => p.status === "ready");
+  const uploaderCount = new Set(photos.map((p) => p.uploaderId)).size;
+  const count = photos.length === 0 ? "No photos yet"
+    : `${photos.length} ${photos.length === 1 ? "photo" : "photos"} from ${uploaderCount} ${uploaderCount === 1 ? "person" : "people"}`;
+  const { stamp, long } = stampDate(event.date);
+  const phoneMore = who.length - PHONE_PEOPLE;
+  const desktopMore = who.length - DESKTOP_PEOPLE;
 
   return (
     <GroupShell groupId={event.group_id} currentEventId={id}>
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-[14px] lg:p-7">
-      <h1 className="text-2xl font-semibold">{event.title}</h1>
-      <p className="text-ink-2">
-        {event.date} · <Link className="underline" href={`/groups/${event.group_id}`}>{group?.name ?? "Group"}</Link>
-      </p>
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-[14px] pb-[calc(110px+env(safe-area-inset-bottom))] lg:p-7">
+      <header className="flex flex-col gap-4">
+        <h1 className={`break-words font-bold leading-none lg:text-[72px] ${event.title.length > 24 ? "text-[40px]" : "text-[54px]"}`}>
+          {event.title}
+        </h1>
+        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+          <div className="flex flex-col gap-3">
+            <p className="flex flex-wrap items-center gap-3">
+              <time dateTime={event.date} className="bg-ink px-2 font-stamp text-[26px] leading-9 text-stamp">
+                <span aria-hidden>{stamp}</span>
+                <span className="sr-only">{long}</span>
+              </time>
+              <span>{count}</span>
+            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {who.length > 0 && (
+                <section aria-labelledby="attendees" className="flex items-center gap-3">
+                  <h2 id="attendees" className="sr-only text-ink-2 lg:not-sr-only">Who was there</h2>
+                  <ul className="flex gap-1">
+                    {who.map((person, i) => (
+                      <Initials key={person.id} person={person}
+                        className={i < PHONE_PEOPLE ? "flex" : i < DESKTOP_PEOPLE ? "hidden lg:flex" : "hidden"} />
+                    ))}
+                    {phoneMore > 0 && (
+                      <li aria-label={`${phoneMore} more`} className="flex h-11 items-center px-1 text-ink-2 lg:hidden">+{phoneMore}</li>
+                    )}
+                    {desktopMore > 0 && (
+                      <li aria-label={`${desktopMore} more`} className="hidden h-11 items-center px-1 text-ink-2 lg:flex">+{desktopMore}</li>
+                    )}
+                  </ul>
+                </section>
+              )}
+              {!hasPhotos && (
+                <form action={setAttendance.bind(null, id, !marked)}>
+                  <button className="min-h-11 text-ink-2 underline-offset-4 hover:underline">
+                    {marked ? "I wasn't there" : "+ I was there too"}
+                  </button>
+                </form>
+              )}
+            </div>
+          </div>
+          <EventActions zip={zip} hasReady={hasReady} eventId={id} requestZip={requestZip.bind(null, id)} />
+        </div>
+      </header>
       {error === "attendance" && (
         <p role="alert" className="text-red-text">Couldn&apos;t update that just now. Please try again.</p>
       )}
       {error === "zip" && (
         <p role="alert" className="text-red-text">Couldn&apos;t start the zip. Please try again.</p>
       )}
-      <form action={setAttendance.bind(null, id, !there)}>
-        <button className="btn btn-secondary">{there ? "I wasn't there" : "I was there"}</button>
-      </form>
-      <section aria-labelledby="attendees">
-        <h2 id="attendees" className="mb-2 font-medium">Who was there</h2>
-        {list.length > 0 ? (
-          <ul className="flex flex-col gap-1">
-            {list.map((a) => (
-              <li key={a.user_id}>{a.profiles?.display_name ?? "Someone"}</li>
-            ))}
-          </ul>
-        ) : (
-          <p className="text-ink-2">Nobody has said they were there yet. Tap &quot;I was there&quot; to go first.</p>
-        )}
-      </section>
       <Uploader eventId={id} />
-      <Grid photos={photos} retry={retryPhoto.bind(null, id)} zip={zip} requestZip={requestZip.bind(null, id)} eventId={id}
+      <Grid photos={photos} retry={retryPhoto.bind(null, id)} zip={zip}
         currentUserId={user.id} deletePhoto={deletePhoto.bind(null, id)} />
     </main>
     </GroupShell>
