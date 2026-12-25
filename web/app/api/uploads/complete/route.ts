@@ -1,0 +1,43 @@
+// Step 3 of an upload: after the browser PUT the original, record it. The photos row is inserted as the user
+// (RLS checks membership and the key prefix); the job is inserted here with the service role, only for a row
+// we just created (clients can't write jobs, ADR-0013).
+import { headObject } from "@/lib/storage";
+import { validateFile } from "@/lib/upload-rules";
+import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
+
+export async function POST(req: Request) {
+  const b = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const checked = b && typeof b === "object" ? validateFile(b) : null;
+  if (!b || !checked || !checked.ok || typeof b.eventId !== "string" || typeof b.key !== "string"
+    || !/^[0-9a-f-]{36}$/.test(b.eventId)
+    || !new RegExp(`^events/${b.eventId}/originals/[A-Za-z0-9_-]+(\\.[A-Za-z0-9]+)?$`).test(b.key)) {
+    return Response.json({ error: "Bad request" }, { status: 400 });
+  }
+  const { name, type, bytes, sha256 } = checked.file;
+  const { eventId, key } = b;
+  const supabase = await supabaseForUser();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return Response.json({ error: "Sign in first" }, { status: 401 });
+
+  const { data: event } = await supabase.from("events").select("id").eq("id", eventId).maybeSingle();
+  if (!event) return Response.json({ error: "Not found" }, { status: 404 });
+
+  const size = await headObject(key);
+  if (size === null || size !== bytes) {
+    return Response.json({ error: "The upload didn't finish. Please retry." }, { status: 409 });
+  }
+  const { data: photo, error } = await supabase.from("photos").insert({
+    event_id: eventId, uploader_id: user.id, storage_key: key, original_filename: name,
+    mime_type: type, bytes, sha256,
+  }).select("id").single();
+  if (error?.code === "23505") return Response.json({ status: "skipped" });
+  if (error || !photo) return Response.json({ error: "Couldn't save the photo." }, { status: 403 });
+
+  const { error: jobError } = await supabaseAdmin().from("jobs").insert({ type: "process_photo", payload: { photo_id: photo.id } });
+  if (jobError) {
+    // Don't leave a photo that will never be processed; deleting it lets the retry start clean.
+    await supabase.from("photos").delete().eq("id", photo.id);
+    return Response.json({ error: "Couldn't queue the photo. Please retry." }, { status: 500 });
+  }
+  return Response.json({ status: "done", photoId: photo.id });
+}
