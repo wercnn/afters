@@ -132,7 +132,8 @@ test("zip states: not while pending, failed shows Try again", async ({ page }) =
     }).select("id").single();
     expect(error).toBeNull();
     await page.reload();
-    await expect(page.getByText("Preparing zip…")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Making zip" })).toBeDisabled();
+    await expect(page.getByText("You can leave this page")).toBeVisible();
     for (const name of ["Download all", "Make a new zip", "Try again"]) {
       await expect(page.getByRole("button", { name })).toHaveCount(0);
     }
@@ -144,7 +145,7 @@ test("zip states: not while pending, failed shows Try again", async ({ page }) =
     // Failed: the error and a Try again button; clicking it enqueues a new job.
     await admin.from("jobs").update({ status: "failed", error: "test" }).eq("id", inserted!.id);
     await page.reload();
-    await expect(page.getByText("Couldn't build the zip.")).toBeVisible();
+    await expect(page.getByText("The zip didn’t finish. Your photos are fine.")).toBeVisible();
     // In-flight guard: hold the server-action POST and check the button is disabled meanwhile.
     let release!: () => void;
     const held = new Promise<void>((r) => { release = r; });

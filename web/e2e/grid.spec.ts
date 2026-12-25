@@ -47,6 +47,7 @@ test("grid shows the thumbnail, downloads the exact original, retries a failed p
     const buffer = png(12, 200, 99);
     await page.getByLabel("Choose photos").setInputFiles({ name: "Gus's night.png", mimeType: "image/png", buffer });
     await expect(page.locator('li[data-status="done"]')).toHaveCount(1);
+    await page.getByRole("button", { name: "Close", exact: true }).click(); // the upload panel floats over the grid
 
     const thumb = page.getByRole("img", { name: "Gus's night.png" });
     await expect(thumb).toBeVisible({ timeout: 60_000 });

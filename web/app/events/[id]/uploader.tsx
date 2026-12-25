@@ -6,13 +6,26 @@ import { useEffect, useRef, useState } from "react";
 import { validateFile } from "@/lib/upload-rules";
 
 type Status = "hashing" | "waiting" | "uploading" | "done" | "skipped" | "rejected" | "failed";
-type Item = { id: number; name: string; status: Status; pct: number; message?: string };
+type Item = { id: number; name: string; status: Status; pct: number; message?: string; preview?: string; broken?: boolean };
 type Prepared =
   | { status: "upload"; key: string; url: string; contentType: string }
   | { status: "skipped" }
   | { status: "rejected"; reason: string };
 
 const CONCURRENCY = 3;
+const HEIC = /\.hei[cf]$/i;
+
+const lower = (m: string) => m.replace(/\.$/, "").replace(/^([A-Z])([a-z])/, (_, a: string, b: string) => a.toLowerCase() + b);
+// Wording for a file that was never uploaded: the rule message from validateFile, in the design's short form.
+function notAdded(reason?: string) {
+  if (!reason || /video|only photos/i.test(reason)) return "Not added, photos only";
+  const big = /max (\d+) MB/.exec(reason);
+  return big ? `Not added, over ${big[1]} MB` : `Not added, ${lower(reason)}`;
+}
+const rowLabel = (i: Item) => ({
+  hashing: "Waiting", waiting: "Waiting", uploading: `Uploading, ${i.pct}%`, done: "Done",
+  skipped: "Skipped, already uploaded", rejected: notAdded(i.message), failed: `Failed, ${lower(i.message ?? "upload failed")}`,
+})[i.status];
 
 async function sha256Hex(file: File) {
   const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
@@ -38,13 +51,18 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return json as T;
 }
 
-export function Uploader({ eventId }: { eventId: string }) {
+export function Uploader({ eventId, title }: { eventId: string; title: string }) {
   const [items, setItems] = useState<Item[]>([]);
+  const [hidden, setHidden] = useState(false);
   const files = useRef(new Map<number, { file: File; sha256: string }>());
   const nextId = useRef(0);
+  const urls = useRef(new Set<string>());
   const router = useRouter();
   const refreshTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(refreshTimer.current), []);
+  useEffect(() => {
+    const live = urls.current;
+    return () => { clearTimeout(refreshTimer.current); live.forEach((u) => URL.revokeObjectURL(u)); };
+  }, []);
 
   // Re-fetch the page after a file finishes so its grid tile shows up. Debounced so a burst is one refresh.
   const refreshSoon = () => {
@@ -80,7 +98,14 @@ export function Uploader({ eventId }: { eventId: string }) {
   async function onPick(input: HTMLInputElement) {
     const picked = Array.from(input.files ?? []);
     input.value = "";
-    const added: Item[] = picked.map((f) => ({ id: nextId.current++, name: f.name, status: "hashing", pct: 0 }));
+    // Previews are object URLs of the file. HEIC and videos can't be shown, so they get the grey square.
+    const added: Item[] = picked.map((f) => {
+      const canShow = f.type.startsWith("image/") && !/hei[cf]/i.test(f.type) && !HEIC.test(f.name);
+      const preview = canShow ? URL.createObjectURL(f) : undefined;
+      if (preview) urls.current.add(preview);
+      return { id: nextId.current++, name: f.name, status: "hashing", pct: 0, preview };
+    });
+    setHidden(false);
     setItems((all) => [...all, ...added]);
     const seen = new Set<string>();
     const queue: number[] = [];
@@ -106,34 +131,80 @@ export function Uploader({ eventId }: { eventId: string }) {
     }));
   }
 
-  const label = (i: Item) => ({
-    hashing: "Checking…", waiting: "Waiting…", uploading: `Uploading ${i.pct}%`, done: "Done",
-    skipped: "Skipped (already in this event)", rejected: i.message ?? "Not supported",
-    failed: i.message ?? "Failed",
-  })[i.status];
+  // Closing only hides the list; uploads carry on. It also frees the previews.
+  const close = () => {
+    setHidden(true);
+    urls.current.forEach((u) => URL.revokeObjectURL(u));
+    urls.current.clear();
+    setItems((all) => all.map((i) => ({ ...i, preview: undefined })));
+  };
+
+  const count = (...s: Status[]) => items.filter((i) => s.includes(i.status)).length;
+  const sorted = count("done", "skipped"), going = count("hashing", "waiting", "uploading");
+  const failed = count("failed"), notAddedN = count("rejected");
+  const overall = items.length
+    ? Math.round(items.reduce((n, i) => n + (i.status === "uploading" ? i.pct : ["hashing", "waiting"].includes(i.status) ? 0 : 100), 0) / items.length)
+    : 0;
+  const summary = [
+    sorted && `${sorted} sorted`, going && `${going} going up`,
+    failed && (failed === 1 ? "1 needs a retry" : `${failed} need a retry`), notAddedN && `${notAddedN} not added`,
+  ].filter(Boolean).join(", ");
+  const n = items.length;
 
   return (
-    <div className="flex flex-col gap-2">
+    <div>
       {/* Hidden; the "Upload photos" buttons in the header open it. */}
       <input
         id="photo-input" type="file" multiple accept="image/*,.heic,.heif" aria-label="Choose photos"
         className="sr-only" tabIndex={-1}
         onChange={(e) => void onPick(e.currentTarget)}
       />
-      {items.length > 0 && (
-        <ul className="flex flex-col gap-1 text-sm">
-          {items.map((i) => (
-            <li key={i.id} className="flex flex-wrap items-center justify-between gap-x-2" data-status={i.status}>
-              <span className="truncate">{i.name}</span>
-              <span className={i.status === "failed" || i.status === "rejected" ? "text-red-text" : "text-ink-2"}>
-                {label(i)}
-              </span>
-              {i.status === "failed" && (
-                <button className="min-h-11 underline" onClick={() => void run(i.id)}>Retry</button>
-              )}
-            </li>
-          ))}
-        </ul>
+      {n > 0 && !hidden && (
+        <section aria-label="Uploads"
+          className="fixed inset-0 z-30 flex flex-col bg-table lg:inset-auto lg:right-7 lg:bottom-7 lg:max-h-[80vh] lg:w-[400px] lg:border lg:border-rule lg:shadow-lg">
+          <div className="flex flex-col gap-2 p-[14px] lg:p-4">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-ink-2">{title}</p>
+              <button type="button" aria-label="Close" onClick={close} className="-mt-2 -mr-3 flex size-11 items-center justify-center">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
+              </button>
+            </div>
+            <h2 className="text-[46px] leading-none font-bold lg:text-[32px]">
+              {going ? `Uploading ${n} ${n === 1 ? "photo" : "photos"}` : "Upload finished"}
+            </h2>
+            <div role="progressbar" aria-label="Overall upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overall} className="h-2 bg-rule">
+              <div className="h-full bg-red" style={{ width: `${overall}%` }} />
+            </div>
+            <p>{summary}{summary && "."}{going > 0 && " Keep this page open."}</p>
+          </div>
+          <ul className="flex-1 overflow-y-auto border-t border-rule px-[14px] lg:px-4">
+            {items.map((i) => (
+              <li key={i.id} data-status={i.status} className="flex items-center gap-3 border-b border-rule py-3 last:border-0">
+                {i.preview && !i.broken ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- a local object URL, nothing to optimise
+                  <img src={i.preview} alt="" onError={() => patch(i.id, { broken: true })} className="size-12 shrink-0 object-cover" />
+                ) : (
+                  <span aria-hidden="true" className="size-12 shrink-0 bg-rule" />
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-semibold">{i.name}</p>
+                  <p className={`text-base ${i.status === "failed" ? "text-red-text" : "text-ink-2"}`}>{rowLabel(i)}</p>
+                  {i.status === "uploading" && (
+                    <div className="mt-1 h-1 bg-rule"><div className="h-full bg-red" style={{ width: `${i.pct}%` }} /></div>
+                  )}
+                </div>
+                {i.status === "failed" && (
+                  <button type="button" className="btn btn-secondary" onClick={() => void run(i.id)}>Retry</button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="border-t border-rule p-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] lg:hidden">
+            <button type="button" className="btn btn-primary w-full" onClick={() => document.getElementById("photo-input")?.click()}>
+              Add more photos
+            </button>
+          </div>
+        </section>
       )}
     </div>
   );
