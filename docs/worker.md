@@ -41,7 +41,7 @@ There is one worker, so near-duplicate marking runs one photo at a time. If two 
 
 Tests: `worker/tests/test_build_zip.py` uses a throwaway event in the seeded group.
 
-Edge cases: the event's old zips are always pruned, even when there are no ready photos to zip, so a deleted or failed set can't keep serving an old zip. If every original is missing, no empty zip is published. Entry names also lose `: * ? " < > |`, so Windows can extract them.
+Edge cases: the event's old zips are always pruned, even when there are no ready photos to zip, so a deleted or failed set can't keep serving an old zip. If every original is missing, no empty zip is published. Entry names also lose `: * ? " < > |` and trailing dots and spaces, and reserved device names (`CON`, `NUL`, …) get a `_` prefix, so Windows can extract them.
 
 ## Image functions
 `worker/app/images.py` has pure functions that take bytes and return values, with no storage or database access (ADR-0016). `process(data)` returns:

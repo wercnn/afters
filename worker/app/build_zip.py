@@ -17,8 +17,13 @@ def zip_prefix(event_id: str) -> str:
     return f"events/{event_id}/zips/"
 
 
+_WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+
+
 def entry_name(original_filename: str | None, photo_id: str, key: str) -> str:
-    name = _BAD_CHARS.sub("", original_filename or "").strip().lstrip(".")
+    name = _BAD_CHARS.sub("", original_filename or "").strip().lstrip(".").rstrip(". ")
+    if name.split(".")[0].upper() in _WINDOWS_RESERVED:
+        name = "_" + name
     if not name:
         ext = os.path.splitext(key)[1]
         name = f"photo-{photo_id}{ext}"

@@ -132,12 +132,16 @@ def test_no_ready_photos_still_removes_an_old_zip(event, add_photo):
 def test_all_originals_missing_publishes_no_zip(event, add_photo):
     gone = add_photo(b"1", "gone.jpg")
     storage.delete(f"events/{event}/originals/{gone}.jpg")
+    storage.put_bytes(f"events/{event}/zips/old.zip", b"old", "application/zip")
     run(event)
     assert zips(event) == []
 
 
-def test_windows_unsafe_characters_are_removed():
+def test_windows_unsafe_names_are_made_safe():
     assert build_zip.entry_name('a:b*c?d"e<f>g|h.jpg', "x", "k.jpg") == "abcdefgh.jpg"
+    assert build_zip.entry_name("photo. ", "x", "k.jpg") == "photo"
+    assert build_zip.entry_name("CON.jpg", "x", "k.jpg") == "_CON.jpg"
+    assert build_zip.entry_name("nul", "x", "k.jpg") == "_nul"
 
 
 def test_missing_original_is_skipped_not_fatal(event, conn, add_photo):
