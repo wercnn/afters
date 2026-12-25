@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import { GroupShell } from "../../group-shell";
 import { supabaseForUser } from "@/lib/supabase-server";
 import { isValidDateString } from "@/lib/upload-rules";
 
@@ -61,7 +62,8 @@ async function Group({ params, searchParams }: {
     .order("created_at", { ascending: false });
 
   return (
-    <>
+    <GroupShell groupId={id}>
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-[14px] lg:p-7">
       <h1 className="text-2xl font-semibold">{group.name}</h1>
       <section aria-labelledby="events">
         <h2 id="events" className="mb-2 font-medium">Events</h2>
@@ -77,7 +79,7 @@ async function Group({ params, searchParams }: {
         ) : (
           <p className="text-zinc-500">No events yet. Create the first one below.</p>
         )}
-        <form action={createEvent.bind(null, id)} className="mt-3 flex flex-col gap-2">
+        <form action={createEvent.bind(null, id)} id="new-event" className="mt-3 flex scroll-mt-4 flex-col gap-2">
           <h3 className="font-medium">New event</h3>
           {error && ERRORS[error] && <p role="alert" className="text-red-600">{ERRORS[error]}</p>}
           <label className="flex flex-col gap-1">Title
@@ -89,8 +91,8 @@ async function Group({ params, searchParams }: {
           <button className="min-h-11 rounded-lg bg-zinc-900 px-4 py-2 text-white">Create event</button>
         </form>
       </section>
-      <section aria-labelledby="members">
-        <h2 id="members" className="mb-2 font-medium">Members</h2>
+      <section id="members" aria-labelledby="members-heading">
+        <h2 id="members-heading" className="mb-2 font-medium">Members</h2>
         <ul className="flex flex-col gap-1">
           {((members ?? []) as unknown as Member[]).map((m) => (
             <li key={m.user_id}>
@@ -101,7 +103,8 @@ async function Group({ params, searchParams }: {
           ))}
         </ul>
       </section>
-    </>
+    </main>
+    </GroupShell>
   );
 }
 
@@ -110,10 +113,8 @@ export default function GroupPage({ params, searchParams }: {
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-4 sm:p-6">
-      <Suspense fallback={<p>Loading…</p>}>
-        <Group params={params} searchParams={searchParams} />
-      </Suspense>
-    </main>
+    <Suspense fallback={<main className="p-[14px] lg:p-7">Loading…</main>}>
+      <Group params={params} searchParams={searchParams} />
+    </Suspense>
   );
 }

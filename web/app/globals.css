@@ -57,6 +57,11 @@ body {
   outline-offset: 2px;
 }
 
+@keyframes slide-in {
+  from { transform: translateX(-100%); }
+  to { transform: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
