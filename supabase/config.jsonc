@@ -228,7 +228,8 @@
 
     "rate_limit": {
       // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-      "email_sent": 2,
+      // Local only: e2e tests send many codes. Production limit is set in the dashboard (ADR-0007).
+      "email_sent": 100,
       // Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
       "sms_sent": 30,
       // Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
@@ -282,13 +283,17 @@
       //   "sender_name": "Admin"
       // },
 
-      // Uncomment to customize email template
-      // "template": {
-      //   "invite": {
-      //     "subject": "You have been invited",
-      //     "content_path": "./supabase/templates/invite.html"
-      //   }
-      // },
+      // Sign-in emails show the 6-digit code, not a link (ADR-0007, task 1.1a).
+      "template": {
+        "magic_link": {
+          "subject": "Your sign-in code",
+          "content_path": "./supabase/templates/otp.html"
+        },
+        "confirmation": {
+          "subject": "Your sign-in code",
+          "content_path": "./supabase/templates/otp.html"
+        }
+      },
 
       // Uncomment to customize notification email template
       // "notification": {

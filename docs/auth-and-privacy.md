@@ -3,7 +3,13 @@
 Purpose: how people sign in, who can see what, and how face data is consented to, kept and deleted.
 
 ## Sign-in
-Sign-in uses an email and a 6-digit code (Supabase email OTP, not magic links). Production emails go through custom SMTP; locally they go to the Supabase CLI mail catcher (ADR-0007). Task 1.1.
+Sign-in uses an email and a 6-digit code (Supabase email OTP, not magic links). Production emails go through custom SMTP; locally they go to the Supabase CLI mail catcher, Mailpit, at http://127.0.0.1:54324 (ADR-0007).
+
+- `/signin?next=<path>` asks for an email, sends a code (`signInWithOtp`, creating the user if new), and checks it with `verifyOtp`. On first sign-in it asks for a display name, which it saves to `profiles` (the RLS column grant allows `display_name`). It then goes to `next`, if that is a same-origin path. A second sign-in with the same email reaches the same `auth.users` row and profile.
+- Both the magic-link and confirmation email templates use `supabase/templates/otp.html`, which shows `{{ .Token }}`. The hosted project needs the same template (task 1.8).
+- Sessions live in cookies through `@supabase/ssr`. `web/proxy.ts` refreshes them on every request, so refresh-token rotation happens in exactly one place.
+- The browser gets only the public URL and anon key (`next.config.ts` maps them from `SUPABASE_URL` / `SUPABASE_ANON_KEY`). The service-role key is never sent to the browser.
+- Local limits in `supabase/config.jsonc`: 100 emails per hour and one code per email per second. Production limits are set in the dashboard.
 
 ## Access control
 Row-level security is on for every table (ADR-0013). Members can read and write only their own groups' data. Clients can never read emails, face embeddings, face centroids or jobs, and only the worker (service role) writes them. The full list of policies is in `docs/data-model.md`.
