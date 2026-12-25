@@ -29,7 +29,7 @@ test("create an event, mark attendance, unmark, and see the event on the group p
   await expect(attendees).not.toContainText("Sam");
 
   await page.getByRole("link", { name: "The Regulars" }).click();
-  await expect(page.getByRole("link", { name: title })).toBeVisible();
+  await expect(page.locator("main").getByRole("link", { name: title })).toBeVisible();
 });
 
 test("an invalid event title shows an error instead of creating the event", async ({ page }) => {

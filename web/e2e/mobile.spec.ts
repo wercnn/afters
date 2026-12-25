@@ -56,7 +56,7 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
   const eventId = page.url().split("/").pop()!;
 
   try {
-    await expect(page.getByText("No photos yet")).toBeVisible();
+    await expect(page.locator("main").getByText("No photos yet")).toBeVisible();
     await page.getByLabel("Choose photos").setInputFiles([
       { name: "one.png", mimeType: "image/png", buffer: png(240, 40, 80) },
       { name: "two.png", mimeType: "image/png", buffer: png(30, 200, 120) },

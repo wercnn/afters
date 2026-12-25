@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { deleteObject, deletePrefix, headObject, presignThumb } from "@/lib/storage";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
+import { GroupShell } from "../../group-shell";
 import { Grid, type GridPhoto, type ZipState } from "./grid";
 import { Uploader } from "./uploader";
 
@@ -185,7 +186,8 @@ async function Event({ params, searchParams }: {
   const zip = await zipState(id);
 
   return (
-    <>
+    <GroupShell groupId={event.group_id} currentEventId={id}>
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-[14px] lg:p-7">
       <h1 className="text-2xl font-semibold">{event.title}</h1>
       <p className="text-ink-2">
         {event.date} · <Link className="underline" href={`/groups/${event.group_id}`}>{group?.name ?? "Group"}</Link>
@@ -214,7 +216,8 @@ async function Event({ params, searchParams }: {
       <Uploader eventId={id} />
       <Grid photos={photos} retry={retryPhoto.bind(null, id)} zip={zip} requestZip={requestZip.bind(null, id)} eventId={id}
         currentUserId={user.id} deletePhoto={deletePhoto.bind(null, id)} />
-    </>
+    </main>
+    </GroupShell>
   );
 }
 
@@ -223,10 +226,8 @@ export default function EventPage({ params, searchParams }: {
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-4 sm:p-6">
-      <Suspense fallback={<p>Loading…</p>}>
-        <Event params={params} searchParams={searchParams} />
-      </Suspense>
-    </main>
+    <Suspense fallback={<main className="p-[14px] lg:p-7">Loading…</main>}>
+      <Event params={params} searchParams={searchParams} />
+    </Suspense>
   );
 }
