@@ -11,3 +11,4 @@
 1.1a — Sign-in: email + 6-digit code, display name on first sign-in, session proxy — PR #8
 1.1b — Joining: /join/<code> via service-role code check, group page with members, e2e incl. invalid code and non-member 404 — PR #9
 1.2 — Events + attendance: group page lists/creates events, event page with "I was there" toggle, e2e — PR #10
+1.3 — Upload: presigned PUT originals, sha256 dedupe, photos row + process_photo job, per-file progress/retry, e2e — PR #11

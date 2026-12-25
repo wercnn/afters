@@ -22,6 +22,13 @@ flowchart LR
   K -- per-person crops --> V[Vision model API]
 ```
 
+## Uploading photos
+Originals go from the browser straight to storage (ADR-0006, ADR-0011):
+1. The browser hashes each file (sha256) and calls `POST /api/uploads/prepare`. As the user (RLS), the route checks the event is visible, rejects videos, non-images and files over 50 MB, skips sha256s the event already has, and returns a presigned PUT URL for `events/<event_id>/originals/<uuid>.<ext>` (valid 10 minutes).
+2. The browser PUTs the file with the same Content-Type, showing progress. Three files upload at a time.
+3. The browser calls `POST /api/uploads/complete`. The route checks with `HEAD` that the object exists and has the stated size, inserts the `photos` row as the user (status `processing`), then inserts the `process_photo` job with the service role. A unique violation on (event, sha256) is reported as skipped. If the job insert fails, the photo row is deleted so a retry starts clean.
+An object whose `complete` never arrives, or that turns out to be a duplicate, stays in storage unreferenced; cleanup is not built yet.
+
 ## One external service per module
 | Service | Module |
 |---|---|
@@ -40,4 +47,4 @@ flowchart LR
 Each task gets one PR. Sonnet implements most tasks, and Opus orchestrates and implements `{opus}` tasks (ADR-0005). Opus reviews risky PRs and Sonnet reviews the rest (ADR-0010). See CLAUDE.md.
 
 ## Related decisions
-ADR-0001, ADR-0002, ADR-0005, ADR-0006, ADR-0008, ADR-0010, ADR-0011
+ADR-0001, ADR-0002, ADR-0005, ADR-0006, ADR-0008, ADR-0010, ADR-0011, ADR-0013
