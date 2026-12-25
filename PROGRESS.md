@@ -31,3 +31,4 @@ note — flaky: signin.spec status locator matched Next's "Compiling…" indicat
 
 1.6c1 — Upload hardening: shared isUuid/isValidDateString helpers, 409 vs skipped, strict UUID, client pre-checks via shared rules — PR #26
 1.6c2 — Grid hardening: safe event date, Retry double-click guard, Stuck? from processing start, no hydration mismatch, filename header tests — PR #27
+1.6d1 — Zip worker: reserved/long names, newer-job skip; ADR-0016/0018 notes — PR #28

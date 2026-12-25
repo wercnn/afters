@@ -17,17 +17,33 @@ def zip_prefix(event_id: str) -> str:
     return f"events/{event_id}/zips/"
 
 
-_WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+_WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(10)), *(f"LPT{i}" for i in range(10))}
+MAX_NAME_BYTES = 255
+
+
+def _truncate_utf8(text: str, max_bytes: int) -> str:
+    """Cut to at most max_bytes of UTF-8 without splitting a multibyte character."""
+    return text.encode("utf-8")[:max_bytes].decode("utf-8", errors="ignore")
+
+
+def _fit(stem: str, ext: str, suffix: str = "") -> str:
+    """stem + suffix + ext within MAX_NAME_BYTES, truncating the stem (the extension is kept)."""
+    room = MAX_NAME_BYTES - len(suffix.encode()) - len(ext.encode())
+    if room < 1:  # absurd extension: drop it rather than overflow
+        ext, room = "", MAX_NAME_BYTES - len(suffix.encode())
+    return _truncate_utf8(stem, room) + suffix + ext
 
 
 def entry_name(original_filename: str | None, photo_id: str, key: str) -> str:
     name = _BAD_CHARS.sub("", original_filename or "").strip().lstrip(".").rstrip(". ")
-    if name.split(".")[0].upper() in _WINDOWS_RESERVED:
+    # Windows treats "CON .jpg" like "CON.jpg", so ignore spaces before the first dot.
+    if name.split(".")[0].rstrip(" ").upper() in _WINDOWS_RESERVED:
         name = "_" + name
     if not name:
         ext = os.path.splitext(key)[1]
         name = f"photo-{photo_id}{ext}"
-    return name
+    stem, ext = os.path.splitext(name)
+    return _fit(stem, ext)
 
 
 def entry_date(taken_at_local: datetime | None, created_at: datetime | None) -> tuple:
@@ -44,31 +60,53 @@ def unique_name(name: str, used: set[str]) -> str:
     candidate, n = name, 1
     while candidate.lower() in used:
         n += 1
-        candidate = f"{stem} ({n}){ext}"
+        candidate = _fit(stem, ext, f" ({n})")
     used.add(candidate.lower())
     return candidate
+
+
+def newer_job_exists(conn, event_id: str, job_id: int) -> bool:
+    row = conn.execute(
+        """select 1 from public.jobs
+           where type = 'build_zip' and payload->>'event_id' = %s and id > %s
+             and status in ('queued', 'running', 'done') limit 1""",
+        (event_id, job_id),
+    ).fetchone()
+    return row is not None
 
 
 def handle(job: jobs.Job) -> None:
     event_id = str(job.payload["event_id"])
     conn = jobs.connect()
     try:
+        # A newer build owns the event's zip: a retried older job must not publish or prune (ADR-0018).
+        # Checked before building to save work, and again before upload/prune in case one arrived meanwhile.
+        def superseded() -> bool:
+            if newer_job_exists(conn, event_id, job.id):
+                print(f"build_zip: newer job exists for event {event_id}, skipping job {job.id}", flush=True)
+                return True
+            return False
+
+        if superseded():
+            return
         photos = conn.execute(
             """select id, storage_key, original_filename, taken_at_local, created_at
                from public.photos
                where event_id = %s and status = 'ready' order by created_at, id""",
             (event_id,),
         ).fetchall()
+        new_key = _write_zip(event_id, job.id, photos, superseded) if photos else None
+        if superseded():  # also covers the no-zip case, which prunes
+            return
+        # Always prune: an event whose photos were all deleted or failed must not keep serving an old zip (ADR-0018).
+        for key in storage.list_keys(zip_prefix(event_id)):
+            if key != new_key:
+                storage.delete(key)
     finally:
         conn.close()
-    new_key = _write_zip(event_id, job.id, photos) if photos else None
-    # Always prune: an event whose photos were all deleted or failed must not keep serving an old zip (ADR-0018).
-    for key in storage.list_keys(zip_prefix(event_id)):
-        if key != new_key:
-            storage.delete(key)
 
 
-def _write_zip(event_id: str, job_id: int, photos: list[dict]) -> str | None:
+def _write_zip(event_id: str, job_id: int, photos: list[dict], superseded=lambda: False) -> str | None:
     """Zip the photos' originals and upload it. Returns the key, or None if no original could be read."""
     fd, tmp = tempfile.mkstemp(suffix=".zip")
     os.close(fd)
@@ -87,6 +125,8 @@ def _write_zip(event_id: str, job_id: int, photos: list[dict]) -> str | None:
                 info = zipfile.ZipInfo(name, entry_date(p["taken_at_local"], p["created_at"]))
                 zf.writestr(info, data, zipfile.ZIP_STORED)
         if not used:  # every original was missing: don't publish an empty zip
+            return None
+        if superseded():
             return None
         key = f"{zip_prefix(event_id)}{job_id}.zip"
         storage.put_file(key, tmp, "application/zip")

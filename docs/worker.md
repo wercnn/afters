@@ -35,13 +35,13 @@ There is one worker, so near-duplicate marking runs one photo at a time. If two 
 `worker/app/build_zip.py`, registered in `HANDLERS` (task 1.5c1, ADR-0018). Payload `{event_id}`:
 1. Selects the event's `ready` photos, ordered by `created_at, id`. Duplicate, failed and processing photos are left out. No ready photos means no zip and a normal return.
 2. Writes the originals, untouched, into a temp file on disk with `ZIP_STORED`, then removes the temp file whatever happens. An original missing from storage (`NoSuchKey`/404) is skipped and logged, not fatal; any other storage error raises so the job retries. Each entry is dated `taken_at_local`, else `created_at`.
-3. Entry names are `original_filename`, or `photo-<id>.<ext>` if missing. `/`, `\`, control characters and leading dots are stripped, so nothing extracts as a hidden file. Case-insensitive clashes get " (2)", " (3)" before the extension.
-4. Uploads to `events/<event_id>/zips/<job_id>.zip` (multipart through `storage.put_file`), then deletes the event's other zips. Re-running a job rewrites the same key, so it is safe to run twice.
+3. Entry names are `original_filename`, or `photo-<id>.<ext>` if missing. `/`, `\`, control characters and leading dots are stripped, so nothing extracts as a hidden file. Case-insensitive clashes get " (2)", " (3)" before the extension. Names are capped at 255 UTF-8 bytes (stem truncated, extension kept, re-capped after the " (n)" suffix).
+4. Uploads to `events/<event_id>/zips/<job_id>.zip` (multipart through `storage.put_file`), then deletes the event's other zips. Re-running a job rewrites the same key, so it is safe to run twice. If a newer `build_zip` job (queued, running or done) exists for the event, the job skips publishing and pruning, checked before building and again before upload, so a retried older job never deletes a newer zip.
 5. Zips are full copies of originals, so deleting a photo or an account must also delete the event's zips under `events/<event_id>/zips/` (ADR-0018). The next Download all rebuilds.
 
 Tests: `worker/tests/test_build_zip.py` uses a throwaway event in the seeded group.
 
-Edge cases: the event's old zips are always pruned, even when there are no ready photos to zip, so a deleted or failed set can't keep serving an old zip. If every original is missing, no empty zip is published. Entry names also lose `: * ? " < > |` and trailing dots and spaces, and reserved device names (`CON`, `NUL`, …) get a `_` prefix, so Windows can extract them.
+Edge cases: the event's old zips are always pruned, even when there are no ready photos to zip, so a deleted or failed set can't keep serving an old zip. If every original is missing, no empty zip is published. Entry names also lose `: * ? " < > |` and trailing dots and spaces, and reserved device names (`CON`, `NUL`, `COM0`–`COM9`, `LPT0`–`LPT9`, also `CON .jpg`) get a `_` prefix, so Windows can extract them.
 
 ## Image functions
 `worker/app/images.py` has pure functions that take bytes and return values, with no storage or database access (ADR-0016). `process(data)` returns:

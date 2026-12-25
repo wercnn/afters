@@ -26,6 +26,7 @@
 - **Near-duplicate marking (1.4c):**
   - A new photo becomes `duplicate` of the earliest `ready` photo in the same event within the threshold.
   - Hashes with fewer than 16 or more than 48 bits set are "low detail" (flat, black or pocket shots) and never match, because they all collapse to nearly the same hash.
+  - Duplicates re-pointed to a new original (task 1.6a) may be up to twice the near-duplicate threshold from that original, because the distance is measured to the old one.
   - This assumes one worker. With several workers, two near-identical photos processed at the same moment could both stay `ready`.
 - **Images over Pillow's decompression-bomb limit** (about 179 megapixels) are marked `failed` and not retried.
 
