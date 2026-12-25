@@ -75,6 +75,8 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
     for (const n of ["one.png", "two.png", "three.png"]) {
       await expect(page.getByRole("img", { name: n })).toBeVisible({ timeout: 60_000 });
     }
+    // The upload list is full screen on a phone; close it to reach the page.
+    await page.getByRole("button", { name: "Close", exact: true }).click();
     await expect(page.getByText("by Mia")).toHaveCount(3);
     await expect(page.locator("header").getByText("3 photos from 1 person")).toBeVisible();
 

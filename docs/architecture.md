@@ -44,10 +44,10 @@ An object whose `complete` never arrives, that turns out to be a duplicate, or t
 The zip is built by the worker, never by a Vercel function (ADR-0018).
 - `requestZip` is a server action on the event page. It checks, as the user through RLS, that the event is visible. Then, with the service role, it enqueues `build_zip` `{event_id}`, unless a `build_zip` job for the event is already queued or running. The check and the insert are separate steps, so a double request could still enqueue two jobs. The Download all, Make a new zip and Try again buttons are disabled while their request is in flight, which prevents most double clicks. A double request that gets through is harmless, because the second run just rebuilds the zip and only the newest zip is kept. If the job insert fails, `requestZip` redirects to `?error=zip` and the page shows "Couldn't start the zip. Please try again."
 - `zipState`, read on the server after the RLS check, looks at the latest `build_zip` job for the event, of any status. Only that job decides:
-  - queued or running → **preparing**. The grid shows "Preparing zip…" and refreshes every 3 s.
-  - done, and `events/<id>/zips/<job_id>.zip` exists in storage → **ready**. The grid shows "Download all (zip)" and "Make a new zip".
-  - failed → **failed**. The grid shows "Couldn't build the zip." and a "Try again" button that calls `requestZip`.
-  - anything else → **none**. The grid shows the "Download all" button, or "Nothing to download yet" if the event has no ready photos.
+  - queued or running → **preparing**. The actions bar shows a disabled "Making zip" button and "You can leave this page." The page refreshes every 3 s.
+  - done, and `events/<id>/zips/<job_id>.zip` exists in storage → **ready**. The bar shows "Download all (zip)" and "Make a new zip".
+  - failed → **failed**. The bar shows "The zip didn’t finish. Your photos are fine." and a "Try again" button that calls `requestZip`.
+  - anything else → **none**. The bar shows the "Download all" button, or "Nothing to download yet" if the event has no ready photos.
 - `GET /api/events/<id>/zip` returns 401 when signed out and 404 when RLS hides the event or the latest `build_zip` job (any status) is not `done` with its zip present. An older finished zip is never served while a newer job is pending, because it may still contain a deleted photo. Otherwise it redirects to a 60 s presigned GET named after the event title.
 
 ## Look and navigation
