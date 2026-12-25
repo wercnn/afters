@@ -30,7 +30,11 @@ export async function POST(req: Request) {
     event_id: eventId, uploader_id: user.id, storage_key: key, original_filename: name,
     mime_type: type, bytes, sha256,
   }).select("id").single();
-  if (error?.code === "23505") return Response.json({ status: "skipped" });
+  if (error?.code === "23505") {
+    // Only a duplicate (event, sha256) means "already uploaded"; a storage_key clash is a real conflict.
+    if (`${error.message} ${error.details ?? ""}`.includes("photos_event_id_sha256_key")) return Response.json({ status: "skipped" });
+    return Response.json({ error: "Upload conflict. Please retry." }, { status: 409 });
+  }
   if (error || !photo) return Response.json({ error: "Couldn't save the photo." }, { status: 403 });
 
   const { error: jobError } = await supabaseAdmin().from("jobs").insert({ type: "process_photo", payload: { photo_id: photo.id } });

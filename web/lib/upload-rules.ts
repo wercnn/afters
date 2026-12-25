@@ -22,7 +22,7 @@ export function validateFile(f: unknown): { ok: true; file: FileDesc; contentTyp
   if (!isFileDesc(f)) return { ok: false, reason: "Bad file description." };
   const { name, type, bytes, sha256 } = f;
   if (type.startsWith("video/")) return { ok: false, reason: "Videos aren't supported. Upload photos only." };
-  const isImage = type.startsWith("image/");
+  const isImage = type.toLowerCase() in EXT_BY_MIME;
   if (!isImage && !(type === "" && HEIC_NAME.test(name))) return { ok: false, reason: "Only photos can be uploaded." };
   if (!Number.isInteger(bytes) || bytes <= 0) return { ok: false, reason: "This file is empty." };
   if (bytes > MAX_BYTES) return { ok: false, reason: `Too large (max ${MAX_BYTES / 1024 / 1024} MB).` };
