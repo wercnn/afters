@@ -134,7 +134,7 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
 
 - [x] **1.8d "I already have a code". {opus}** Owner request: the stage-1 built-in email allows about 2 emails per hour, so the sign-in page gets a quiet "I already have a code" button. It takes the typed email and opens the six boxes without calling `signInWithOtp`, also right after a rate-limit error. `verifyOtp` still checks the code. The `make signin-code` instructions are updated (ADR-0020).
   *Check:* e2e: no email is sent, a wrong code is refused and a valid one signs in; after a (mocked) 429 "email rate limit exceeded", the button clears the error and the code signs in.
-- [ ] **1.8e Home and "Start a group".** After trying the live site: plain `/signin` ended on "Signed in as …", `/` was the first placeholder, and nobody could create a group. Now:
+- [x] **1.8e Home and "Start a group".** After trying the live site: plain `/signin` ended on "Signed in as …", `/` was the first placeholder, and nobody could create a group. Now:
   - After sign-in, and when opening `/signin` while already signed in, go to `/`. A same-origin `next` still wins, so `/signin?next=/join/<code>` still lands on the join page.
   - `/` is home. Signed out, it goes to `/signin`. In one group, it opens that group; in several, it shows a list; in none, it shows "Start a group" (design: joining-screens.jpg, the new group screen). One field, the group name; you become the owner and land on its page.
   - Owner's choice: anyone signed in may start a group for now. 1.8f restricts it before friends can sign up.
