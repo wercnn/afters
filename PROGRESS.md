@@ -34,3 +34,4 @@ note — flaky: signin.spec status locator matched Next's "Compiling…" indicat
 1.6d1 — Zip worker: reserved/long names, newer-job skip; ADR-0016/0018 notes — PR #28
 1.6d2 — Download-all UX: error and failed states, buttons disabled in flight, pending e2e, zip spec cleans storage, isZipPrefix tests — PR #29
 1.6d3 — Jobs payload indexes, constraint-name guard test, e2e storage cleanup, build_zip name edge cases — PR #30
+1.6e1a — Contact-sheet design docs + ADR-0019, tokens, Barlow Condensed + VT323, button styles, desktop screenshot — PR #31
