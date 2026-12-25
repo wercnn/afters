@@ -34,14 +34,20 @@ An object whose `complete` never arrives, that turns out to be a duplicate, or t
 - "Download original" links to `GET /api/photos/<id>/download`. The route returns 401 when signed out and 404 when RLS hides the photo, then redirects to a 60-second presigned GET signed now (ADR-0017). The URL carries the original filename as `Content-Disposition: attachment`.
 - Retry is a server action on the event page. It checks the user can see the photo, then, with the service role, resets a `failed` photo (or a `processing` photo with no queued or running `process_photo` job) to `processing` and enqueues a new job. Anything else is a no-op. A double click can enqueue two jobs, but the second does nothing in the worker, so it is harmless. "Stuck? Retry" shows only after a photo has been `processing` for 2 minutes. Any group member may retry (ADR-0017).
 
+### Deleting a photo
+- `deletePhoto` is a server action on the event page, shown as a two-step "Delete photo" → "Really delete?" button in the lightbox, and only to the uploader. The row is deleted as the user, so the RLS policy `photos: uploader deletes` is the authoritative check (ADR-0013). If no row was deleted, nothing else happens.
+- Photos that were near-duplicates of it (`status = 'duplicate'`, `duplicate_of` = this photo) are re-evaluated with the service role. They are found after the delete as photos in the event with `status = 'duplicate'` and `duplicate_of` null, because the FK has just nulled the pointer (so a duplicate marked mid-delete can't be stranded). The earliest by `created_at, id` becomes `ready`, and the others point at it (ADR-0016).
+- If a `build_zip` job for the event is queued or running, a fresh `build_zip` is enqueued (without `requestZip`'s pending check). An in-flight build may already have read the deleted photo and will upload a zip containing it; the fresh job runs after it, sees only the remaining photos, and its cleanup deletes the stale zip. Until the fresh job is done, nothing is served (see Download all).
+- Then the original, the thumbnail and everything under `events/<id>/zips/` are deleted from storage (ADR-0018). `deletePrefix` in `web/lib/storage.ts` refuses any prefix that isn't an event's zips folder. Storage errors are logged and don't undo the row delete; orphaned objects are acceptable (ADR-0014). If the photo row vanished while the worker was processing it, the worker deletes the thumbnail it just uploaded (`worker/app/process_photo.py`), so a mid-processing delete leaves no orphaned thumbnail.
+
 ### Download all
 The zip is built by the worker, never by a Vercel function (ADR-0018).
 - `requestZip` is a server action on the event page. It checks, as the user through RLS, that the event is visible. Then, with the service role, it enqueues `build_zip` `{event_id}`, unless a `build_zip` job for the event is already queued or running. The check and the insert are separate steps, so a double click can enqueue two jobs. That is harmless, because the second run just rebuilds the zip and only the newest zip is kept.
-- `zipState`, read on the server after the RLS check, looks at the latest `build_zip` job for the event:
+- `zipState`, read on the server after the RLS check, looks at the latest `build_zip` job for the event, of any status. Only that job decides:
   - queued or running → **preparing**. The grid shows "Preparing zip…" and refreshes every 3 s.
   - done, and `events/<id>/zips/<job_id>.zip` exists in storage → **ready**. The grid shows "Download all (zip)" and "Make a new zip".
   - anything else → **none**. The grid shows the "Download all" button, or "Nothing to download yet" if the event has no ready photos.
-- `GET /api/events/<id>/zip` returns 401 when signed out and 404 when RLS hides the event or no zip exists. Otherwise it redirects to a 60 s presigned GET named after the event title.
+- `GET /api/events/<id>/zip` returns 401 when signed out and 404 when RLS hides the event or the latest `build_zip` job (any status) is not `done` with its zip present. An older finished zip is never served while a newer job is pending, because it may still contain a deleted photo. Otherwise it redirects to a 60 s presigned GET named after the event title.
 
 ## One external service per module
 | Service | Module |

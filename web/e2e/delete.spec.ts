@@ -1,0 +1,152 @@
+import { ListObjectsV2Command, HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { createClient } from "@supabase/supabase-js";
+import { expect, test } from "@playwright/test";
+import { deflateSync } from "node:zlib";
+import { signIn, waitForCodeTemplate } from "./helpers";
+
+test.beforeAll(waitForCodeTemplate);
+
+// Minimal PNG encoder (solid colour, 8x8 RGB), as in zip.spec.ts.
+function crc32(buf: Buffer) {
+  let c = ~0;
+  for (const b of buf) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); }
+  return ~c >>> 0;
+}
+function chunk(type: string, data: Buffer) {
+  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type), data]);
+  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([len, body, crc]);
+}
+function png(r: number, g: number, b: number) {
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(8, 0); ihdr.writeUInt32BE(8, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array(8).fill([r, g, b]).flat())]);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(Buffer.concat(Array(8).fill(row)))), chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+
+const s3 = () => new S3Client({
+  endpoint: process.env.S3_ENDPOINT!, region: process.env.S3_REGION || "auto", forcePathStyle: true,
+  credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID!, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY! },
+});
+async function exists(key: string) {
+  try { await s3().send(new HeadObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: key })); return true; } catch { return false; }
+}
+async function zipKeys(eventId: string) {
+  const res = await s3().send(new ListObjectsV2Command({ Bucket: process.env.S3_BUCKET!, Prefix: `events/${eventId}/zips/` }));
+  return (res.Contents ?? []).map((o) => o.Key!);
+}
+
+test("uploader deletes a photo: row, original, thumbnail and zips go; its duplicate returns; others can't delete", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await admin.storage.createBucket(process.env.S3_BUCKET!);
+
+  await signIn(page, `e2e-del-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await page.getByLabel("What should friends call you?").fill("Dee");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await page.getByLabel("Title").fill(`Delete night ${Date.now()}`);
+  await page.getByLabel("Date").fill("2026-12-23");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  const eventUrl = page.url();
+  const eventId = eventUrl.split("/").pop()!;
+  const other = await browser.newContext();
+
+  try {
+    await page.getByLabel("Choose photos").setInputFiles([
+      { name: "first.png", mimeType: "image/png", buffer: png(200, 30, 30) },
+      { name: "second.png", mimeType: "image/png", buffer: png(30, 30, 200) },
+    ]);
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(2);
+    await page.reload();
+    await expect(page.getByRole("img", { name: "first.png" })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole("img", { name: "second.png" })).toBeVisible({ timeout: 60_000 });
+
+    const { data: rows } = await admin.from("photos").select("id, original_filename, storage_key, thumb_key, created_at")
+      .eq("event_id", eventId).order("created_at");
+    const first = rows!.find((r) => r.original_filename === "first.png")!;
+    const second = rows!.find((r) => r.original_filename === "second.png")!;
+    expect(first.thumb_key).toBeTruthy();
+    // Generated 8x8 solid PNGs are "low detail" to the worker, so they never come out as near-duplicates.
+    // Put the duplicate state in place directly: "second" is a duplicate of "first" (ADR-0016).
+    await admin.from("photos").update({ status: "duplicate", duplicate_of: first.id }).eq("id", second.id);
+    await page.reload();
+    await expect(page.getByRole("img", { name: "second.png" })).toBeHidden();
+
+    await page.getByRole("button", { name: "Download all" }).click();
+    await expect(page.getByRole("link", { name: "Download all (zip)" })).toBeVisible({ timeout: 90_000 });
+    expect((await zipKeys(eventId)).length).toBeGreaterThan(0);
+
+    // A second member sees the photo but no Delete button, and RLS refuses their delete (0 rows).
+    // They sign in through the UI; for the RLS check, an admin-generated magic-link OTP gives a real session.
+    const otherEmail = `e2e-del-other-${Date.now()}@example.com`;
+    const op = await other.newPage();
+    await signIn(op, otherEmail, "/signin?next=/join/seedinvite01");
+    await op.getByLabel("What should friends call you?").fill("Other");
+    await op.getByRole("button", { name: "Continue" }).click();
+    await op.getByRole("button", { name: "Join The Regulars" }).click();
+    await expect(op).toHaveURL(/\/groups\//);
+    await op.goto(eventUrl);
+    await op.getByRole("img", { name: "first.png" }).click();
+    await expect(op.getByRole("dialog")).toBeVisible();
+    await expect(op.getByRole("link", { name: "Download original" })).toBeVisible();
+    await expect(op.getByRole("button", { name: "Delete photo" })).toHaveCount(0);
+    const { data: link } = await admin.auth.admin.generateLink({ type: "magiclink", email: otherEmail });
+    const user = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!);
+    const { error: authError } = await user.auth.verifyOtp({ email: otherEmail, token: link!.properties!.email_otp, type: "magiclink" });
+    expect(authError).toBeNull();
+    const { data: denied } = await user.from("photos").delete().eq("id", first.id).select("id");
+    expect(denied ?? []).toHaveLength(0);
+    expect((await admin.from("photos").select("id").eq("id", first.id)).data).toHaveLength(1);
+
+    // The uploader deletes with the two-step button.
+    await page.getByRole("img", { name: "first.png" }).click();
+    await page.getByRole("button", { name: "Delete photo" }).click();
+    await page.getByRole("button", { name: "Really delete?" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    // The former duplicate is ready and visible; the deleted photo is gone.
+    await expect(page.getByRole("img", { name: "second.png" })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole("img", { name: "first.png" })).toBeHidden();
+
+    expect((await admin.from("photos").select("id").eq("id", first.id)).data).toHaveLength(0);
+    const { data: later } = await admin.from("photos").select("status, duplicate_of").eq("id", second.id).single();
+    expect(later).toEqual({ status: "ready", duplicate_of: null });
+    await expect.poll(() => exists(first.storage_key)).toBe(false);
+    expect(await exists(first.thumb_key!)).toBe(false);
+    expect(await zipKeys(eventId)).toEqual([]);
+    expect(await exists(second.storage_key)).toBe(true);
+
+    // Race: a build_zip was running when a photo is deleted. A fake running job stands in for it.
+    const { data: fake } = await admin.from("jobs").insert({ type: "build_zip", status: "running", payload: { event_id: eventId } })
+      .select("id").single();
+    await page.getByRole("img", { name: "second.png" }).click();
+    await page.getByRole("button", { name: "Delete photo" }).click();
+    await page.getByRole("button", { name: "Really delete?" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page.getByRole("img", { name: "second.png" })).toBeHidden();
+    // A fresh build_zip was enqueued after the in-flight one. The real worker may already have run it (any
+    // status is fine): either way the stale zip is never served, because the newest job isn't a done job with a
+    // zip (the event has no photos left, so the rebuild publishes none).
+    const { data: fresh } = await admin.from("jobs").select("id")
+      .eq("type", "build_zip").eq("payload->>event_id", eventId).gt("id", fake!.id);
+    expect(fresh).toHaveLength(1);
+    const res = await page.request.get(`/api/events/${eventId}/zip`, { maxRedirects: 0 });
+    expect(res.status()).toBe(404);
+  } finally {
+    await other.close();
+    const { data: left } = await admin.from("photos").select("id, storage_key, thumb_key").eq("event_id", eventId);
+    const ids = (left ?? []).map((p) => p.id);
+    const keys = (left ?? []).flatMap((p) => [p.storage_key, p.thumb_key].filter(Boolean) as string[]);
+    if (keys.length) await admin.storage.from(process.env.S3_BUCKET!).remove(keys);
+    const zips = await zipKeys(eventId);
+    if (zips.length) await admin.storage.from(process.env.S3_BUCKET!).remove(zips);
+    if (ids.length) await admin.from("jobs").delete().in("payload->>photo_id", ids);
+    await admin.from("jobs").delete().eq("payload->>event_id", eventId);
+    await admin.from("events").delete().eq("id", eventId);
+  }
+});

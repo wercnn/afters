@@ -56,7 +56,9 @@ select throws_ok(
 -- Member (Sam) --------------------------------------------------------------
 select pg_temp.login('22222222-2222-2222-2222-222222222222');
 
-select is((select count(*) from public.photos)::int, 1, 'member reads group photos');
+-- Scoped to the fixture photo: e2e runs against the same local DB can leave extra photos in the seed group.
+select is((select count(*) from public.photos where id = '99999999-0000-0000-0000-000000000001')::int, 1,
+          'member reads group photos');
 select is((select count(*) from public.faces)::int, 1, 'member reads group faces');
 select is((select count(*) from public.awards)::int, 1, 'member reads group awards');
 select throws_ok('select embedding from public.faces', '42501', null, 'embeddings are hidden from clients');

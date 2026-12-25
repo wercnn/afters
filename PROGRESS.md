@@ -23,3 +23,4 @@ note — flaky: signin.spec status locator matched Next's "Compiling…" indicat
 1.5c1 follow-up — build_zip edge cases: always prune old zips, no empty zip, Windows-safe names — PR #20
 1.5c2 — Download all: button, preparing state, access-checked zip download route, e2e — PR #21
 1.5d — Stabilise e2e: exact-text sign-in assertions, zip "Preparing" state optional — PR #22
+1.6a — Delete own photo: RLS delete, duplicate re-evaluation, original/thumb/zips removed — PR #23

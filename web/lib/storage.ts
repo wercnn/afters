@@ -2,7 +2,9 @@
 // Same env vars as worker/app/storage.py. Server-only, like supabase-server.ts.
 import "server-only";
 if (typeof window !== "undefined") throw new Error("storage.ts must not be imported in the browser");
-import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand, DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const PUT_EXPIRES_SECONDS = 10 * 60;
@@ -64,4 +66,28 @@ export function presignGet(key: string, opts: { expiresIn: number; downloadName?
 export function presignThumb(key: string): Promise<string> {
   const signingDate = new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS);
   return presignGet(key, { expiresIn: THUMB_EXPIRES_SECONDS, signingDate });
+}
+
+/** Delete one object. Deleting a missing key is not an error in S3. */
+export async function deleteObject(key: string): Promise<void> {
+  await client().send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: key }));
+}
+
+const ZIPS_PREFIX = /^events\/[0-9a-f-]{36}\/zips\/$/;
+
+/** Delete every object under an event's zips folder (ADR-0018). Guarded: any other prefix throws. */
+export async function deletePrefix(prefix: string): Promise<void> {
+  if (!ZIPS_PREFIX.test(prefix)) throw new Error(`deletePrefix refuses prefix ${prefix}`);
+  const s3 = client();
+  const Bucket = process.env.S3_BUCKET!;
+  let token: string | undefined;
+  do {
+    const page = await s3.send(new ListObjectsV2Command({ Bucket, Prefix: prefix, ContinuationToken: token }));
+    const keys = (page.Contents ?? []).map((o) => ({ Key: o.Key! }));
+    for (let i = 0; i < keys.length; i += 1000) {
+      const res = await s3.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects: keys.slice(i, i + 1000), Quiet: true } }));
+      if (res.Errors?.length) throw new Error(`could not delete ${res.Errors.length} objects under ${prefix}`);
+    }
+    token = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (token);
 }
