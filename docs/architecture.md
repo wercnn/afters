@@ -29,6 +29,11 @@ Originals go from the browser straight to storage (ADR-0006, ADR-0011, ADR-0014)
 3. The browser calls `POST /api/uploads/complete`. The route checks with `HEAD` that the object exists and has the stated size, inserts the `photos` row as the user (status `processing`), then inserts the `process_photo` job with the service role. A unique violation is reported as skipped (a 409 for a reused `storage_key` is planned in 1.6, ADR-0014). If the job insert fails, the photo row is deleted so a retry starts clean.
 An object whose `complete` never arrives, that turns out to be a duplicate, or that a Retry replaced stays in storage with nothing pointing to it. A cleanup job is planned (ADR-0014).
 
+## Viewing and downloading
+- The event page (`web/app/events/[id]/page.tsx`) reads photos as the user (RLS, ADR-0013), hides `duplicate` ones, and presigns a 1-hour GET for each `ready` thumbnail through `web/lib/storage.ts` (ADR-0006). `grid.tsx` shows the grid and a lightbox. While any photo is `processing`, it refreshes the page every 3 s so thumbnails appear.
+- "Download original" links to `GET /api/photos/<id>/download`. The route returns 401 when signed out and 404 when RLS hides the photo, then redirects to a 60-second presigned GET. The URL carries the original filename as `Content-Disposition: attachment`.
+- Retry is a server action on the event page. It checks the user can see the photo, then, with the service role, resets a `failed` photo (or a `processing` photo with no queued or running `process_photo` job) to `processing` and enqueues a new job. Anything else is a no-op, so it is safe to click twice. Any group member may retry (ADR-0014).
+
 ## One external service per module
 | Service | Module |
 |---|---|

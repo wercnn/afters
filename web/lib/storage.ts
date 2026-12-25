@@ -2,10 +2,12 @@
 // Same env vars as worker/app/storage.py. Server-only, like supabase-server.ts.
 import "server-only";
 if (typeof window !== "undefined") throw new Error("storage.ts must not be imported in the browser");
-import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 const PUT_EXPIRES_SECONDS = 10 * 60;
+export const THUMB_EXPIRES_SECONDS = 60 * 60;
+export const DOWNLOAD_EXPIRES_SECONDS = 60;
 
 function client() {
   return new S3Client({
@@ -39,4 +41,18 @@ export async function headObject(key: string): Promise<number | null> {
     if (err.name === "NotFound" || err.$metadata?.httpStatusCode === 404) return null;
     throw e;
   }
+}
+
+/** Presigned GET. With downloadName the browser saves the object under that name (attachment). */
+export function presignGet(key: string, opts: { expiresIn: number; downloadName?: string }): Promise<string> {
+  let disposition: string | undefined;
+  if (opts.downloadName) {
+    const ascii = opts.downloadName.replace(/[^\x20-\x7e]/g, "_").replace(/["\\%;]/g, "_");
+    const encoded = encodeURIComponent(opts.downloadName).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+    disposition = `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+  }
+  const cmd = new GetObjectCommand({
+    Bucket: process.env.S3_BUCKET!, Key: key, ResponseContentDisposition: disposition,
+  });
+  return getSignedUrl(client(), cmd, { expiresIn: opts.expiresIn });
 }

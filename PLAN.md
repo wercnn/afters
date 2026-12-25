@@ -67,7 +67,7 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
   Split for size:
   - [x] **1.5a Worker runs during e2e.** `make test-e2e` runs the worker in the background for the whole Playwright run and always stops it (and its child) afterwards; `upload.spec.ts` accepts photos the worker has already processed.
     *Check:* `make test` passes; no worker process is left running after `make test-e2e`.
-  - [ ] **1.5b Grid, lightbox, download original, retry.** Event grid of thumbnails (hides `duplicate`, refreshes while photos process and after uploads), lightbox, "Download original" via short-lived presigned GET with the original filename, retry for `failed` / job-less `processing` photos.
+  - [x] **1.5b Grid, lightbox, download original, retry.** Event grid of thumbnails (hides `duplicate`, refreshes while photos process and after uploads), lightbox, "Download original" via short-lived presigned GET with the original filename, retry for `failed` / job-less `processing` photos.
     *Check:* e2e: upload → thumbnail appears in the grid; downloaded original's sha256 equals the uploaded file's; retry re-enqueues a failed photo; non-member gets 404 from the download route.
   - [ ] **1.5c Download all.** "Download all" enqueues a worker job that builds a zip of the event's originals in storage and shows a short-lived link when ready (not a Vercel function).
     *Check:* pytest for the zip job; e2e: click Download all → link appears → zip contains the uploaded files.

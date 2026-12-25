@@ -1,0 +1,75 @@
+"use client";
+// Thumbnail grid with lightbox and retry. Thumbnails are presigned on the server (see docs/architecture.md,
+// "Viewing and downloading"). While anything is processing, the page re-fetches every 3 s.
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+
+export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null };
+
+const REFRESH_MS = 3000;
+
+export function Grid({ photos, retry }: { photos: GridPhoto[]; retry: (photoId: string) => Promise<void> }) {
+  const router = useRouter();
+  const [open, setOpen] = useState<GridPhoto | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const busy = photos.some((p) => p.status === "processing");
+
+  useEffect(() => {
+    if (!busy) return;
+    const t = setInterval(() => router.refresh(), REFRESH_MS);
+    return () => clearInterval(t);
+  }, [busy, router]);
+
+  useEffect(() => {
+    if (!open) return;
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  return (
+    <section aria-labelledby="photos">
+      <h2 id="photos" className="mb-2 font-medium">Photos</h2>
+      {photos.length === 0 ? (
+        <p className="text-zinc-500">No photos yet</p>
+      ) : (
+        <ul className="grid grid-cols-3 gap-2">
+          {photos.map((p) => (
+            <li key={p.id} data-status={p.status} className="aspect-square overflow-hidden rounded bg-zinc-100">
+              {p.status === "ready" && p.thumbUrl ? (
+                <button type="button" className="h-full w-full" onClick={() => setOpen(p)}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL; no image optimizer for it */}
+                  <img src={p.thumbUrl} alt={p.name ?? "Photo"} className="h-full w-full object-cover" />
+                </button>
+              ) : p.status === "failed" ? (
+                <form action={retry.bind(null, p.id)} className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-sm">
+                  <p>Couldn&apos;t process this photo</p>
+                  <button className="rounded bg-zinc-900 px-2 py-1 text-white">Retry</button>
+                </form>
+              ) : (
+                <div className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-sm text-zinc-500">
+                  <p>Processing…</p>
+                  <form action={retry.bind(null, p.id)}>
+                    <button className="text-xs underline">Stuck? Retry</button>
+                  </form>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {open && (
+        <div role="dialog" aria-modal="true" aria-label="Photo" className="fixed inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-black/80 p-4"
+          onClick={(e) => e.target === e.currentTarget && setOpen(null)}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL */}
+          <img src={open.thumbUrl!} alt={open.name ?? "Photo"} className="max-h-[75vh] max-w-full object-contain" />
+          <div className="flex gap-3">
+            <a href={`/api/photos/${open.id}/download`} className="rounded bg-white px-3 py-2">Download original</a>
+            <button ref={closeRef} type="button" className="rounded bg-white px-3 py-2" onClick={() => setOpen(null)}>Close</button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

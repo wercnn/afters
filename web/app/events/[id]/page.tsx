@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { supabaseForUser } from "@/lib/supabase-server";
+import { THUMB_EXPIRES_SECONDS, presignGet } from "@/lib/storage";
+import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
+import { Grid, type GridPhoto } from "./grid";
 import { Uploader } from "./uploader";
 
 // Many-to-one embed: PostgREST returns one profile object (untyped client infers an array).
@@ -19,6 +21,30 @@ async function setAttendance(eventId: string, present: boolean) {
         { event_id: eventId, user_id: user.id }, { onConflict: "event_id,user_id", ignoreDuplicates: true })
     : await supabase.from("event_attendees").delete().eq("event_id", eventId).eq("user_id", user.id);
   redirect(`/events/${eventId}${error ? "?error=attendance" : ""}`);
+}
+
+// Any group member may retry. Visibility is checked as the user (RLS); the status reset and the job insert
+// need the service role (clients can't update photos or touch jobs). Idempotent: does nothing unless the
+// photo is failed, or processing with no queued/running process_photo job.
+async function retryPhoto(eventId: string, photoId: string) {
+  "use server";
+  const supabase = await supabaseForUser();
+  const { data: seen } = await supabase.from("photos").select("id").eq("id", photoId).eq("event_id", eventId).maybeSingle();
+  if (!seen) notFound();
+  const admin = supabaseAdmin();
+  const { data: photo } = await admin.from("photos").select("status").eq("id", photoId).maybeSingle();
+  let retry = photo?.status === "failed";
+  if (photo?.status === "processing") {
+    const { data: live } = await admin.from("jobs").select("id").eq("type", "process_photo")
+      .in("status", ["queued", "running"]).eq("payload->>photo_id", photoId).limit(1);
+    retry = (live ?? []).length === 0;
+  }
+  if (retry) {
+    const { data: moved } = await admin.from("photos").update({ status: "processing" })
+      .eq("id", photoId).in("status", ["failed", "processing"]).select("id");
+    if (moved?.length) await admin.from("jobs").insert({ type: "process_photo", payload: { photo_id: photoId } });
+  }
+  redirect(`/events/${eventId}`);
 }
 
 async function Event({ params, searchParams }: {
@@ -42,6 +68,20 @@ async function Event({ params, searchParams }: {
     .order("created_at");
   const list = (attendees ?? []) as unknown as Attendee[];
   const there = list.some((a) => a.user_id === user.id);
+
+  const { data: rows } = await supabase
+    .from("photos")
+    .select("id, status, thumb_key, original_filename, width, height, created_at")
+    .eq("event_id", id)
+    .neq("status", "duplicate")
+    .order("created_at", { ascending: false });
+  const photos: GridPhoto[] = await Promise.all((rows ?? []).map(async (p) => ({
+    id: p.id,
+    status: p.status,
+    name: p.original_filename,
+    thumbUrl: p.status === "ready" && p.thumb_key
+      ? await presignGet(p.thumb_key, { expiresIn: THUMB_EXPIRES_SECONDS }) : null,
+  })));
 
   return (
     <>
@@ -68,6 +108,7 @@ async function Event({ params, searchParams }: {
         )}
       </section>
       <Uploader eventId={id} />
+      <Grid photos={photos} retry={retryPhoto.bind(null, id)} />
     </>
   );
 }
