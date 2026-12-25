@@ -50,6 +50,9 @@ The zip is built by the worker, never by a Vercel function (ADR-0018).
   - anything else → **none**. The grid shows the "Download all" button, or "Nothing to download yet" if the event has no ready photos.
 - `GET /api/events/<id>/zip` returns 401 when signed out and 404 when RLS hides the event or the latest `build_zip` job (any status) is not `done` with its zip present. An older finished zip is never served while a newer job is pending, because it may still contain a deleted photo. Otherwise it redirects to a 60 s presigned GET named after the event title.
 
+## Look and navigation
+The web app follows the contact-sheet design in `docs/design.md` (ADR-0019). Colours and type are Tailwind `@theme` tokens in `web/app/globals.css`. All film-strip drawing is in one `FilmStrip` component, and `FILM_GRID` in `web/lib/config.ts` switches the event grid between film strips and a plain grid. "Who was there" on an event is everyone with a photo in it plus everyone in `event_attendees`. The "+ I was there too" link is only for people with neither (ADR-0019).
+
 ## One external service per module
 | Service | Module |
 |---|---|

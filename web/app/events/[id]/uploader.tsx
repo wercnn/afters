@@ -125,7 +125,7 @@ export function Uploader({ eventId }: { eventId: string }) {
           {items.map((i) => (
             <li key={i.id} className="flex flex-wrap items-center justify-between gap-x-2" data-status={i.status}>
               <span className="truncate">{i.name}</span>
-              <span className={i.status === "failed" || i.status === "rejected" ? "text-red-600" : "text-zinc-500"}>
+              <span className={i.status === "failed" || i.status === "rejected" ? "text-red-text" : "text-ink-2"}>
                 {label(i)}
               </span>
               {i.status === "failed" && (

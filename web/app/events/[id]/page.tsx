@@ -187,17 +187,17 @@ async function Event({ params, searchParams }: {
   return (
     <>
       <h1 className="text-2xl font-semibold">{event.title}</h1>
-      <p className="text-zinc-500">
+      <p className="text-ink-2">
         {event.date} · <Link className="underline" href={`/groups/${event.group_id}`}>{group?.name ?? "Group"}</Link>
       </p>
       {error === "attendance" && (
-        <p role="alert" className="text-red-600">Couldn&apos;t update that just now. Please try again.</p>
+        <p role="alert" className="text-red-text">Couldn&apos;t update that just now. Please try again.</p>
       )}
       {error === "zip" && (
-        <p role="alert" className="text-red-600">Couldn&apos;t start the zip. Please try again.</p>
+        <p role="alert" className="text-red-text">Couldn&apos;t start the zip. Please try again.</p>
       )}
       <form action={setAttendance.bind(null, id, !there)}>
-        <button className="min-h-11 rounded-lg bg-zinc-900 px-4 py-2 text-white">{there ? "I wasn't there" : "I was there"}</button>
+        <button className="btn btn-secondary">{there ? "I wasn't there" : "I was there"}</button>
       </form>
       <section aria-labelledby="attendees">
         <h2 id="attendees" className="mb-2 font-medium">Who was there</h2>
@@ -208,7 +208,7 @@ async function Event({ params, searchParams }: {
             ))}
           </ul>
         ) : (
-          <p className="text-zinc-500">Nobody has said they were there yet. Tap &quot;I was there&quot; to go first.</p>
+          <p className="text-ink-2">Nobody has said they were there yet. Tap &quot;I was there&quot; to go first.</p>
         )}
       </section>
       <Uploader eventId={id} />
