@@ -43,3 +43,16 @@ test("an invalid event title shows an error instead of creating the event", asyn
   await page.getByRole("button", { name: "Create event" }).click();
   await expect(page.getByText("Give the event a title")).toBeVisible();
 });
+
+test("an impossible event date shows an error instead of throwing", async ({ page }) => {
+  await signIn(page, `e2e-events-date-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await page.getByLabel("What should friends call you?").fill("Kit");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  // The browser's date picker blocks bad values, so turn the input into a text box first.
+  await page.getByLabel("Title").fill("Bad date night");
+  await page.getByLabel("Date").evaluate((el: HTMLInputElement) => { el.type = "text"; el.value = "2026-13-45"; });
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page.getByText("Pick a valid date.")).toBeVisible();
+  await expect(page).toHaveURL(/error=date/);
+});

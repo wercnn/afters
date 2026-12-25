@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extensionFor, isFileDesc, isUuid, isValidDateString, MAX_BYTES, validateFile } from "../lib/upload-rules";
+import { contentDispositionFor, extensionFor, isFileDesc, isUuid, isValidDateString, MAX_BYTES, validateFile } from "../lib/upload-rules";
 
 const sha = "a".repeat(64);
 const f = (o: Record<string, unknown> = {}) => ({ name: "a.jpg", type: "image/jpeg", bytes: 10, sha256: sha, ...o });
@@ -77,4 +77,22 @@ describe("client pre-check with a placeholder checksum", () => {
     expect(!r.ok && r.reason).toMatch(/Too large/);
   });
   it("rejects videos", () => expect(pre({ type: "video/mp4" }).ok).toBe(false));
+});
+
+describe("contentDispositionFor", () => {
+  it("formats an ASCII name", () =>
+    expect(contentDispositionFor("IMG_1.jpg")).toBe(`attachment; filename="IMG_1.jpg"; filename*=UTF-8''IMG_1.jpg`));
+  it("sanitises the fallback and percent-encodes UTF-8 for non-ASCII", () => {
+    const h = contentDispositionFor("Fotoğraf ü.jpg");
+    expect(h).toContain('filename="Foto_raf _.jpg"');
+    expect(h).toContain("filename*=UTF-8''Foto%C4%9Fraf%20%C3%BC.jpg");
+  });
+  it("can't break out of the quoted filename", () => {
+    const h = contentDispositionFor('a";b\\c.jpg');
+    expect(h).toContain('filename="a__b_c.jpg"');
+    expect(h.match(/"/g)).toHaveLength(2);
+    expect(h).toContain("filename*=UTF-8''a%22%3Bb%5Cc.jpg");
+  });
+  it("falls back for an empty name", () =>
+    expect(contentDispositionFor("  ")).toBe(`attachment; filename="download"; filename*=UTF-8''download`));
 });

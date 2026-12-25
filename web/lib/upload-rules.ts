@@ -53,3 +53,11 @@ export function isValidDateString(v: unknown): v is string {
   if (Number.isNaN(d.getTime())) return false;
   return d.toISOString().slice(0, 10) === v; // rejects roll-overs such as 2026-02-31
 }
+
+/** Content-Disposition for an original download: sanitised ASCII fallback plus RFC 5987 UTF-8 filename*. */
+export function contentDispositionFor(name: string): string {
+  const base = name.trim() || "download";
+  const ascii = base.replace(/[^\x20-\x7e]/g, "_").replace(/["\\%;]/g, "_");
+  const encoded = encodeURIComponent(base).replace(/['()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
