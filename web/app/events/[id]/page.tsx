@@ -8,6 +8,7 @@ import { GroupShell, PageSkeleton } from "../../group-shell";
 import { EventActions } from "./actions";
 import { Grid, type GridPhoto, type ZipState } from "./grid";
 import { Uploader } from "./uploader";
+import { SubmitButton } from "@/components/submit-button";
 
 type Attendee = { user_id: string; profiles: { display_name: string | null } | null };
 type Person = { id: string; name: string };
@@ -262,9 +263,9 @@ async function Event({ params, searchParams }: {
               )}
               {!hasPhotos && (
                 <form action={setAttendance.bind(null, id, !marked)}>
-                  <button className="min-h-11 text-ink-2 underline-offset-4 hover:underline">
+                  <SubmitButton className="min-h-11 text-ink-2 underline-offset-4 hover:underline">
                     {marked ? "I wasn't there" : "+ I was there too"}
-                  </button>
+                  </SubmitButton>
                 </form>
               )}
             </div>

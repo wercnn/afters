@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { FilmStrip } from "@/components/film-strip";
+import { SubmitButton } from "@/components/submit-button";
 import { supabaseForUser } from "@/lib/supabase-server";
 
 async function startGroup(formData: FormData) {
@@ -80,7 +81,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
           {error && ERRORS[error] && <p role="alert" className="text-red-text">{ERRORS[error]}</p>}
           <label htmlFor="name" className="font-semibold">Group name</label>
           <input id="name" name="name" required maxLength={60} className="h-12 w-full border-2 border-ink bg-white px-3 text-[19px]" />
-          <button className="btn btn-primary w-full">Start the group</button>
+          <SubmitButton className="btn btn-primary w-full">Start the group</SubmitButton>
         </div>
       </form>
     </main>

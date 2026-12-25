@@ -3,7 +3,6 @@
 // "Viewing and downloading"). While anything is processing, the page re-fetches every 3 s.
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useFormStatus } from "react-dom";
 import { FilmStrip } from "@/components/film-strip";
 import { Viewer } from "./viewer";
 import { frameNumbers, newestFirst } from "@/lib/frames";
@@ -15,11 +14,8 @@ export type ZipState = { state: "none" | "preparing" | "failed" } | { state: "re
 const REFRESH_MS = 3000;
 const STUCK_AFTER_MS = 2 * 60 * 1000; // show "Stuck?" only after this long in processing (ADR-0017)
 
-// Disabled while its form is submitting, so a double click sends one request.
-export function SubmitButton({ className, children }: { className: string; children: React.ReactNode }) {
-  const { pending } = useFormStatus();
-  return <button disabled={pending} className={`${className} disabled:opacity-50`}>{children}</button>;
-}
+export { SubmitButton } from "@/components/submit-button";
+import { SubmitButton } from "@/components/submit-button";
 
 const tile = "relative flex h-full w-full flex-col items-center justify-center gap-1 p-1 text-center";
 const whiteBtn = "min-h-11 bg-white px-3 text-sm font-semibold text-ink";

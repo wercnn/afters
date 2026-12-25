@@ -32,8 +32,10 @@ test("a new user starts a group, and / then goes straight into it", async ({ pag
     await expect(page.locator("main").getByRole("alert")).toHaveText("Give the group a name of 1 to 60 characters.");
 
     await page.getByLabel("Group name").fill(groupName);
-    await page.getByRole("button", { name: "Start the group" }).click();
+    // A double tap must not start two groups (the button is disabled while the first request runs).
+    await page.getByRole("button", { name: "Start the group" }).dblclick();
     await expect(page).toHaveURL(/\/groups\/[0-9a-f-]{36}$/);
+    expect((await db.from("groups").select("id").eq("name", groupName)).data).toHaveLength(1);
     await expect(page.getByRole("heading", { name: "What was the first night out?" })).toBeVisible();
 
     await page.goto("/");
