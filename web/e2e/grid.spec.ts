@@ -1,0 +1,99 @@
+import { createClient } from "@supabase/supabase-js";
+import { expect, test } from "@playwright/test";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { deflateSync } from "node:zlib";
+import { signIn, waitForCodeTemplate } from "./helpers";
+
+test.beforeAll(waitForCodeTemplate);
+
+// Minimal PNG encoder (solid colour, 8x8 RGB), as in upload.spec.ts.
+function crc32(buf: Buffer) {
+  let c = ~0;
+  for (const b of buf) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); }
+  return ~c >>> 0;
+}
+function chunk(type: string, data: Buffer) {
+  const len = Buffer.alloc(4); len.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type), data]);
+  const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([len, body, crc]);
+}
+function png(r: number, g: number, b: number) {
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(8, 0); ihdr.writeUInt32BE(8, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const row = Buffer.concat([Buffer.from([0]), Buffer.from(Array(8).fill([r, g, b]).flat())]);
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(Buffer.concat(Array(8).fill(row)))), chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+test("grid shows the thumbnail, downloads the exact original, retries a failed photo", async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await admin.storage.createBucket(process.env.S3_BUCKET!);
+
+  await signIn(page, `e2e-grid-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await page.getByLabel("What should friends call you?").fill("Gus");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await page.getByLabel("Title").fill(`Grid night ${Date.now()}`);
+  await page.getByLabel("Date").fill("2026-12-21");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  const eventUrl = page.url();
+  const eventId = eventUrl.split("/").pop()!;
+
+  try {
+    const buffer = png(12, 200, 99);
+    await page.getByLabel("Choose photos").setInputFiles({ name: "Gus's night.png", mimeType: "image/png", buffer });
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(1);
+
+    await page.reload();
+    const thumb = page.getByRole("img", { name: "Gus's night.png" });
+    await expect(thumb).toBeVisible({ timeout: 60_000 });
+
+    await thumb.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      dialog.getByRole("link", { name: "Download original" }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe("Gus's night.png");
+    const bytes = await readFile((await download.path())!);
+    expect(createHash("sha256").update(bytes).digest("hex")).toBe(createHash("sha256").update(buffer).digest("hex"));
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+
+    // Retry: force the photo to failed with no jobs, then retry from the UI.
+    const { data: photos } = await admin.from("photos").select("id").eq("event_id", eventId);
+    const photoId = photos![0].id as string;
+    await admin.from("jobs").delete().eq("payload->>photo_id", photoId);
+    await admin.from("photos").update({ status: "failed" }).eq("id", photoId);
+    await page.reload();
+    await expect(page.getByText("Couldn't process this photo")).toBeVisible();
+    await page.getByRole("button", { name: "Retry" }).click();
+    await expect(async () => {
+      const { data: jobs } = await admin.from("jobs").select("id").eq("type", "process_photo").eq("payload->>photo_id", photoId);
+      expect(jobs).toHaveLength(1);
+    }).toPass({ timeout: 10_000 });
+    await expect(page.getByRole("img", { name: "Gus's night.png" })).toBeVisible({ timeout: 60_000 });
+
+    // Access: signed out gets 401, a signed-in non-member gets 404.
+    const anon = await browser.newContext();
+    expect((await anon.request.get(`/api/photos/${photoId}/download`, { maxRedirects: 0 })).status()).toBe(401);
+    const otherPage = await anon.newPage();
+    await signIn(otherPage, `e2e-grid-other-${Date.now()}@example.com`);
+    await otherPage.getByLabel("What should friends call you?").fill("Nobody");
+    await otherPage.getByRole("button", { name: "Continue" }).click();
+    await expect(otherPage.getByRole("button", { name: "Continue" })).toBeHidden();
+    expect((await anon.request.get(`/api/photos/${photoId}/download`, { maxRedirects: 0 })).status()).toBe(404);
+    await anon.close();
+  } finally {
+    const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
+    const ids = (left ?? []).map((p) => p.id);
+    if (ids.length) await admin.from("jobs").delete().in("payload->>photo_id", ids);
+    await admin.from("events").delete().eq("id", eventId);
+  }
+});

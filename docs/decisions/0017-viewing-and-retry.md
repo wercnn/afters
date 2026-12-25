@@ -1,0 +1,25 @@
+# ADR-0017: Viewing, downloading and retrying photos
+
+- Status: accepted
+- Date: 2026-12-25
+- Tasks: 1.5b, 1.6
+- PRs: #18
+- Docs affected: docs/architecture.md
+
+## Context
+The event grid shows thumbnails from private storage, lets members download originals, and must recover photos that failed or got stuck. Clients can't update `photos.status` or touch `jobs` (ADR-0013), and storage is private (ADR-0006).
+
+## Decision
+- **Who may retry:** any member of the event's group, not only the uploader. A retry only re-runs processing on bytes that are already stored. It can't change content or visibility, and a friend should be able to recover someone else's stuck photo. The server action first checks, as the user through RLS, that the photo is visible. Only then does it use the service role to reset `status` to `processing` and enqueue `process_photo`. It does that only for a `failed` photo, or a `processing` photo with no queued or running job.
+- **Double retries:** two simultaneous clicks can each enqueue a job. That is harmless: the second job finds the photo no longer `processing` and does nothing (`docs/worker.md`).
+- **The "Stuck? Retry" button** appears only on photos that have been `processing` for more than 2 minutes.
+- **Link lifetimes:** presigned GETs for thumbnails are signed at the start of the hour (`signingDate` rounded down) and valid for 2 hours. So a thumbnail's URL stays the same for at least an hour and the browser can cache it, instead of downloading it again on every refresh. Original downloads go through `/api/photos/<id>/download`, which checks access on every request and redirects to a **60 s** presigned GET with the original filename.
+- **Refresh:** while any photo in view is `processing`, the grid calls `router.refresh()` every **3 s**, which matches the worker's idle poll.
+
+## Alternatives considered
+- Only the uploader may retry. Stricter, but a stuck photo would stay stuck whenever its uploader isn't around, and retrying exposes nothing new.
+- A public CDN for thumbnails. Photos are private to the group, so no.
+- Fresh signatures on every render. Simpler, but every refresh would download every thumbnail again.
+
+## Consequences
+A thumbnail link stays usable for up to 2 hours after a member loads it, even if they leave the group in the meantime. That is acceptable for 1000 px previews, because originals always go through the access-checked route.
