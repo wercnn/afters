@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2026-12-25
 - Tasks: 1.8f (1.8f1 database, 1.8f2 UI and script)
-- PRs: (1.8f1), (1.8f2)
+- PRs: #49, (1.8f2)
 - Docs affected: docs/data-model.md, docs/auth-and-privacy.md
 - Amends: ADR-0013 (the `groups` insert policy)
 
