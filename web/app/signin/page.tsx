@@ -8,8 +8,15 @@ import { Suspense, useMemo, useState, type FormEvent } from "react";
 
 type Step = "email" | "code" | "name" | "done";
 
+// Only same-origin paths. Resolving with URL catches tricks like "//evil.com" and "/\\evil.com".
 function safeNext(next: string | null): string | null {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : null;
+  if (!next) return null;
+  try {
+    const url = new URL(next, window.location.origin);
+    return url.origin === window.location.origin ? url.pathname + url.search + url.hash : null;
+  } catch {
+    return null;
+  }
 }
 
 function SignIn() {
@@ -18,7 +25,7 @@ function SignIn() {
     [],
   );
   const router = useRouter();
-  const next = safeNext(useSearchParams().get("next"));
+  const nextParam = useSearchParams().get("next");
   const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
@@ -40,6 +47,7 @@ function SignIn() {
 
   function finish(displayName: string) {
     setName(displayName);
+    const next = safeNext(nextParam);
     if (next) router.push(next);
     else setStep("done");
   }
@@ -69,11 +77,13 @@ function SignIn() {
   const saveName = (e: FormEvent) => {
     e.preventDefault();
     run(async () => {
+      const displayName = name.trim();
+      if (!displayName) throw new Error("Please enter a name");
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error("Not signed in");
-      const { error } = await supabase.from("profiles").update({ display_name: name.trim() }).eq("id", user.id);
+      const { error } = await supabase.from("profiles").update({ display_name: displayName }).eq("id", user.id);
       if (error) throw error;
-      finish(name.trim());
+      finish(displayName);
     });
   };
 
@@ -97,7 +107,7 @@ function SignIn() {
           <input id="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}
             required className={input} value={code} onChange={(e) => setCode(e.target.value)} />
           <button className={button} disabled={busy}>Sign in</button>
-          <button type="button" className="text-sm underline" onClick={() => setStep("email")}>Use a different email</button>
+          <button type="button" className="text-sm underline" onClick={() => { setCode(""); setStep("email"); }}>Use a different email</button>
         </form>
       )}
       {step === "name" && (

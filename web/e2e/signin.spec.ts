@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-// Local Supabase sends auth emails to Mailpit (the CLI mail catcher).
-const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
+// Local Supabase sends auth emails to Mailpit (the CLI mail catcher), on the CLI's default port.
+const MAILPIT = "http://127.0.0.1:54324";
 
 async function latestCode(email: string, after: number): Promise<string> {
   for (let i = 0; i < 30; i++) {
@@ -18,8 +18,8 @@ async function latestCode(email: string, after: number): Promise<string> {
   throw new Error(`no sign-in code for ${email}`);
 }
 
-async function signIn(page: Page, email: string) {
-  await page.goto("/signin");
+async function signIn(page: Page, email: string, path = "/signin") {
+  await page.goto(path);
   const sentAt = Date.now() - 1000;
   await page.getByLabel("Email").fill(email);
   // Supabase allows one code per email per max_frequency (1s locally); retry like a person would.
@@ -42,10 +42,11 @@ test("new user signs in with an emailed code, picks a name, and keeps the same p
   await expect(page.getByRole("status")).toHaveText("Signed in as Robin");
   await first.close();
 
-  // Fresh browser, same email: no name prompt, same profile.
+  // Fresh browser, same email: no name prompt, same profile. The off-site `next` ("/\\evil.com") is ignored.
   const second = await browser.newContext();
   const page2 = await second.newPage();
-  await signIn(page2, email);
+  await signIn(page2, email, "/signin?next=/%5Cevil.com");
   await expect(page2.getByRole("status")).toHaveText("Signed in as Robin");
+  expect(new URL(page2.url()).host).toBe("localhost:3000");
   await second.close();
 });
