@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2026-12-25
 - Tasks: 0.5a, 2.5
-- PRs:
+- PRs: #5
 - Docs affected: docs/data-model.md
 
 ## Context

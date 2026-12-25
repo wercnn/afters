@@ -32,7 +32,7 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
   - `awards` (id, event_id, title, user_id, value, detail, hidden bool default false, computed_at, algo_version)
   Seed: one group, one event, two users.
   *Check:* `make db-reset` is clean; `docs/data-model.md` describes every table.
-- [ ] **0.5b Schema: RLS. {opus}** Row-level security on every table: members read/write only their groups' data; only the uploader deletes their photo; only the owner changes events; `jobs` and embeddings are service-role only.
+- [x] **0.5b Schema: RLS. {opus}** Row-level security on every table: members read/write only their groups' data; only the uploader deletes their photo; only the owner changes events; `jobs` and embeddings are service-role only.
   *Check:* RLS tests show a non-member can't read another group's photos, faces or awards; `docs/data-model.md` lists every policy.
 
 ## M1 — Album (goal: friends use it at a real event)
