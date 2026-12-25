@@ -25,3 +25,7 @@ note — flaky: signin.spec status locator matched Next's "Compiling…" indicat
 1.5d — Stabilise e2e: exact-text sign-in assertions, zip "Preparing" state optional — PR #22
 1.6a — Delete own photo: RLS delete, duplicate re-evaluation, original/thumb/zips removed — PR #23
 1.6b1 — Event page UX: 390px layout, empty states, uploader names, grid refresh after upload, make test-e2e-ui — PR #24
+1.6b2 — Mobile layout for sign-in/join/group pages, mobile.spec (no overflow at 390px, uploader names), screenshot — PR #25 — docs/screenshots/event-mobile-390.png
+
+![Event page at 390px](docs/screenshots/event-mobile-390.png)
+
