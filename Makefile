@@ -1,4 +1,4 @@
-.PHONY: install env dev stop test test-web test-e2e test-worker db-reset eval s3-check
+.PHONY: install env dev stop test test-db test-web test-e2e test-worker db-reset eval s3-check
 
 # Export .env (if present) to child processes
 ifneq (,$(wildcard .env))
@@ -26,7 +26,10 @@ dev:
 stop:
 	supabase stop
 
-test: test-web test-e2e test-worker
+test: test-db test-web test-e2e test-worker
+
+test-db:
+	supabase test db
 
 test-web:
 	cd web && npm test

@@ -87,11 +87,42 @@ Background work queue (ADR-0002). `id` (bigint identity), `type`, `payload` json
 ### awards
 `id`, `event_id`, `title`, `user_id` (cascades), `value` numeric, `detail` jsonb, `hidden` (default false; set by "That's wrong"), `computed_at`, `algo_version`.
 
+## Storage key layout
+- Originals: `events/<event_id>/originals/<uuid>.<ext>`. The insert policy checks the key with a regex: the name may contain only `[A-Za-z0-9_-]` plus one optional extension, so it can't contain `/` or `..`. A photo row can only point inside its own event.
+- Worker outputs (thumbnails, zips) go under `events/<event_id>/`. The worker writes them with the service role.
+
 ## Deleting a user
 Deleting the `auth.users` row cascades to the profile, and from there to `group_members`, `event_attendees`, `faces`, `person_attributes` (through faces), `user_face_profiles` and `awards`. It sets these links to null: `photos.uploader_id`, `groups.created_by`, `events.created_by` and the user links on `face_clusters` (ADR-0012).
 
 ## Policies
-RLS is enabled on every table with no policies yet, so the anon and authenticated roles can't read or write anything. The service role (used by the worker) bypasses RLS. Policies come in task 0.5b.
+Migration `20261225010000_rls_policies.sql` (ADR-0013). Every policy applies to the `authenticated` role. `anon` has no policies, so it sees nothing. The service role, which the worker and trusted server routes use, bypasses RLS.
+
+Membership is checked by `SECURITY DEFINER` helpers in the `private` schema, which the API doesn't expose: `is_group_member`, `is_group_owner`, `is_event_member`, `is_photo_member`, `is_face_member`, `shares_group_with` and `group_has_members`. "Owner" means the group owner (`group_members.role = 'owner'`).
+
+| Table | select | insert | update | delete |
+|---|---|---|---|---|
+| profiles | self + co-members | (trigger) | self; only `display_name`, `hidden_from_awards` | (cascade from auth) |
+| groups | members; creator only until the first member row exists | only `name`, `created_by = self` (invite code is generated) | owner; only `name` | owner |
+| group_members | members | creator adds self as owner of a group with no members yet | owner; only `role` | self (leave) or owner |
+| events | members | members; only `group_id, title, date, created_by = self` | owner; only `title`, `date` | owner |
+| event_attendees | members | self, if a member | — | self |
+| photos | members | members, `uploader_id = self`, key matches `events/<event_id>/originals/<name>[.ext]`; only the upload columns | — (worker) | uploader |
+| face_clusters | members | — (worker) | — (server routes, 2.3) | — |
+| faces | members | — | — | — |
+| person_attributes | members | — | — | — |
+| awards | members | — | members; only `hidden` | — |
+| user_face_profiles | — | — | — | — |
+| jobs | — | — | — | — |
+
+Column grants:
+- Clients can't change `groups.invite_code`, `groups.created_by` or `events.status`. Server routes and the worker set them.
+- Clients can't change `profiles.face_matching_consent`. Server routes change it so they can delete face data in the same step (tasks 2.3 and 2.5).
+- When inserting a photo, clients can set only `event_id, uploader_id, storage_key, original_filename, mime_type, bytes, sha256`. The worker sets every other column.
+- `profiles.email` and `faces.embedding` aren't granted to clients, so clients must name the columns they select (`select *` fails on those tables).
+- `jobs` and `user_face_profiles` have no grants at all for clients.
+- Joining a group by invite code goes through a server route that uses the service role (task 1.1).
+
+Tests: `supabase/tests/rls.test.sql` (pgTAP, run by `make test-db` as part of `make test`).
 
 ## Seed
 - Users: Alex (`11111111-…`, `alex@example.com`, owner) and Sam (`22222222-…`, `sam@example.com`, member).
@@ -99,4 +130,4 @@ RLS is enabled on every table with no policies yet, so the anon and authenticate
 - Event: "Friendsgiving" (`eeeeeeee-…`).
 
 ## Related decisions
-ADR-0002, ADR-0004, ADR-0006, ADR-0011, ADR-0012
+ADR-0002, ADR-0004, ADR-0006, ADR-0011, ADR-0012, ADR-0013

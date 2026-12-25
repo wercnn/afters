@@ -32,8 +32,11 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
   - `awards` (id, event_id, title, user_id, value, detail, hidden bool default false, computed_at, algo_version)
   Seed: one group, one event, two users.
   *Check:* `make db-reset` is clean; `docs/data-model.md` describes every table.
-- [ ] **0.5b Schema: RLS. {opus}** Row-level security on every table: members read/write only their groups' data; only the uploader deletes their photo; only the owner changes events; `jobs` and embeddings are service-role only.
+- [x] **0.5b Schema: RLS. {opus}** Row-level security on every table: members read/write only their groups' data; only the uploader deletes their photo; only the owner changes events; `jobs` and embeddings are service-role only.
   *Check:* RLS tests show a non-member can't read another group's photos, faces or awards; `docs/data-model.md` lists every policy.
+
+- [ ] **0.5c RLS hardening. {opus}** (split from 0.5b for size) Trigger so a client can't demote or remove a group's last owner (group/user deletion cascades still work); indexes on FKs that cascade or set null (from the 0.5a review).
+  *Check:* pgTAP tests for last-owner demote/leave and owner deleting a group; `make db-reset` clean.
 
 ## M1 — Album (goal: friends use it at a real event)
 
@@ -41,7 +44,7 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
   *Check:* e2e reads the code from the local mail catcher and lands on the group page; a second sign-in with the same email reaches the same profile.
 - [ ] **1.2 Events + attendance.** Group page lists events; create event (title, date); "I was there" button.
   *Check:* e2e: create event, mark attendance.
-- [ ] **1.3 Upload.** Multi-file picker (images incl. HEIC; reject videos with a clear message). For each file: compute sha256 in the browser; skip if already in the event; get a presigned PUT URL for R2/local S3 from a server route; upload the original directly; insert `photos` row (status processing) and `jobs` row (`process_photo`). Per-file progress; retry failed files.
+- [ ] **1.3 Upload.** Multi-file picker (images incl. HEIC; reject videos with a clear message). For each file: compute sha256 in the browser; skip if already in the event; get a presigned PUT URL for R2/local S3 from a server route; upload the original directly; insert `photos` row (status processing; key `events/<event_id>/originals/…`) and have a server route insert the `jobs` row (`process_photo`) with the service role (clients can't write `jobs`, ADR-0013). Per-file progress; retry failed files.
   *Check:* e2e: upload 3 generated images + 1 duplicate → 3 photo rows, 3 queued jobs, duplicate reported as skipped.
 - [ ] **1.4 Worker loop. {opus}** Poll `jobs` with `SELECT … FOR UPDATE SKIP LOCKED` where `run_after <= now()`; set `locked_at`; requeue jobs locked > 10 min; max 3 attempts with backoff; store error text. Idle sleep 3s (this also keeps the free Supabase project active). `process_photo`: download original, HEIC→JPEG for processing (original untouched), EXIF rotation, thumbnail 1000px WebP, `taken_at_local` + offset if present, phash (mark near-duplicates within the event as `duplicate`), Laplacian blur score, status ready/failed.
   *Check:* pytest with generated JPEGs (with/without EXIF, rotated, near-duplicate) and real files in `worker/fixtures/photos/` if present (skip if empty); stuck-job test.

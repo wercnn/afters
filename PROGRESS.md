@@ -6,3 +6,4 @@
 0.3 — CI: GitHub Actions job `test` running make test against local Supabase — PR #3
 0.4 — Branch protection: ruleset main_protect (PR required, check `test` required, no force push, no deletion) — set by owner
 0.5a — Schema: 12 tables, pgvector, profile trigger, deny-all RLS, seed (1 group, 1 event, 2 users) — PR #5
+0.5b — RLS: policies on all tables, private membership helpers, column grants, 35 pgTAP tests — PR #6
