@@ -45,3 +45,4 @@ note — flaky: signin.spec status locator matched Next's "Compiling…" indicat
 1.6e5 — Photo viewer: black page with sprocket rows, "N of M", uploader and taken time, arrows + keys, Download original, Delete → Really delete? / Keep it — PR #39
 1.6e — Contact-sheet design done (1.6e1a–1.6e7b); review follow-ups noted under Later polish — PR #40
 1.6f — Page changes keep the nav (shell-shaped skeleton instead of white "Loading…"), menu-only event list on phone — PR #41
+1.8a — Deploy infra: worker Dockerfile, with_prod_env (no value printing), make deploy-db (migrations pushed) and r2-cors, R2-safe boto3 checksums — PR #43
