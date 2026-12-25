@@ -4,13 +4,15 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
+import { FilmStrip } from "@/components/film-strip";
+import { frameNumbers, newestFirst } from "@/lib/frames";
 
 export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; createdAt: string; processingSince: string | null; uploaderId: string; uploaderName: string };
 
 export type ZipState = { state: "none" | "preparing" | "failed" } | { state: "ready"; at: string };
 
 const REFRESH_MS = 3000;
-const STUCK_AFTER_MS = 2 * 60 * 1000; // show "Stuck? Retry" only after this long in processing (ADR-0017)
+const STUCK_AFTER_MS = 2 * 60 * 1000; // show "Stuck?" only after this long in processing (ADR-0017)
 
 // Disabled while its form is submitting, so a double click sends one request.
 export function SubmitButton({ className, children }: { className: string; children: React.ReactNode }) {
@@ -18,12 +20,17 @@ export function SubmitButton({ className, children }: { className: string; child
   return <button disabled={pending} className={`${className} disabled:opacity-50`}>{children}</button>;
 }
 
-export function Grid({ photos, retry, zip, currentUserId, deletePhoto }: {
-  photos: GridPhoto[]; retry: (photoId: string) => Promise<void>;
+const tile = "relative flex h-full w-full flex-col items-center justify-center gap-1 p-1 text-center";
+const whiteBtn = "min-h-11 bg-white px-3 text-sm font-semibold text-ink";
+
+export function Grid({ photos, groupName, retry, zip, currentUserId, deletePhoto }: {
+  photos: GridPhoto[]; groupName: string; retry: (photoId: string) => Promise<void>;
   zip: ZipState;
   currentUserId: string; deletePhoto: (photoId: string) => Promise<void>;
 }) {
   const router = useRouter();
+  const numbers = frameNumbers(photos);
+  const shown = newestFirst(photos);
   const [openRaw, setOpenRaw] = useState<GridPhoto | null>(null);
   // If the open photo was deleted (the page re-rendered without it), the lightbox closes by itself.
   const open = openRaw && photos.some((p) => p.id === openRaw.id) ? openRaw : null;
@@ -54,40 +61,52 @@ export function Grid({ photos, retry, zip, currentUserId, deletePhoto }: {
   }, [open]);
 
   return (
-    <section aria-labelledby="photos">
-      <h2 id="photos" className="mb-2 font-medium">Photos</h2>
+    <section aria-label="Photos">
       {photos.length === 0 ? (
-        <p className="text-ink-2">No photos yet. Add the first ones with Upload photos.</p>
+        <div className="flex flex-col gap-4">
+          <FilmStrip blank={3} />
+          <h2 className="text-[32px] font-bold leading-tight">Nobody’s developed this one</h2>
+          <p className="text-ink-2">Upload the first photos and everyone in {groupName} can add theirs.</p>
+        </div>
       ) : (
-        <ul className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 md:grid-cols-4">
-          {photos.map((p) => (
-            <li key={p.id} data-status={p.status} className="flex flex-col gap-1">
-              <div className="aspect-square overflow-hidden bg-frame">
+        <FilmStrip frames={shown.map((p) => ({
+          key: p.id,
+          number: numbers.get(p.id),
+          children: (
+            <div data-status={p.status} className="h-full w-full">
               {p.status === "ready" && p.thumbUrl ? (
                 <button type="button" className="h-full w-full" onClick={() => setOpen(p)}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL; no image optimizer for it */}
-                  <img src={p.thumbUrl} alt={p.name ?? "Photo"} className="h-full w-full object-cover" />
+                  <img src={p.thumbUrl} alt={`${p.name ?? "Photo"}, by ${p.uploaderName}`} className="h-full w-full object-cover" />
                 </button>
               ) : p.status === "failed" ? (
-                <form action={retry.bind(null, p.id)} className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-sm">
-                  <p>Couldn&apos;t process this photo</p>
-                  <SubmitButton className="btn btn-primary">Retry</SubmitButton>
+                <form action={retry.bind(null, p.id)} className={tile}>
+                  <svg aria-hidden="true" viewBox="0 0 100 60" className="pointer-events-none absolute inset-1 h-[calc(100%-8px)] w-[calc(100%-8px)] text-pen" preserveAspectRatio="none" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
+                    <path d="M52 5C25 3 6 14 6 30c0 17 22 26 46 25 26-1 43-12 41-28C91 13 70 4 40 8" vectorEffect="non-scaling-stroke" />
+                  </svg>
+                  <p className="relative text-sm font-semibold text-white">Failed</p>
+                  <SubmitButton className={whiteBtn}>Retry</SubmitButton>
                 </form>
               ) : (
-                <div className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-sm text-white">
-                  <p>Processing…</p>
-                  {now !== null && now - new Date(p.processingSince ?? p.createdAt).getTime() > STUCK_AFTER_MS && (
-                    <form action={retry.bind(null, p.id)}>
-                      <SubmitButton className="min-h-11 text-xs underline">Stuck? Retry</SubmitButton>
-                    </form>
+                <div className={tile}>
+                  {now !== null && now - new Date(p.processingSince ?? p.createdAt).getTime() > STUCK_AFTER_MS ? (
+                    <>
+                      <p className="text-sm text-white">Taking a while</p>
+                      <form action={retry.bind(null, p.id)}>
+                        <SubmitButton className={whiteBtn}>Stuck?<span className="sr-only"> Retry</span></SubmitButton>
+                      </form>
+                    </>
+                  ) : (
+                    <>
+                      <span aria-hidden="true" className="size-5 animate-spin motion-reduce:animate-none rounded-full border-2 border-white/30 border-t-white" />
+                      <p className="text-sm text-white">Processing</p>
+                    </>
                   )}
                 </div>
               )}
-              </div>
-              <p className="truncate text-xs text-ink-2">by {p.uploaderName}</p>
-            </li>
-          ))}
-        </ul>
+            </div>
+          ),
+        }))} />
       )}
       {open && (
         <div role="dialog" aria-modal="true" aria-label="Photo" className="fixed inset-0 z-10 flex flex-col items-center justify-center gap-3 overflow-y-auto bg-black/80 p-4"
