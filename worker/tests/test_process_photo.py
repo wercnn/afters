@@ -116,6 +116,36 @@ def test_missing_original_retries_then_fails_on_last_attempt(conn, add_photo):
     assert photo(conn, pid)["status"] == "failed"
 
 
+def test_truncated_heic_fails_without_retry(conn, add_photo):
+    out = io.BytesIO()
+    scene(640, 480).save(out, format="HEIF", quality=80)
+    pid = add_photo(out.getvalue()[:-10])
+    run(pid)
+    assert photo(conn, pid)["status"] == "failed"
+
+
+def test_any_error_on_last_attempt_fails_the_photo(conn, add_photo, monkeypatch):
+    pid = add_photo(jpeg(scene(seed=4)))
+
+    def broken_put(*_a, **_k):
+        raise RuntimeError("storage write failed")
+
+    monkeypatch.setattr(storage, "put_bytes", broken_put)
+    with pytest.raises(RuntimeError):
+        run(pid, attempts=1)
+    assert photo(conn, pid)["status"] == "processing"
+    with pytest.raises(RuntimeError):
+        run(pid, attempts=jobs.MAX_ATTEMPTS)
+    assert photo(conn, pid)["status"] == "failed"
+
+
+def test_failed_photo_is_skipped(conn, add_photo):
+    pid = add_photo(jpeg(scene(seed=5)))
+    conn.execute("update public.photos set status = 'failed' where id = %s", (pid,))
+    run(pid)
+    assert photo(conn, pid)["thumb_key"] is None
+
+
 def test_running_twice_is_harmless(conn, add_photo):
     pid = add_photo(jpeg(scene(seed=3)))
     run(pid)

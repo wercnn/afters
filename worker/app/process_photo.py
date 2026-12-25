@@ -41,31 +41,43 @@ def handle(job: jobs.Job) -> None:
         photo = conn.execute(
             "select id, event_id, storage_key, sha256, status from public.photos where id = %s", (photo_id,)
         ).fetchone()
-        if photo is None or photo["status"] in DONE_STATUSES:
-            return  # deleted meanwhile, or already processed (re-run after a lost `complete`)
+        if photo is None or photo["status"] != "processing":
+            # Deleted, already processed (re-run after a lost `complete`), or failed. A retry (task 1.5) sets
+            # status back to 'processing' before it re-enqueues the job.
+            return
         try:
-            data = storage.get_bytes(photo["storage_key"])
+            _process(conn, photo)
         except Exception:
-            # Storage trouble may be temporary: let the job retry, but don't leave the photo stuck on the last try.
+            # Temporary trouble (storage, DB, ...) is retried by the queue; on the last attempt the photo must not
+            # stay stuck in 'processing'.
             if job.attempts >= jobs.MAX_ATTEMPTS:
-                _mark_failed(conn, photo_id, "original could not be downloaded")
+                try:
+                    _mark_failed(conn, photo_id, f"gave up after {job.attempts} attempts")
+                except Exception as e:  # noqa: BLE001 - the original error is what gets recorded on the job
+                    print(f"photo {photo_id}: could not mark failed: {e}", flush=True)
             raise
 
-        if hashlib.sha256(data).hexdigest() != photo["sha256"]:
-            return _mark_failed(conn, photo_id, "stored bytes don't match the sha256 the browser sent (ADR-0014)")
-        try:
-            p = images.process(data)
-        except images.ImageError as e:
-            return _mark_failed(conn, photo_id, str(e))  # retrying can't fix an unreadable file
 
-        key = thumb_key(str(photo["event_id"]), str(photo["id"]))
-        storage.put_bytes(key, p.thumb_webp, "image/webp")
-        dup_of = _near_duplicate_of(conn, photo, p.phash)
-        conn.execute(
-            """update public.photos
-               set thumb_key = %s, width = %s, height = %s, taken_at_local = %s, taken_at_offset = %s,
-                   phash = %s, blur_score = %s, status = %s, duplicate_of = %s
-               where id = %s and status = 'processing'""",
-            (key, p.width, p.height, p.taken_at_local, p.taken_at_offset, p.phash, p.blur_score,
-             "duplicate" if dup_of else "ready", dup_of, photo_id),
-        )
+def _process(conn, photo: dict) -> None:
+    photo_id = str(photo["id"])
+    data = storage.get_bytes(photo["storage_key"])
+    if hashlib.sha256(data).hexdigest() != photo["sha256"]:
+        return _mark_failed(conn, photo_id, "stored bytes don't match the sha256 the browser sent (ADR-0014)")
+    try:
+        p = images.process(data)
+    except images.ImageError as e:
+        return _mark_failed(conn, photo_id, str(e))  # retrying can't fix an unreadable file
+
+    key = thumb_key(str(photo["event_id"]), photo_id)
+    storage.put_bytes(key, p.thumb_webp, "image/webp")
+    dup_of = _near_duplicate_of(conn, photo, p.phash)
+    cur = conn.execute(
+        """update public.photos
+           set thumb_key = %s, width = %s, height = %s, taken_at_local = %s, taken_at_offset = %s,
+               phash = %s, blur_score = %s, status = %s, duplicate_of = %s
+           where id = %s and status = 'processing'""",
+        (key, p.width, p.height, p.taken_at_local, p.taken_at_offset, p.phash, p.blur_score,
+         "duplicate" if dup_of else "ready", dup_of, photo_id),
+    )
+    if cur.rowcount == 0:  # deleted (or changed) while we worked: don't leave an orphaned thumbnail
+        storage.delete(key)

@@ -5,6 +5,7 @@ Idle sleep is 3s; polling also keeps the free Supabase project from pausing (ADR
 import time
 import traceback
 from collections.abc import Callable
+
 import psycopg
 
 from app import jobs, process_photo

@@ -45,7 +45,7 @@ def decode(data: bytes) -> Image.Image:
         img.load()
     except Image.DecompressionBombError as e:  # not an OSError; retrying would never help
         raise ImageError(f"image too large to process: {e}") from e
-    except (UnidentifiedImageError, OSError, SyntaxError) as e:
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError) as e:  # pillow-heif: ValueError on corrupt HEIC
         raise ImageError(f"not a readable image: {e}") from e
     return img
 
