@@ -20,6 +20,6 @@ Links go both ways: each record lists the tasks and PRs it affected, and each PR
 | ADR-0013 | RLS design: SECURITY DEFINER membership helpers in `private`, column grants hide emails/embeddings, group owner controls events | accepted | 0.5b, 0.5c, 1.1 | #6, #7, #9 | data-model.md, auth-and-privacy.md |
 | ADR-0014 | Upload limits (50 MB; JPEG/PNG/WebP/GIF/HEIC/AVIF/TIFF only, no SVG/video), presigned PUT + HEAD check, client hash untrusted, orphaned objects left for a later cleanup | accepted | 1.3a, 1.3b, 1.6 | #11, #12 | architecture.md |
 | ADR-0015 | Worker uses psycopg + plain SQL for the job queue (SKIP LOCKED); 3 attempts, 30s/60s backoff, 10-min stuck requeue | accepted | 1.4a, 1.4c, 1.8 | #13 | worker.md |
-| ADR-0016 | Image pipeline: Pillow + pillow-heif + numpy; own pHash (near-dup ≤ 6 bits) and Laplacian blur; 1000px WebP thumbs | accepted | 1.4b, 1.4c, 3.3 | #14 | worker.md |
+| ADR-0016 | Image pipeline: Pillow + pillow-heif + numpy; own pHash (near-dup ≤ 6 bits) and Laplacian blur; 1000px WebP thumbs | accepted | 1.4b, 1.4c, 3.3 | #14, #15 | worker.md |
 
 Status values: proposed, accepted, superseded by ADR-XXXX.

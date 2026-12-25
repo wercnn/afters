@@ -99,7 +99,7 @@ def test_requeue_stuck(conn, jtype):
 def test_error_with_nul_bytes_is_recorded_not_fatal(conn, jtype):
     jid = jobs.enqueue(conn, jtype, {})
 
-    def handler(_payload):
+    def handler(_job):
         raise ValueError("bad EXIF \x00\x00 in file")
 
     assert main.run_once(conn, {jtype: handler})
@@ -132,8 +132,8 @@ def test_run_once_records_success_and_failure(conn, jtype):
     ok = jobs.enqueue(conn, jtype, {"ok": True})
     bad = jobs.enqueue(conn, jtype, {"ok": False})
 
-    def handler(payload):
-        if not payload["ok"]:
+    def handler(job):
+        if not job.payload["ok"]:
             raise ValueError("bad photo")
 
     assert main.run_once(conn, {jtype: handler})

@@ -15,9 +15,21 @@ The `jobs` table is the queue (ADR-0002). `worker/app/jobs.py` drives it with ps
 | fail | The error text is stored: traceback included, NUL bytes removed, last 4000 chars kept. If `attempts < 3` the job is requeued with backoff (30 s, then 60 s), otherwise `status = failed`. |
 | requeue_stuck | Jobs `running` with `locked_at` older than 10 minutes go back to `queued`, or to `failed` if out of attempts, with a note added to `error`. |
 
-Handlers are registered in `HANDLERS` in `main.py` (`process_photo` arrives in 1.4c). Tests: `worker/tests/test_jobs.py` runs against the local database and covers SKIP LOCKED, backoff, max attempts and stuck jobs.
+Handlers are registered in `HANDLERS` in `main.py` and receive the whole job (payload and attempts). Tests: `worker/tests/test_jobs.py` runs against the local database and covers SKIP LOCKED, backoff, max attempts and stuck jobs.
 
 Handlers must be safe to run twice: if `complete()` fails after a handler succeeded, the job runs again once the stuck sweep requeues it.
+
+## process_photo
+`worker/app/process_photo.py`, registered in `HANDLERS` (task 1.4c):
+1. Loads the photo row and only works on photos in `processing`. A missing, `ready`, `duplicate` or `failed` photo is skipped, which makes re-runs harmless. The 1.5 retry must set the status back to `processing` before it re-enqueues.
+2. Downloads the original. Any unexpected error (storage, database, ...) raises so the job retries. On the last attempt the photo is also marked `failed`, so it never stays stuck in `processing`.
+3. Recomputes the sha256. If it doesn't match the browser's value, the photo is marked `failed` (ADR-0014).
+4. Runs `images.process`. An unreadable or oversized file marks the photo `failed` straight away, because retrying can't fix it.
+5. Uploads the thumbnail to `events/<event_id>/thumbs/<photo_id>.webp`. If the row was deleted meanwhile, the thumbnail is deleted again.
+6. Near-duplicates: if another `ready` photo in the event is within pHash distance 6, the new photo becomes `duplicate` with `duplicate_of` pointing at the earliest such photo. Low-detail hashes, such as flat or black frames, never match.
+7. Updates the row: thumb_key, width, height, taken_at_local, taken_at_offset, phash, blur_score, and status `ready` or `duplicate`.
+
+There is one worker, so near-duplicate marking runs one photo at a time. If two workers ever ran, two near-identical photos processed at the same moment could both end up `ready` (ADR-0016). Tests: `worker/tests/test_process_photo.py` runs against local Postgres and S3.
 
 ## Image functions
 `worker/app/images.py` has pure functions that take bytes and return values, with no storage or database access (ADR-0016). `process(data)` returns:
