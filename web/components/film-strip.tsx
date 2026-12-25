@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { FILM_GRID } from "@/lib/config";
+import { FILM_GRID } from "../lib/config";
 
 export type Frame = {
   key: string;
