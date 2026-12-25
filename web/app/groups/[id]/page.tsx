@@ -1,8 +1,9 @@
 // Group page. Reads as the signed-in user, so RLS decides what's visible: non-members get a 404.
-import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { GroupShell } from "../../group-shell";
+import { CopyInviteLink } from "./copy-invite-link";
+import { FilmStrip } from "@/components/film-strip";
 import { supabaseForUser } from "@/lib/supabase-server";
 import { isValidDateString } from "@/lib/upload-rules";
 
@@ -61,47 +62,61 @@ async function Group({ params, searchParams }: {
     .order("date", { ascending: false })
     .order("created_at", { ascending: false });
 
+  const list = (members ?? []) as unknown as Member[];
+  const hasEvents = !!events && events.length > 0;
+  // Members can read invite_code under RLS ("groups: members read"; only insert/update are column-limited).
+  const { data: invite } = await supabase.from("groups").select("invite_code").eq("id", id).single();
+  const field = "h-12 w-full border-2 border-ink bg-white px-3 text-[19px] font-medium";
+  const form = (
+    <form action={createEvent.bind(null, id)} id="new-event" className="flex scroll-mt-4 flex-col gap-3">
+      {error && ERRORS[error] && <p role="alert" className="text-red-text">{ERRORS[error]}</p>}
+      <label className="flex flex-col gap-1 font-semibold">Title
+        <input name="title" required maxLength={80} className={field} />
+      </label>
+      <label className="flex flex-col gap-1 font-semibold">Date
+        <input name="date" type="date" required className={field} />
+      </label>
+      <button className="btn btn-primary w-full">Create event</button>
+    </form>
+  );
+
   return (
     <GroupShell groupId={id}>
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 p-[14px] lg:p-7">
-      <h1 className="text-2xl font-semibold">{group.name}</h1>
-      <section aria-labelledby="events">
-        <h2 id="events" className="mb-2 font-medium">Events</h2>
-        {events && events.length > 0 ? (
-          <ul className="flex flex-col">
-            {events.map((e) => (
-              <li key={e.id} className="py-2">
-                <Link className="underline" href={`/events/${e.id}`}>{e.title}</Link>
-                <span className="text-zinc-500"> {e.date}</span>
-              </li>
-            ))}
-          </ul>
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 p-[14px] lg:p-7">
+      <section className="flex flex-col gap-3">
+        {hasEvents ? (
+          <h1 className="text-[46px] leading-[1.05] font-bold">New event</h1>
         ) : (
-          <p className="text-zinc-500">No events yet. Create the first one below.</p>
+          <>
+            <h1 className="text-[46px] leading-[1.05] font-bold">What was the first night out?</h1>
+            <p className="text-ink-2">Name it, pick the date, then get everyone’s photos in.</p>
+            <FilmStrip blank={3} />
+          </>
         )}
-        <form action={createEvent.bind(null, id)} id="new-event" className="mt-3 flex scroll-mt-4 flex-col gap-2">
-          <h3 className="font-medium">New event</h3>
-          {error && ERRORS[error] && <p role="alert" className="text-red-600">{ERRORS[error]}</p>}
-          <label className="flex flex-col gap-1">Title
-            <input name="title" required maxLength={80} className="min-h-11 w-full rounded-lg border px-3 py-2 text-base" />
-          </label>
-          <label className="flex flex-col gap-1">Date
-            <input name="date" type="date" required className="min-h-11 w-full rounded-lg border px-3 py-2 text-base" />
-          </label>
-          <button className="min-h-11 rounded-lg bg-zinc-900 px-4 py-2 text-white">Create event</button>
-        </form>
+        {form}
       </section>
-      <section id="members" aria-labelledby="members-heading">
-        <h2 id="members-heading" className="mb-2 font-medium">Members</h2>
-        <ul className="flex flex-col gap-1">
-          {((members ?? []) as unknown as Member[]).map((m) => (
-            <li key={m.user_id}>
-              {m.profiles?.display_name ?? "Someone"}
-              {m.role === "owner" && <span className="text-zinc-500"> (owner)</span>}
-              {m.user_id === user.id && <span className="text-zinc-500"> (you)</span>}
-            </li>
-          ))}
+      <section id="members" aria-labelledby="members-heading" className="flex flex-col gap-2">
+        <h2 id="members-heading" className="text-[28px] leading-tight font-bold">
+          {list.length} {list.length === 1 ? "member" : "members"}
+        </h2>
+        <ul className="flex flex-col border-t border-rule">
+          {list.map((m) => {
+            const name = m.profiles?.display_name ?? "Someone";
+            return (
+              <li key={m.user_id} className="flex items-center gap-3 border-b border-rule py-2">
+                <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center bg-ink text-[15px] font-bold text-white">
+                  {name.slice(0, 2)}
+                </span>
+                <span>
+                  {name}
+                  {m.user_id === user.id && <>, that’s you</>}
+                  {m.role === "owner" && <span className="text-ink-2"> (owner)</span>}
+                </span>
+              </li>
+            );
+          })}
         </ul>
+        {invite?.invite_code && <CopyInviteLink code={invite.invite_code} />}
       </section>
     </main>
     </GroupShell>
