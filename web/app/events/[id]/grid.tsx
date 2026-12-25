@@ -59,30 +59,30 @@ export function Grid({ photos, retry, zip, requestZip, eventId, currentUserId, d
       <h2 id="photos" className="mb-2 font-medium">Photos</h2>
       <div className="mb-3 flex flex-wrap items-center gap-3">
         {!hasReady ? (
-          <p className="text-zinc-500">Nothing to download yet</p>
+          <p className="text-ink-2">Nothing to download yet</p>
         ) : zip.state === "preparing" ? (
-          <p role="status" className="text-zinc-500">Preparing zip…</p>
+          <p role="status" className="text-ink-2">Preparing zip…</p>
         ) : zip.state === "ready" ? (
           <>
-            <a href={`/api/events/${eventId}/zip`} className="flex min-h-11 items-center rounded-lg bg-zinc-900 px-4 py-2 text-white">Download all (zip)</a>
+            <a href={`/api/events/${eventId}/zip`} className="btn btn-primary">Download all (zip)</a>
             <form action={requestZip}><SubmitButton className="min-h-11 text-sm underline">Make a new zip</SubmitButton></form>
           </>
         ) : zip.state === "failed" ? (
           <>
-            <p role="alert" className="text-red-600">Couldn&apos;t build the zip.</p>
-            <form action={requestZip}><SubmitButton className="min-h-11 rounded-lg bg-zinc-900 px-4 py-2 text-white">Try again</SubmitButton></form>
+            <p role="alert" className="text-red-text">Couldn&apos;t build the zip.</p>
+            <form action={requestZip}><SubmitButton className="btn btn-primary">Try again</SubmitButton></form>
           </>
         ) : (
-          <form action={requestZip}><SubmitButton className="min-h-11 rounded-lg bg-zinc-900 px-4 py-2 text-white">Download all</SubmitButton></form>
+          <form action={requestZip}><SubmitButton className="btn btn-primary">Download all</SubmitButton></form>
         )}
       </div>
       {photos.length === 0 ? (
-        <p className="text-zinc-500">No photos yet. Add the first ones above.</p>
+        <p className="text-ink-2">No photos yet. Add the first ones above.</p>
       ) : (
         <ul className="grid grid-cols-2 gap-2 min-[480px]:grid-cols-3 md:grid-cols-4">
           {photos.map((p) => (
             <li key={p.id} data-status={p.status} className="flex flex-col gap-1">
-              <div className="aspect-square overflow-hidden rounded bg-zinc-100">
+              <div className="aspect-square overflow-hidden bg-frame">
               {p.status === "ready" && p.thumbUrl ? (
                 <button type="button" className="h-full w-full" onClick={() => setOpen(p)}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL; no image optimizer for it */}
@@ -91,10 +91,10 @@ export function Grid({ photos, retry, zip, requestZip, eventId, currentUserId, d
               ) : p.status === "failed" ? (
                 <form action={retry.bind(null, p.id)} className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-sm">
                   <p>Couldn&apos;t process this photo</p>
-                  <SubmitButton className="min-h-11 rounded-lg bg-zinc-900 px-3 text-white">Retry</SubmitButton>
+                  <SubmitButton className="btn btn-primary">Retry</SubmitButton>
                 </form>
               ) : (
-                <div className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-sm text-zinc-500">
+                <div className="flex h-full flex-col items-center justify-center gap-2 p-2 text-center text-sm text-white">
                   <p>Processing…</p>
                   {now !== null && now - new Date(p.processingSince ?? p.createdAt).getTime() > STUCK_AFTER_MS && (
                     <form action={retry.bind(null, p.id)}>
@@ -104,7 +104,7 @@ export function Grid({ photos, retry, zip, requestZip, eventId, currentUserId, d
                 </div>
               )}
               </div>
-              <p className="truncate text-xs text-zinc-500">by {p.uploaderName}</p>
+              <p className="truncate text-xs text-ink-2">by {p.uploaderName}</p>
             </li>
           ))}
         </ul>
@@ -116,17 +116,17 @@ export function Grid({ photos, retry, zip, requestZip, eventId, currentUserId, d
           <img src={open.thumbUrl!} alt={open.name ?? "Photo"} className="max-h-[65vh] max-w-full object-contain" />
           <p className="text-sm text-white">by {open.uploaderName}</p>
           <div className="flex flex-wrap justify-center gap-3">
-            <a href={`/api/photos/${open.id}/download`} className="flex min-h-11 items-center rounded-lg bg-white px-4 py-2">Download original</a>
+            <a href={`/api/photos/${open.id}/download`} className="btn bg-white text-ink">Download original</a>
             {open.uploaderId === currentUserId && (
               confirming ? (
                 <form action={deletePhoto.bind(null, open.id)}>
-                  <button className="min-h-11 rounded-lg bg-red-600 px-4 py-2 text-white">Really delete?</button>
+                  <button className="btn btn-primary">Really delete?</button>
                 </form>
               ) : (
-                <button type="button" className="min-h-11 rounded-lg bg-white px-4 py-2 text-red-700" onClick={() => setConfirming(true)}>Delete photo</button>
+                <button type="button" className="btn bg-white text-red-text" onClick={() => setConfirming(true)}>Delete photo</button>
               )
             )}
-            <button ref={closeRef} type="button" className="min-h-11 rounded-lg bg-white px-4 py-2" onClick={() => setOpen(null)}>Close</button>
+            <button ref={closeRef} type="button" className="btn bg-white text-ink" onClick={() => setOpen(null)}>Close</button>
           </div>
         </div>
       )}

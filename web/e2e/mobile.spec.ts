@@ -70,6 +70,9 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
 
     if (process.env.UPDATE_SCREENSHOTS === "1") {
       await page.screenshot({ path: "../docs/screenshots/event-mobile-390.png", fullPage: true });
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await page.screenshot({ path: "../docs/screenshots/event-desktop-1280.png", fullPage: true });
+      await page.setViewportSize({ width: 390, height: 844 });
     }
 
     await page.getByRole("img", { name: "one.png" }).click();
