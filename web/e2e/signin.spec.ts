@@ -75,6 +75,9 @@ async function mailsTo(email: string) {
 
 test("I already have a code: no email is sent, a valid code signs in, a wrong one doesn't", async ({ page }) => {
   const email = `e2e-havecode-${Date.now()}@example.com`;
+  // Count send-code requests directly: Mailpit receives mail asynchronously, so "0 mails" alone proves little.
+  let sends = 0;
+  page.on("request", (r) => { if (r.url().includes("/auth/v1/otp")) sends++; });
   await page.goto("/signin");
   // Empty email: the browser's own check stops it, and the boxes don't open.
   await page.getByRole("button", { name: "I already have a code" }).click();
@@ -96,16 +99,18 @@ test("I already have a code: no email is sent, a valid code signs in, a wrong on
   await page.getByRole("button", { name: "Sign in" }).click();
   await finishProfile(page, "Cody");
   await expect(page.getByText("Signed in as Cody", { exact: true })).toBeVisible();
-  expect(await mailsTo(email)).toBe(0); // nothing was emailed
+  expect(sends).toBe(0); // the page never asked Supabase to send a code
+  expect(await mailsTo(email)).toBe(0);
 });
 
 test("I already have a code works right after an email rate-limit error", async ({ page }) => {
   const email = `e2e-ratelimit-${Date.now()}@example.com`;
   // Make Supabase's send-code endpoint answer like the hosted built-in email does when its limit is hit.
-  await page.route("**/auth/v1/otp**", (route) => route.fulfill({
+  let sends = 0;
+  await page.route("**/auth/v1/otp**", (route) => { sends++; return route.fulfill({
     status: 429, contentType: "application/json",
     body: JSON.stringify({ code: 429, error_code: "over_email_send_rate_limit", msg: "email rate limit exceeded" }),
-  }));
+  }); });
   await page.goto("/signin");
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Send me a code" }).click();
@@ -118,5 +123,5 @@ test("I already have a code works right after an email rate-limit error", async 
   await page.getByRole("button", { name: "Sign in" }).click();
   await finishProfile(page, "Rae");
   await expect(page.getByText("Signed in as Rae", { exact: true })).toBeVisible();
-  expect(await mailsTo(email)).toBe(0);
+  expect(sends).toBe(1); // only the "Send me a code" tap; "I already have a code" sent nothing
 });

@@ -152,7 +152,7 @@ function SignIn() {
               </div>
               <button className="btn btn-primary w-full" disabled={busy}>Sign in</button>
               <button type="button" className={quiet} disabled={busy} onClick={resend}>Send a new code</button>
-              <button type="button" className={quiet} onClick={() => { setCode(""); setStep("email"); }}>Use a different email</button>
+              <button type="button" className={quiet} onClick={() => { setCode(""); setOwnCode(false); setStep("email"); }}>Use a different email</button>
             </div>
           </form>
         )}
