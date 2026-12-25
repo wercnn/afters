@@ -19,7 +19,7 @@ RUN uv sync --frozen --no-dev --no-install-project
 COPY app ./app
 
 # Run as an unprivileged user.
-RUN useradd --system --no-create-home worker
+RUN useradd --system --create-home worker
 USER worker
 
 # Settings come from Railway's service variables; there is no .env file in the image.
