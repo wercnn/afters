@@ -1,5 +1,6 @@
 // The only S3 client in web (ADR-0006, ADR-0011): Cloudflare R2 in production, Supabase local storage in dev.
 // Same env vars as worker/app/storage.py. Server-only, like supabase-server.ts.
+import "server-only";
 if (typeof window !== "undefined") throw new Error("storage.ts must not be imported in the browser");
 import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
