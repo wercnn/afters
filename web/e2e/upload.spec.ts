@@ -58,12 +58,13 @@ test("uploads originals, skips duplicates, queues one job per photo, rejects vid
 
     const { data: photos } = await admin.from("photos").select("id, status").eq("event_id", eventId);
     expect(photos).toHaveLength(3);
-    expect(photos!.every((p) => p.status === "processing")).toBe(true);
+    // The worker runs during e2e, so a photo may already be ready.
+    expect(photos!.every((p) => ["processing", "ready"].includes(p.status))).toBe(true);
     const ids: string[] = photos!.map((p) => p.id).sort();
     const { data: jobs } = await admin.from("jobs").select("payload, status").eq("type", "process_photo")
       .in("payload->>photo_id", ids);
     expect(jobs).toHaveLength(3);
-    expect(jobs!.every((j) => j.status === "queued")).toBe(true);
+    expect(jobs!.every((j) => ["queued", "running", "done"].includes(j.status))).toBe(true);
     expect(jobs!.map((j) => j.payload.photo_id).sort()).toEqual(ids);
 
     await input.setInputFiles([file("clip.mp4", Buffer.from("not a real video"), "video/mp4")]);

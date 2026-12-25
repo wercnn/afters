@@ -16,3 +16,5 @@
 1.4a — Job loop: psycopg queue (SKIP LOCKED claim, backoff, 3 attempts, stuck requeue), worker loop — PR #13
 1.4b — Image functions: decode incl. HEIC, EXIF rotation/time/offset, 1000px WebP thumb, numpy pHash + Laplacian blur — PR #14
 1.4c — process_photo: sha256 check, thumbnail, metadata, near-duplicate marking, fail-on-last-attempt; handlers get the Job — PR #15
+1.5a — Worker runs during e2e (Makefile trap stops worker + child); upload e2e tolerant of processed photos — PR #17
+note — flaky: signin.spec status locator matched Next's "Compiling…" indicator in CI run 51709026875 (passed on re-run); follow-up task 1.5d

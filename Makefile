@@ -34,7 +34,10 @@ test-db:
 test-web:
 	cd web && npm test
 
+# The worker runs for the whole Playwright run (it makes the thumbnails) and is always stopped afterwards.
 test-e2e:
+	@(cd worker && exec uv run python -m app.main) & pid=$$!; \
+	trap 'pkill -P $$pid 2>/dev/null; kill $$pid 2>/dev/null' EXIT; \
 	cd web && npm run e2e
 
 test-worker:
