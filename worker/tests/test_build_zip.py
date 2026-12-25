@@ -1,0 +1,144 @@
+"""build_zip against local Postgres + local S3, using a throwaway event in the seeded group."""
+import io
+import os
+import uuid
+import zipfile
+from datetime import datetime
+
+import psycopg
+import pytest
+from botocore.exceptions import EndpointConnectionError
+
+from app import build_zip, jobs, storage
+
+GROUP = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"
+ALEX = "11111111-1111-1111-1111-111111111111"
+
+
+@pytest.fixture
+def conn():
+    try:
+        c = jobs.connect()
+        storage.ensure_bucket()
+    except (psycopg.OperationalError, EndpointConnectionError) as e:
+        if os.environ.get("CI"):
+            raise
+        pytest.skip(f"local Postgres/S3 unreachable: {e}")
+    yield c
+    c.close()
+
+
+@pytest.fixture
+def event(conn):
+    eid = str(uuid.uuid4())
+    conn.execute(
+        "insert into public.events (id, group_id, title, date) values (%s, %s, 'zip test', current_date)",
+        (eid, GROUP),
+    )
+    yield eid
+    for k in storage.list_keys(f"events/{eid}/"):
+        storage.delete(k)
+    conn.execute("delete from public.events where id = %s", (eid,))  # photos cascade
+
+
+@pytest.fixture
+def add_photo(conn, event):
+    def add(data: bytes, filename: str | None, status: str = "ready") -> str:
+        pid = str(uuid.uuid4())
+        key = f"events/{event}/originals/{pid}.jpg"
+        storage.put_bytes(key, data, "image/jpeg")
+        conn.execute(
+            """insert into public.photos (id, event_id, uploader_id, storage_key, original_filename, sha256,
+                                          mime_type, bytes, status)
+               values (%s, %s, %s, %s, %s, %s, 'image/jpeg', %s, %s)""",
+            (pid, event, ALEX, key, filename, uuid.uuid4().hex, len(data), status),
+        )
+        return pid
+
+    return add
+
+
+def run(event: str, job_id: int = 1) -> None:
+    build_zip.handle(jobs.Job(id=job_id, type="build_zip", payload={"event_id": event}, attempts=1))
+
+
+def zips(event: str) -> list[str]:
+    return storage.list_keys(build_zip.zip_prefix(event))
+
+
+def open_zip(key: str) -> zipfile.ZipFile:
+    return zipfile.ZipFile(io.BytesIO(storage.get_bytes(key)))
+
+
+def test_zip_has_exactly_the_ready_photos_byte_for_byte(event, add_photo):
+    add_photo(b"one-bytes", "a.jpg")
+    add_photo(b"two-bytes", "b.jpg")
+    for status in ("duplicate", "failed", "processing"):
+        add_photo(b"nope-" + status.encode(), f"{status}.jpg", status)
+    run(event, 7)
+    assert zips(event) == [f"events/{event}/zips/7.zip"]
+    z = open_zip(zips(event)[0])
+    assert sorted(z.namelist()) == ["a.jpg", "b.jpg"]
+    assert z.read("a.jpg") == b"one-bytes" and z.read("b.jpg") == b"two-bytes"
+    assert all(i.compress_type == zipfile.ZIP_STORED for i in z.infolist())
+
+
+def test_clashing_names_are_deduped_case_insensitively(event, add_photo):
+    add_photo(b"1", "IMG_1.jpg")
+    add_photo(b"2", "IMG_1.jpg")
+    add_photo(b"3", "img_1.JPG")
+    run(event)
+    assert open_zip(zips(event)[0]).namelist() == ["IMG_1.jpg", "IMG_1 (2).jpg", "img_1 (3).JPG"]
+
+
+def test_unsafe_and_missing_names_are_sanitised(event, add_photo):
+    add_photo(b"1", "../../etc/passwd.jpg")
+    add_photo(b"2", "a/b\\c\x01.jpg")
+    add_photo(b"4", ".hidden.jpg")
+    p3 = add_photo(b"3", None)
+    run(event)
+    names = open_zip(zips(event)[0]).namelist()
+    assert names == ["etcpasswd.jpg", "abc.jpg", "hidden.jpg", f"photo-{p3}.jpg"]
+    assert not any(n.startswith(".") for n in names)
+
+
+def test_older_zip_is_deleted_after_a_new_one(event, add_photo):
+    add_photo(b"1", "a.jpg")
+    storage.put_bytes(f"events/{event}/zips/old.zip", b"old", "application/zip")
+    run(event, 9)
+    assert zips(event) == [f"events/{event}/zips/9.zip"]
+
+
+def test_rerunning_the_same_job_rewrites_the_same_key(event, add_photo):
+    add_photo(b"1", "a.jpg")
+    run(event, 5)
+    run(event, 5)
+    assert zips(event) == [f"events/{event}/zips/5.zip"]
+
+
+def test_no_ready_photos_means_no_zip(event, add_photo):
+    add_photo(b"1", "a.jpg", "failed")
+    run(event)
+    assert zips(event) == []
+
+
+def test_missing_original_is_skipped_not_fatal(event, conn, add_photo):
+    add_photo(b"1", "a.jpg")
+    gone = add_photo(b"2", "gone.jpg")
+    add_photo(b"3", "c.jpg")
+    storage.delete(f"events/{event}/originals/{gone}.jpg")
+    run(event)
+    assert sorted(open_zip(zips(event)[0]).namelist()) == ["a.jpg", "c.jpg"]
+
+
+def test_entries_carry_the_photo_date(event, conn, add_photo):
+    p1 = add_photo(b"1", "taken.jpg")
+    add_photo(b"2", "created.jpg")
+    conn.execute("update public.photos set taken_at_local = %s where id = %s", (datetime(2023, 5, 6, 7, 8, 10), p1))
+    run(event)
+    z = open_zip(zips(event)[0])
+    assert z.getinfo("taken.jpg").date_time == (2023, 5, 6, 7, 8, 10)
+    created = conn.execute(
+        "select created_at from public.photos where event_id = %s and original_filename = 'created.jpg'", (event,)
+    ).fetchone()["created_at"]
+    assert z.getinfo("created.jpg").date_time[:3] == (created.year, created.month, created.day)

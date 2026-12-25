@@ -38,3 +38,15 @@ def get_bytes(key: str) -> bytes:
 
 def delete(key: str) -> None:
     client().delete_object(Bucket=bucket(), Key=key)
+
+
+def put_file(key: str, path: str, content_type: str = "application/octet-stream") -> None:
+    """Upload a file from disk. boto3's upload_file switches to multipart for big files."""
+    client().upload_file(path, bucket(), key, ExtraArgs={"ContentType": content_type})
+
+
+def list_keys(prefix: str) -> list[str]:
+    keys: list[str] = []
+    for page in client().get_paginator("list_objects_v2").paginate(Bucket=bucket(), Prefix=prefix):
+        keys.extend(o["Key"] for o in page.get("Contents", []))
+    return keys

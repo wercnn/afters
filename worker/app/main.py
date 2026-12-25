@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 import psycopg
 
-from app import jobs, process_photo
+from app import build_zip, jobs, process_photo
 from app.config import APP_NAME
 
 IDLE_SLEEP_SECONDS = 3
@@ -17,7 +17,10 @@ STUCK_CHECK_EVERY_SECONDS = 60
 Handler = Callable[[jobs.Job], None]  # gets the whole job (payload + attempts), so it can act on its last try
 
 # Job type -> handler. Handlers must be safe to run twice (docs/worker.md).
-HANDLERS: dict[str, Handler] = {"process_photo": process_photo.handle}
+HANDLERS: dict[str, Handler] = {
+    "process_photo": process_photo.handle,
+    "build_zip": build_zip.handle,
+}
 
 
 def run_once(conn: psycopg.Connection, handlers: dict[str, Handler]) -> bool:

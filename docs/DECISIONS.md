@@ -22,5 +22,6 @@ Links go both ways: each record lists the tasks and PRs it affected, and each PR
 | ADR-0015 | Worker uses psycopg + plain SQL for the job queue (SKIP LOCKED); 3 attempts, 30s/60s backoff, 10-min stuck requeue | accepted | 1.4a, 1.4c, 1.8 | #13 | worker.md |
 | ADR-0016 | Image pipeline: Pillow + pillow-heif + numpy; own pHash (near-dup ≤ 6 bits) and Laplacian blur; 1000px WebP thumbs | accepted | 1.4b, 1.4c, 3.3 | #14, #15 | worker.md |
 | ADR-0017 | Viewing/retry: any member may retry (RLS check, then service role); thumbs signed per hour for caching; 60s original downloads via access-checked route; 3s refresh while processing | accepted | 1.5b, 1.6 | #18 | architecture.md |
+| ADR-0018 | Download all = worker `build_zip` job: ready photos only, stored (no compression), temp file + multipart upload, keep newest zip only, 60s access-checked link | accepted | 1.5c1, 1.5c2 | #19 | worker.md, architecture.md |
 
 Status values: proposed, accepted, superseded by ADR-XXXX.
