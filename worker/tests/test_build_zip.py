@@ -158,6 +158,16 @@ def test_long_names_are_capped_at_255_bytes_keeping_the_extension():
     assert len(e.encode()) <= 255 and e.endswith(".jpg") and "\ufffd" not in e
 
 
+def test_truncation_leaves_no_trailing_space_or_dot():
+    n = build_zip.entry_name("a" * 254 + " b", "x", "k.jpg")  # cut lands right after the space
+    assert n == "a" * 254
+
+
+def test_over_long_extension_is_dropped_not_truncated():
+    n = build_zip.entry_name("photo." + "x" * 300, "x", "k.jpg")
+    assert n == "photo"
+
+
 def test_dedupe_still_works_at_the_cap():
     used: set[str] = set()
     base = build_zip.entry_name("a" * 300 + ".jpg", "x", "k.jpg")
@@ -172,6 +182,7 @@ def test_older_job_skips_publish_and_prune_when_a_newer_one_exists(event, conn, 
     storage.put_bytes(f"events/{event}/zips/newer.zip", b"newer", "application/zip")
     newer = jobs.enqueue(conn, "build_zip", {"event_id": event})
     try:
+        # Safe: only jobs with a higher id count as newer, so newer - 1 is an older job than `newer`.
         run(event, newer - 1)
         assert zips(event) == [f"events/{event}/zips/newer.zip"]
     finally:

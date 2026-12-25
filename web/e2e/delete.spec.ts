@@ -1,4 +1,4 @@
-import { ListObjectsV2Command, HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectsCommand, ListObjectsV2Command, HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 import { deflateSync } from "node:zlib";
@@ -139,14 +139,19 @@ test("uploader deletes a photo: row, original, thumbnail and zips go; its duplic
     expect(res.status()).toBe(404);
   } finally {
     await other.close();
-    const { data: left } = await admin.from("photos").select("id, storage_key, thumb_key").eq("event_id", eventId);
+    const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
     const ids = (left ?? []).map((p) => p.id);
-    const keys = (left ?? []).flatMap((p) => [p.storage_key, p.thumb_key].filter(Boolean) as string[]);
-    if (keys.length) await admin.storage.from(process.env.S3_BUCKET!).remove(keys);
-    const zips = await zipKeys(eventId);
-    if (zips.length) await admin.storage.from(process.env.S3_BUCKET!).remove(zips);
     if (ids.length) await admin.from("jobs").delete().in("payload->>photo_id", ids);
     await admin.from("jobs").delete().eq("payload->>event_id", eventId);
     await admin.from("events").delete().eq("id", eventId);
+    // Remove every storage object under events/<id>/ (originals, thumbs, zips). Not paginated: tests hold a handful.
+    const s3c = new S3Client({
+      endpoint: process.env.S3_ENDPOINT!, region: process.env.S3_REGION || "auto", forcePathStyle: true,
+      credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID!, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY! },
+    });
+    const Bucket = process.env.S3_BUCKET!;
+    const listed = await s3c.send(new ListObjectsV2Command({ Bucket, Prefix: `events/${eventId}/` }));
+    const Objects = (listed.Contents ?? []).map((o) => ({ Key: o.Key! }));
+    if (Objects.length) await s3c.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }));
   }
 });

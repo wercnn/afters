@@ -29,9 +29,14 @@ def _truncate_utf8(text: str, max_bytes: int) -> str:
 def _fit(stem: str, ext: str, suffix: str = "") -> str:
     """stem + suffix + ext within MAX_NAME_BYTES, truncating the stem (the extension is kept)."""
     room = MAX_NAME_BYTES - len(suffix.encode()) - len(ext.encode())
-    if room < 1:  # absurd extension: drop it rather than overflow
+    if room < 1:
+        # An extension that leaves no room for the stem is dropped on purpose, not truncated.
         ext, room = "", MAX_NAME_BYTES - len(suffix.encode())
-    return _truncate_utf8(stem, room) + suffix + ext
+    stem = _truncate_utf8(stem, room)
+    if not ext and not suffix:
+        # Cutting can leave trailing dots/spaces, which Windows strips on extraction.
+        stem = stem.rstrip(". ")
+    return stem + suffix + ext
 
 
 def entry_name(original_filename: str | None, photo_id: str, key: str) -> str:
@@ -43,7 +48,10 @@ def entry_name(original_filename: str | None, photo_id: str, key: str) -> str:
         ext = os.path.splitext(key)[1]
         name = f"photo-{photo_id}{ext}"
     stem, ext = os.path.splitext(name)
-    return _fit(stem, ext)
+    fitted = _fit(stem, ext)
+    if not fitted.rstrip(". "):
+        fitted = f"photo-{photo_id}{os.path.splitext(key)[1]}"
+    return fitted
 
 
 def entry_date(taken_at_local: datetime | None, created_at: datetime | None) -> tuple:
