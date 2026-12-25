@@ -9,15 +9,21 @@ from botocore.exceptions import ClientError
 
 from app import jobs, storage
 
-_BAD_CHARS = re.compile(r"[/\\\x00-\x1f\x7f]")
+# Path separators, control characters, and characters Windows can't extract (: * ? " < > |).
+_BAD_CHARS = re.compile(r'[/\\\x00-\x1f\x7f:*?"<>|]')
 
 
 def zip_prefix(event_id: str) -> str:
     return f"events/{event_id}/zips/"
 
 
+_WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+
+
 def entry_name(original_filename: str | None, photo_id: str, key: str) -> str:
-    name = _BAD_CHARS.sub("", original_filename or "").strip().lstrip(".")
+    name = _BAD_CHARS.sub("", original_filename or "").strip().lstrip(".").rstrip(". ")
+    if name.split(".")[0].upper() in _WINDOWS_RESERVED:
+        name = "_" + name
     if not name:
         ext = os.path.splitext(key)[1]
         name = f"photo-{photo_id}{ext}"
@@ -55,9 +61,15 @@ def handle(job: jobs.Job) -> None:
         ).fetchall()
     finally:
         conn.close()
-    if not photos:
-        return
+    new_key = _write_zip(event_id, job.id, photos) if photos else None
+    # Always prune: an event whose photos were all deleted or failed must not keep serving an old zip (ADR-0018).
+    for key in storage.list_keys(zip_prefix(event_id)):
+        if key != new_key:
+            storage.delete(key)
 
+
+def _write_zip(event_id: str, job_id: int, photos: list[dict]) -> str | None:
+    """Zip the photos' originals and upload it. Returns the key, or None if no original could be read."""
     fd, tmp = tempfile.mkstemp(suffix=".zip")
     os.close(fd)
     try:
@@ -74,10 +86,10 @@ def handle(job: jobs.Job) -> None:
                 name = unique_name(entry_name(p["original_filename"], str(p["id"]), p["storage_key"]), used)
                 info = zipfile.ZipInfo(name, entry_date(p["taken_at_local"], p["created_at"]))
                 zf.writestr(info, data, zipfile.ZIP_STORED)
-        new_key = f"{zip_prefix(event_id)}{job.id}.zip"
-        storage.put_file(new_key, tmp, "application/zip")
+        if not used:  # every original was missing: don't publish an empty zip
+            return None
+        key = f"{zip_prefix(event_id)}{job_id}.zip"
+        storage.put_file(key, tmp, "application/zip")
+        return key
     finally:
         os.remove(tmp)
-    for key in storage.list_keys(zip_prefix(event_id)):
-        if key != new_key:
-            storage.delete(key)

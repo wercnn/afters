@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2026-12-25
 - Tasks: 1.5c1, 1.5c2
-- PRs: #19
+- PRs: #19, #20, #21
 - Docs affected: docs/worker.md, docs/architecture.md
 
 ## Context
@@ -14,8 +14,9 @@ Friends want every original from an event in one go. An event can be hundreds of
 - The worker builds `events/<event_id>/zips/<job_id>.zip` from the event's **`ready`** photos only. Duplicates (hidden in the grid, ADR-0016), failed and still-processing photos are left out.
 - Entries are the originals, untouched, stored without compression (`ZIP_STORED`), because JPEG and HEIC are already compressed. Entry names are `original_filename`; clashes get " (2)", " (3)" and so on before the extension. Path separators and control characters are stripped.
 - The zip is written to a temporary file on disk, not held in memory, then uploaded with a multipart upload. Peak memory stays roughly flat whatever the event's size (ADR-0008).
-- After a successful upload, the worker deletes the event's older zips. Only the newest is kept.
-- An event with no ready photos produces no zip. The job completes and the web side shows "Nothing to download yet".
+- The worker always deletes the event's older zips, even when there is nothing new to zip. Only the newest is kept, so a set of photos that were all deleted or failed can't keep being served from an old zip.
+- No empty zip is ever published: an event with no ready photos, or one where every original is missing, gets no zip. The web side shows "Nothing to download yet".
+- Entry names are made safe to extract on Windows too. The characters `: * ? " < > |` are stripped, trailing dots and spaces are removed, and reserved device names (`CON`, `NUL`, `COM1`, …) get a `_` prefix.
 - Downloading goes through an access-checked route that redirects to a 60 s presigned GET (as in ADR-0017), named after the event title.
 
 ## Alternatives considered
