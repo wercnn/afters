@@ -58,9 +58,10 @@ Primary key (`group_id`, `user_id`). `role` is `owner` or `member`. `joined_at`.
 |---|---|
 | id, event_id | |
 | uploader_id | set to null if the uploader is deleted (ADR-0012; revisited in 2.5) |
-| storage_key, thumb_key | object keys in R2 / local S3 (ADR-0006, ADR-0011) |
+| thumb_key | object key of the thumbnail (ADR-0006, ADR-0011) |
 | original_filename, mime_type, bytes, width, height | |
 | sha256 | unique per event, so exact duplicates are never stored twice |
+| storage_key | unique, so each row owns its object and deleting a row can't touch another member's original |
 | phash | perceptual hash (hex), used to find near-duplicates |
 | taken_at_local | EXIF wall-clock time, no zone |
 | taken_at_offset | EXIF offset in minutes east of UTC; null if absent |
@@ -114,6 +115,8 @@ Membership is checked by `SECURITY DEFINER` helpers in the `private` schema, whi
 | user_face_profiles | — | — | — | — |
 | jobs | — | — | — | — |
 
+A group always keeps at least one owner. The trigger `group_members_keep_an_owner` (migration `20261225020000_rls_hardening.sql`) stops a client from demoting or removing the last owner, so no client action can empty a group. Deleting a whole group or user is not blocked. Every FK that cascades or sets null on delete is indexed. Clients are the only ones the trigger checks, so server routes that use the service role (joining in 1.1, account deletion in 2.5) must keep an owner themselves.
+
 Column grants:
 - Clients can't change `groups.invite_code`, `groups.created_by` or `events.status`. Server routes and the worker set them.
 - Clients can't change `profiles.face_matching_consent`. Server routes change it so they can delete face data in the same step (tasks 2.3 and 2.5).
@@ -122,7 +125,7 @@ Column grants:
 - `jobs` and `user_face_profiles` have no grants at all for clients.
 - Joining a group by invite code goes through a server route that uses the service role (task 1.1).
 
-Tests: `supabase/tests/rls.test.sql` (pgTAP, run by `make test-db` as part of `make test`).
+Tests: `supabase/tests/rls.test.sql` and `supabase/tests/rls_hardening.test.sql` (pgTAP, run by `make test-db` as part of `make test`).
 
 ## Seed
 - Users: Alex (`11111111-…`, `alex@example.com`, owner) and Sam (`22222222-…`, `sam@example.com`, member).
