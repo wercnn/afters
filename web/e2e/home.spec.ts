@@ -56,6 +56,17 @@ test("a new user starts a group, and / then goes straight into it", async ({ pag
     await expect(page.locator("main").getByRole("alert")).toHaveCount(1);
     await page.reload();
     await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
+    // Failing the same action a second time clears the URL again.
+    for (let i = 0; i < 2; i++) {
+      await page.goto("/");
+      await page.getByLabel("Group name").evaluate((el) => el.removeAttribute("maxlength"));
+      await page.getByLabel("Group name").fill("g".repeat(61));
+      await page.getByRole("button", { name: "Start the group" }).click();
+      await expect(page.locator("main").getByRole("alert")).toHaveCount(1);
+      await expect(page).not.toHaveURL(/error=/);
+    }
+    await page.reload();
+    await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
     await page.goto("/");
     await page.getByLabel("Group name").fill(groupName);
     // A double tap must not start two groups (the button is disabled while the first request runs).

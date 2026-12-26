@@ -68,7 +68,8 @@ async function Group({ params, searchParams }: {
   const list = readListOrThrow(membersRes, "members") as unknown as Member[];
   const hasEvents = readListOrThrow(eventsRes, "events").length > 0;
   // Members can read invite_code under RLS ("groups: members read"; only insert/update are column-limited).
-  const invite = readOrThrow(await supabase.from("groups").select("invite_code").eq("id", id).single(), "invite code");
+  const invite = readOrThrow(await supabase.from("groups").select("invite_code").eq("id", id).maybeSingle(), "invite code");
+  if (!invite) notFound();
   const field = "h-12 w-full border-2 border-ink bg-white px-3 text-[19px] font-medium";
   const form = (
     <form action={createEvent.bind(null, id)} id="new-event" className="flex scroll-mt-4 flex-col gap-3">

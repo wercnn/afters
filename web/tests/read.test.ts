@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readListOrThrow, readOrThrow } from "../lib/read";
+import { readListOrThrow, readOrThrow, readOutcome } from "../lib/read";
 
 describe("readOrThrow", () => {
   it("returns the data", () => expect(readOrThrow({ data: { id: 1 }, error: null }, "x")).toEqual({ id: 1 }));
@@ -20,4 +20,12 @@ describe("readListOrThrow", () => {
   });
   it("throws on a real error instead of an empty list", () =>
     expect(() => readListOrThrow({ data: null, error: { code: "08006", message: "m" } }, "photos")).toThrow("photos read failed"));
+});
+
+describe("readOutcome (zip route: error -> back, null or 22P02 -> home)", () => {
+  it("found", () => expect(readOutcome({ data: { title: "t" }, error: null }, "event")).toEqual({ kind: "found", data: { title: "t" } }));
+  it("a real error is failed, not missing", () =>
+    expect(readOutcome({ data: null, error: { code: "57014", message: "timeout" } }, "event")).toEqual({ kind: "failed", message: "event read failed" }));
+  it("22P02 is missing", () => expect(readOutcome({ data: null, error: { code: "22P02", message: "m" } }, "event")).toEqual({ kind: "missing" }));
+  it("null is missing", () => expect(readOutcome({ data: null, error: null }, "event")).toEqual({ kind: "missing" }));
 });

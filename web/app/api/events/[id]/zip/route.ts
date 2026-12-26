@@ -4,6 +4,7 @@
 // anything else -> the event with ?error=download (or home if the event isn't visible; a failed read is not that).
 import { NextResponse } from "next/server";
 import { DOWNLOAD_EXPIRES_SECONDS, headObject, presignGet } from "@/lib/storage";
+import { readOutcome } from "@/lib/read";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
 
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -13,11 +14,12 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return go(`/signin?next=${encodeURIComponent(`/events/${id}`)}`);
-  const { data: event, error: eventError } = await supabase.from("events").select("title").eq("id", id).maybeSingle();
+  const read = readOutcome(await supabase.from("events").select("title").eq("id", id).maybeSingle(), "event");
   // A failed read is not "no such event": send them to the event with the message, home only for a real null
   // (or an invalid id, Postgres 22P02).
-  if (eventError && eventError.code !== "22P02") { console.error("zip event read failed", eventError.message); return go(back); }
-  if (!event) return go("/");
+  if (read.kind === "failed") { console.error("zip", read.message); return go(back); }
+  if (read.kind === "missing") return go("/");
+  const event = read.data;
   try {
     const { data: jobs } = await supabaseAdmin().from("jobs").select("id, status")
       .eq("type", "build_zip").eq("payload->>event_id", id)
