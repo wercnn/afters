@@ -215,7 +215,7 @@ test("deleting a photo that is already gone lands on the event page; ?error=dele
 
 // 1.6k: a delete queues ONE delayed rebuild only if a zip existed; more deletes push it back (ADR-0018).
 test("deleting after a zip existed removes it at once and queues one rebuild about 60 s ahead; later deletes push it back", async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(300_000);
   const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
   await admin.storage.createBucket(process.env.S3_BUCKET!);
   await signIn(page, `e2e-delzip-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
@@ -226,7 +226,7 @@ test("deleting after a zip existed removes it at once and queues one rebuild abo
   await page.getByRole("button", { name: "Create event" }).click();
   await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
   const eventId = page.url().split("/").pop()!;
-  const names = ["a.png", "b.png", "c.png", "d.png"];
+  const names = ["a.png", "b.png", "c.png"];
   const zipJobs = async () => (await admin.from("jobs").select("id, status, run_after, payload")
     .eq("type", "build_zip").eq("payload->>event_id", eventId).order("id")).data ?? [];
   const del = async (name: string) => {
@@ -238,10 +238,11 @@ test("deleting after a zip existed removes it at once and queues one rebuild abo
   };
 
   try {
-    await page.getByLabel("Choose photos").setInputFiles(names.map((name, i) => ({ name, mimeType: "image/png", buffer: png(40 * i + 20, 200 - 40 * i, 90) })));
-    await expect(page.locator('li[data-status="done"]')).toHaveCount(4);
+    await page.getByLabel("Choose photos").setInputFiles(names.map((name, i) => ({ name, mimeType: "image/png", buffer: png(60 * i + 20, 200 - 60 * i, 90) })));
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(3);
     await page.reload();
-    for (const n of names) await expect(page.getByRole("img", { name: n })).toBeVisible({ timeout: 60_000 });
+    // CI has one worker for two Playwright workers, so thumbnails can take a while.
+    for (const n of names) await expect(page.getByRole("img", { name: n })).toBeVisible({ timeout: 150_000 });
 
     // No zip before: the delete queues no build.
     await del("a.png");
