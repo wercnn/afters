@@ -31,13 +31,15 @@ async function setup(page: Page, name: string, counts: { alex: number; sam: numb
     status: "ready", thumb_key: `x/${eventId}/${r.tag}-thumb`, original_filename: `${r.tag}.jpg`,
   }));
   for (let i = 0; i < rows.length; i += 200) expect((await db.from("photos").insert(rows.slice(i, i + 200))).error).toBeNull();
-  await signIn(page, `e2e-pf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.com`, `/signin?next=/join/${g.code}`);
+  const email = `e2e-pf-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.com`;
+  await signIn(page, email, `/signin?next=/join/${g.code}`);
   await finishProfile(page, name);
   await page.getByRole("button", { name: /^Join / }).click();
   await page.waitForURL(/\/(groups|events)\/[0-9a-f-]{36}$/);
   await page.goto(`/events/${eventId}`);
-  const { data: me } = await db.from("profiles").select("id").eq("display_name", name).single();
-  return { db, eventId, groupId: g.id as string, meId: me!.id as string };
+  // By email, not display name: earlier runs leave other users with the same (odd) name.
+  const { data: link } = await db.auth.admin.generateLink({ type: "magiclink", email });
+  return { db, eventId, groupId: g.id as string, meId: link!.user!.id as string };
 }
 async function cleanup(db: SupabaseClient, eventId: string, groupId: string) {
   await db.from("jobs").delete().eq("payload->>event_id", eventId);
