@@ -17,7 +17,7 @@ Links go both ways: each record lists the tasks and PRs it affected, and each PR
 | ADR-0010 | Opus reviews risky PRs, Sonnet reviews small ones; docs-only and UI/test-only PRs get the light review; loosening a test needs the full review | accepted (amended twice) | all | #50, #61 | CLAUDE.md |
 | ADR-0011 | Local dev S3 = Supabase local storage S3 endpoint (not MinIO) | accepted | 0.1 | #1 | architecture.md, worker.md |
 | ADR-0012 | Schema conventions: uuid keys, text+CHECK statuses, cascade/null delete rules, RLS on from the start | accepted | 0.5a, 2.5 | #5 | data-model.md |
-| ADR-0013 | RLS design: SECURITY DEFINER membership helpers in `private`, column grants hide emails/embeddings, group owner controls events | accepted | 0.5b, 0.5c, 1.1 | #6, #7, #9 | data-model.md, auth-and-privacy.md |
+| ADR-0013 | RLS design: SECURITY DEFINER membership helpers in `private`, column grants hide emails/embeddings, group owner controls events; photos deleted by uploader or group owner (1.6ia) | accepted | 0.5b, 0.5c, 1.1, 1.6ia | #6, #7, #9, #76 | data-model.md, auth-and-privacy.md |
 | ADR-0014 | Upload limits (50 MB; JPEG/PNG/WebP/GIF/HEIC/AVIF/TIFF only, no SVG/video), presigned PUT + HEAD check, client hash untrusted, orphaned objects left for a later cleanup | accepted | 1.3a, 1.3b, 1.6 | #11, #12 | architecture.md |
 | ADR-0015 | Worker uses psycopg + plain SQL for the job queue (SKIP LOCKED); 3 attempts, 30s/60s backoff, 10-min stuck requeue | accepted | 1.4a, 1.4c, 1.8 | #13 | worker.md |
 | ADR-0016 | Image pipeline: Pillow + pillow-heif + numpy; own pHash (near-dup ≤ 6 bits) and Laplacian blur; 1000px WebP thumbs | accepted | 1.4b, 1.4c, 3.3, 1.6d1 | #14, #15, #28 | worker.md |
@@ -26,5 +26,6 @@ Links go both ways: each record lists the tasks and PRs it affected, and each PR
 | ADR-0019 | Contact-sheet design (docs/design.md); FilmStrip + `FILM_GRID` switch; Who was there = uploaders ∪ attendees, quiet "+ I was there too" link | accepted | 1.6e | (1.6e PRs) | design.md, architecture.md, awards.md |
 | ADR-0020 | Deploy stage 1: `.vercel.app` + built-in email (owner signs in via `make signin-code`), worker Dockerfile on Railway, Vercel builds production only, `with_prod_env` runner, R2 CORS paste fallback, checksums when required, `make smoke` | accepted | 1.7, 1.8a, 1.8b, 1.8c, 1.8d | #42, #43, #44, #45 | architecture.md, worker.md |
 | ADR-0021 | Only users on `private.group_creators` may create groups (RLS insert policy); `can_create_groups()` for the UI, `allow_group_creator()` service role only | accepted | 1.8f | #49 | data-model.md, auth-and-privacy.md |
+| ADR-0022 | Event delete: owner only through RLS, typed name; web clears `events/<id>/` at once and queues `purge_event` 15 min later, which deletes again once no job for the event is live | accepted | 1.6ja, 1.6jb | #78 | worker.md, architecture.md, auth-and-privacy.md |
 
 Status values: proposed, accepted, superseded by ADR-XXXX.
