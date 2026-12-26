@@ -351,11 +351,13 @@ test("phone action bar: no button text wraps in any zip state", async ({ page })
       const r = el.getBoundingClientRect();
       const lineHeight = parseFloat(getComputedStyle(el).lineHeight) || 28;
       return { tag: el.tagName, text: el.textContent, h: r.height, w: r.width, wraps: el.scrollHeight > el.clientHeight + 1,
+        overflows: el.scrollWidth > el.clientWidth + 1,
         lines: el.tagName === "P" ? Math.round(r.height / lineHeight) : 1 };
     }));
     expect(boxes.length).toBeGreaterThan(1);
     for (const b of boxes) {
       expect(b.wraps, `${b.text} wraps`).toBe(false);
+      expect(b.overflows, `${b.text} runs off sideways`).toBe(false);
       expect(b.lines, `${b.text} is one line`).toBe(1);
       expect(b.h, `${b.text} height`).toBeLessThanOrEqual(56);
       if (b.tag !== "P") expect(b.h, `${b.text} tap target`).toBeGreaterThanOrEqual(44);

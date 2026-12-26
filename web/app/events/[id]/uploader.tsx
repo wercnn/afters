@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { API_TIMEOUT_MS, classifyUploadError, PUT_IDLE_MS, UploadError } from "@/lib/upload-client";
-import { validateFile } from "@/lib/upload-rules";
+import { validateFile, STORAGE_BUSY } from "@/lib/upload-rules";
 
 type Status = "hashing" | "waiting" | "uploading" | "done" | "skipped" | "rejected" | "failed";
 type Item = { id: number; retryable?: boolean; name: string; status: Status; pct: number; message?: string; signedOut?: boolean; preview?: string; broken?: boolean };
@@ -45,7 +45,9 @@ function put(url: string, file: File, contentType: string, onProgress: (pct: num
     const arm = () => { clearTimeout(idle); idle = setTimeout(() => { stalled = true; xhr.abort(); }, PUT_IDLE_MS); };
     const done = () => clearTimeout(idle);
     // Everything has been sent: a slow reply from storage after this is not a stall.
-    xhr.upload.onload = done;
+    // Once the whole file is sent, wait for storage's reply on its own timer: a reply that never comes is a
+    // timeout too (never "Uploading, 100%" forever).
+    xhr.upload.onload = () => { clearTimeout(idle); idle = setTimeout(() => { stalled = true; xhr.abort(); }, API_TIMEOUT_MS); };
     xhr.upload.onprogress = (e) => { arm(); if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
     xhr.onload = () => { done(); if (xhr.status >= 200 && xhr.status < 300) resolve(); else reject(new Error(`Upload failed (${xhr.status})`)); };
     xhr.onerror = () => { done(); reject(new Error("Network error")); };
@@ -134,19 +136,26 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
         status: "failed", message,
         signedOut: e instanceof UploadError && e.kind === "signed-out",
         // Worth trying again by itself once the connection is back (not signed out, not a server refusal).
-        retryable: message === "Network error" || message === "The upload timed out",
+        retryable: message === "Network error" || message === "The upload timed out" || message === STORAGE_BUSY,
       });
     }
   }
 
   // Runs the given rows, CONCURRENCY at a time. They show as waiting first, so a second tap can't start them twice.
-  async function drain(queue: number[]) {
-    queue.forEach((id) => patch(id, { status: "waiting", message: undefined }));
+  // Rows already queued by an earlier tap or `online` event (state may not have re-rendered yet) are skipped,
+  // so nothing starts twice.
+  const queuedRef = useRef(new Set<number>());
+  async function drain(ids: number[]) {
+    const queue = ids.filter((id) => !queuedRef.current.has(id));
+    queue.forEach((id) => { queuedRef.current.add(id); patch(id, { status: "waiting", message: undefined }); });
     await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
-      for (let id = queue.shift(); id !== undefined; id = queue.shift()) await run(id);
+      for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+        try { await run(id); } finally { queuedRef.current.delete(id); }
+      }
     }));
   }
-  const retryAll = () => void drain(itemsRef.current.filter((i) => i.status === "failed" && !i.signedOut).map((i) => i.id));
+  // Only rows a retry can help: network errors, timeouts and busy servers (not 4xx refusals or signed-out ones).
+  const retryAll = () => void drain(itemsRef.current.filter((i) => i.status === "failed" && i.retryable && !i.signedOut).map((i) => i.id));
 
   // The connection came back: retry rows that failed on the network or a timeout, with no taps.
   useEffect(() => {
@@ -205,7 +214,7 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
   const overall = counted.length
     ? Math.round(counted.reduce((n, i) => n + (i.status === "uploading" ? i.pct : i.status === "done" || i.status === "skipped" ? 100 : 0), 0) / counted.length)
     : 0;
-  const retryable = items.filter((i) => i.status === "failed" && !i.signedOut).length;
+  const retryable = items.filter((i) => i.status === "failed" && i.retryable && !i.signedOut).length;
   const summary = [
     sorted && `${sorted} sorted`, going && `${going} going up`,
     failed && (failed === 1 ? "1 needs a retry" : `${failed} need a retry`), notAddedN && `${notAddedN} not added`,
