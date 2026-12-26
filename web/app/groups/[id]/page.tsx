@@ -3,8 +3,10 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { GroupShell, PageSkeleton } from "../../group-shell";
 import { CopyInviteLink } from "./copy-invite-link";
+import { ErrorBanner } from "@/components/error-banner";
 import { FilmStrip } from "@/components/film-strip";
 import { SubmitButton } from "@/components/submit-button";
+import { readListOrThrow, readOrThrow } from "@/lib/read";
 import { supabaseForUser } from "@/lib/supabase-server";
 import { isValidDateString } from "@/lib/upload-rules";
 
@@ -48,29 +50,30 @@ async function Group({ params, searchParams }: {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/signin?next=${encodeURIComponent(`/groups/${id}`)}`);
 
-  const { data: group } = await supabase.from("groups").select("id, name").eq("id", id).maybeSingle();
+  const group = readOrThrow(await supabase.from("groups").select("id, name").eq("id", id).maybeSingle(), "group");
   if (!group) notFound();
-  const { data: members } = await supabase
+  const membersRes = await supabase
     .from("group_members")
     .select("user_id, role, profiles(display_name)")
     .eq("group_id", id)
     .order("joined_at");
 
-  const { data: events } = await supabase
+  const eventsRes = await supabase
     .from("events")
     .select("id, title, date")
     .eq("group_id", id)
     .order("date", { ascending: false })
     .order("created_at", { ascending: false });
 
-  const list = (members ?? []) as unknown as Member[];
-  const hasEvents = !!events && events.length > 0;
+  const list = readListOrThrow(membersRes, "members") as unknown as Member[];
+  const hasEvents = readListOrThrow(eventsRes, "events").length > 0;
   // Members can read invite_code under RLS ("groups: members read"; only insert/update are column-limited).
-  const { data: invite } = await supabase.from("groups").select("invite_code").eq("id", id).single();
+  const invite = readOrThrow(await supabase.from("groups").select("invite_code").eq("id", id).maybeSingle(), "invite code");
+  if (!invite) notFound();
   const field = "h-12 w-full border-2 border-ink bg-white px-3 text-[19px] font-medium";
   const form = (
     <form action={createEvent.bind(null, id)} id="new-event" className="flex scroll-mt-4 flex-col gap-3">
-      {error && ERRORS[error] && <p role="alert" className="text-red-text">{ERRORS[error]}</p>}
+      {error && ERRORS[error] && <ErrorBanner>{ERRORS[error]}</ErrorBanner>}
       <label className="flex flex-col gap-1 font-semibold">Title
         <input name="title" required maxLength={80} className={field} />
       </label>

@@ -8,7 +8,7 @@ A bug bash is a scripted hunt for bugs on the **live site** by a tester that has
 - It tests at **phone (390 px) and desktop** size, on a **slow connection** (throttled), and **as two people at once** (accounts a and b).
 - It uses **throwaway accounts only** (`bugbash-a@example.com`, `bugbash-b@example.com`) and the group "Bug bash (throwaway)". It never touches the owner's group or photos.
 - **No email is ever sent.** The orchestrator makes the accounts with the service role; the tester gets sign-in codes from a command (below).
-- **Cleanup afterwards:** `make bugbash-cleanup` deletes the group, its events, photos and storage objects, and both accounts.
+- **Cleanup afterwards:** `make bugbash-cleanup` deletes the group, its events, photos and storage objects, and both accounts. Run it after uploads and zips have finished processing, and run it again if it reports leftover objects or errors: a worker that is already running a job can still write a file after the first cleanup.
 - **Report first, then fix.** The tester reports bugs and changes nothing. Each fix is a small PR with a test that fails before the fix.
 - The tester's own scripts and screenshots go in `web/.bugbash/`, which is git-ignored. Never commit photos.
 

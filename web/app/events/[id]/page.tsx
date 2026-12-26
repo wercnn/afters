@@ -3,11 +3,13 @@
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { deleteObject, deletePrefix, headObject, presignThumb } from "@/lib/storage";
+import { readListOrThrow, readOrThrow } from "@/lib/read";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
 import { GroupShell, PageSkeleton } from "../../group-shell";
 import { EventActions } from "./actions";
 import { Grid, type GridPhoto, type ZipState } from "./grid";
 import { Uploader } from "./uploader";
+import { ErrorBanner } from "@/components/error-banner";
 import { SubmitButton } from "@/components/submit-button";
 
 type Attendee = { user_id: string; profiles: { display_name: string | null } | null };
@@ -178,9 +180,9 @@ async function deletePhoto(eventId: string, photoId: string) {
 
 // Latest build_zip job decides: pending means preparing (or stuck after 10 minutes); failed means failed; done with the zip present in storage means ready.
 async function zipState(eventId: string, photos: { status: string; created_at: string }[]): Promise<ZipState> {
-  const { data: jobs } = await supabaseAdmin().from("jobs").select("id, status, updated_at, created_at, locked_at")
-    .eq("type", "build_zip").eq("payload->>event_id", eventId).order("id", { ascending: false }).limit(1);
-  const job = jobs?.[0];
+  const jobs = readListOrThrow(await supabaseAdmin().from("jobs").select("id, status, updated_at, created_at, locked_at")
+    .eq("type", "build_zip").eq("payload->>event_id", eventId).order("id", { ascending: false }).limit(1), "zip job");
+  const job = jobs[0];
   if (!job) return { state: "none" };
   if (job.status === "queued" || job.status === "running") return { state: pendingTooLong(job) ? "stuck" : "preparing" };
   if (job.status === "done" && (await headObject(`events/${eventId}/zips/${job.id}.zip`)) !== null) {
@@ -204,43 +206,44 @@ async function Event({ params, searchParams }: {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${id}`)}`);
 
-  const { data: event } = await supabase
-    .from("events").select("id, title, date, group_id, groups(name)").eq("id", id).maybeSingle();
+  const event = readOrThrow(await supabase
+    .from("events").select("id, title, date, group_id, groups(name)").eq("id", id).maybeSingle(), "event");
   if (!event) notFound();
-  const { data: attendees } = await supabase
+  const attendeesRes = await supabase
     .from("event_attendees")
     .select("user_id, profiles(display_name)")
     .eq("event_id", id)
     .order("created_at");
-  const list = (attendees ?? []) as unknown as Attendee[];
+  const list = readListOrThrow(attendeesRes, "attendees") as unknown as Attendee[];
   const marked = list.some((a) => a.user_id === user.id);
   // Everyone with a photo here, in any status (duplicates included), plus everyone who marked themselves (ADR-0019).
-  const { data: uploaders } = await supabase.from("photos").select("uploader_id, profiles(display_name)").eq("event_id", id);
+  const uploaders = readListOrThrow(await supabase.from("photos").select("uploader_id, profiles(display_name)").eq("event_id", id), "uploaders");
   const people = new Map<string, Person>();
-  for (const u of (uploaders ?? []) as unknown as { uploader_id: string; profiles: { display_name: string | null } | null }[]) {
+  for (const u of uploaders as unknown as { uploader_id: string; profiles: { display_name: string | null } | null }[]) {
     people.set(u.uploader_id, { id: u.uploader_id, name: u.profiles?.display_name || "Someone" });
   }
   for (const a of list) if (!people.has(a.user_id)) people.set(a.user_id, { id: a.user_id, name: a.profiles?.display_name || "Someone" });
-  const hasPhotos = (uploaders ?? []).some((u) => u.uploader_id === user.id);
+  const hasPhotos = uploaders.some((u) => u.uploader_id === user.id);
   const who = [...people.values()];
 
-  const { data: rows } = await supabase
+  const rowsRes = await supabase
     .from("photos")
     .select("id, status, thumb_key, original_filename, width, height, created_at, taken_at_local, uploader_id, profiles(display_name)")
     .eq("event_id", id)
     .neq("status", "duplicate")
     .order("created_at", { ascending: false });
+  const rows = readListOrThrow(rowsRes, "photos");
   // "Stuck?" is measured from when processing started: the latest process_photo job per processing photo.
-  const processingIds = (rows ?? []).filter((p) => p.status === "processing").map((p) => p.id as string);
+  const processingIds = rows.filter((p) => p.status === "processing").map((p) => p.id as string);
   const since = new Map<string, string>();
   if (processingIds.length > 0) {
-    const { data: jobs } = await supabaseAdmin().from("jobs").select("payload, created_at")
-      .eq("type", "process_photo").in("payload->>photo_id", processingIds).order("created_at");
-    for (const j of jobs ?? []) since.set((j.payload as { photo_id: string }).photo_id, j.created_at as string); // later wins
+    const jobs = readListOrThrow(await supabaseAdmin().from("jobs").select("payload, created_at")
+      .eq("type", "process_photo").in("payload->>photo_id", processingIds).order("created_at"), "photo jobs");
+    for (const j of jobs) since.set((j.payload as { photo_id: string }).photo_id, j.created_at as string); // later wins
   }
   // Many-to-one embed: PostgREST returns one profile object (untyped client infers an array). A deleted
   // uploader has no profile, so the name falls back to "Someone".
-  const photos: GridPhoto[] = await Promise.all((rows ?? []).map(async (p) => ({
+  const photos: GridPhoto[] = await Promise.all(rows.map(async (p) => ({
     id: p.id,
     status: p.status,
     name: p.original_filename,
@@ -253,7 +256,7 @@ async function Event({ params, searchParams }: {
       ? await presignThumb(p.thumb_key) : null,
   })));
 
-  const zip = await zipState(id, rows ?? []);
+  const zip = await zipState(id, rows);
   const hasReady = photos.some((p) => p.status === "ready");
   const uploaderCount = new Set(photos.map((p) => p.uploaderId)).size;
   const count = photos.length === 0 ? "No photos yet"
@@ -309,19 +312,19 @@ async function Event({ params, searchParams }: {
         </div>
       </header>
       {error === "attendance" && (
-        <p role="alert" className="text-red-text">Couldn&apos;t update that just now. Please try again.</p>
+        <ErrorBanner>Couldn&apos;t update that just now. Please try again.</ErrorBanner>
       )}
       {error === "zip" && (
-        <p role="alert" className="text-red-text">Couldn&apos;t start the zip. Please try again.</p>
+        <ErrorBanner>Couldn&apos;t start the zip. Please try again.</ErrorBanner>
       )}
       {error === "retry" && (
-        <p role="alert" className="text-red-text">Couldn’t retry that photo. Please try again.</p>
+        <ErrorBanner>Couldn’t retry that photo. Please try again.</ErrorBanner>
       )}
       {error === "download" && (
-        <p role="alert" className="text-red-text">That download isn’t available any more. Try again, or reload the page.</p>
+        <ErrorBanner>That download isn’t available any more. Try again, or reload the page.</ErrorBanner>
       )}
       {error === "delete" && (
-        <p role="alert" className="text-red-text">Couldn’t delete that photo. Please try again.</p>
+        <ErrorBanner>Couldn’t delete that photo. Please try again.</ErrorBanner>
       )}
       <Uploader eventId={id} title={event.title} />
       <Grid photos={photos} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}

@@ -55,8 +55,8 @@ Owner's order: 1, 2, 3, 4, 5, 6, then the bug bash (1.8i), then 7, 8, 9. A serio
 
 ## Fix PR 7: Read errors and sticky banners
 
-- [ ] **14.** `/`, groups, events, join · Every `?error=` banner (item 3): Error stays in the URL; reload/back shows it again; validation redirect loses typed input **Fix:** Clean URL after showing, or `useActionState` to keep input
-- [ ] **15.** `/groups/[id]`, `/events/[id]` · Page load (item 5): Read errors swallowed: errors → 404 (`groups/[id]/page.tsx:51-52`, `events/[id]/page.tsx:172-174`); list errors → empty (`group-shell.tsx:20-35` etc.) **Fix:** Throw to an `error.tsx` boundary; keep `notFound()` for a real null
+- [x] **14.** `/`, groups, events, join · Every `?error=` banner (item 3): Error stays in the URL; reload/back shows it again; validation redirect loses typed input **Fix:** Clean URL after showing, or `useActionState` to keep input Fixed in fix PR 7: shared `ErrorBanner` removes `error` from the URL on mount (message stays until the next navigation). Not done: typed input is still lost after a validation redirect.
+- [x] **15.** `/groups/[id]`, `/events/[id]` · Page load (item 5): Read errors swallowed: errors → 404 (`groups/[id]/page.tsx:51-52`, `events/[id]/page.tsx:172-174`); list errors → empty (`group-shell.tsx:20-35` etc.) **Fix:** Throw to an `error.tsx` boundary; keep `notFound()` for a real null Fixed in fix PR 7: `web/lib/read.ts` throws on read errors (22P02 counts as not found); `app/error.tsx` shows "Couldn’t load this page just now." with Try again; the zip route sends a failed event read to `?error=download`. The error page itself has no e2e test (a server read failure can't be forced from Playwright); the throwing logic is unit-tested.
 
 ## Fix PR 8: Accessibility
 

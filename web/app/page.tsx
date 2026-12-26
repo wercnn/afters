@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { ErrorBanner } from "@/components/error-banner";
 import { FilmStrip } from "@/components/film-strip";
 import { SubmitButton } from "@/components/submit-button";
 import { landingPath } from "@/lib/landing";
@@ -99,7 +100,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
         <p className="text-ink-2">Name it, then send friends the invite link.</p>
         <p className="text-[15px] text-ink-2">Signed in as {displayName}</p>
         <div className="mt-auto flex flex-col gap-2">
-          {error && ERRORS[error] && <p role="alert" className="text-red-text">{ERRORS[error]}</p>}
+          {error && ERRORS[error] && <ErrorBanner>{ERRORS[error]}</ErrorBanner>}
           <label htmlFor="name" className="font-semibold">Group name</label>
           <input id="name" name="name" required maxLength={60} className="h-12 w-full border-2 border-ink bg-white px-3 text-[19px]" />
           <SubmitButton className="btn btn-primary w-full">Start the group</SubmitButton>
