@@ -28,7 +28,7 @@ const noteLine = `${note} order-first text-ink-2 lg:order-none lg:text-left`;
 // Phone: one line per button, so labels never wrap; the buttons share the row.
 const grow = "flex-1 whitespace-nowrap max-lg:px-3 lg:flex-none";
 // A person's name or a long sentence may wrap on a phone.
-const growWrap = "flex-1 max-lg:px-3 lg:flex-none";
+const growWrap = "flex-[1.5] max-lg:px-2 lg:flex-none";
 // A quiet text link on its own row on a phone (a 44 px tap target), inline from 1024 px.
 const quiet = "basis-full min-h-11 text-center text-base underline underline-offset-4 lg:basis-auto";
 
@@ -79,7 +79,7 @@ function PersonDownload({ filter, requestSelectionZip }: { filter: { name: strin
     <form action={requestSelectionZip} className="contents">
       {filter.ids.map((id) => <input key={id} type="hidden" name="photo" value={id} />)}
       <SubmitButton className={`btn btn-secondary ${growWrap}`}>
-        <DownloadIcon />Download {filter.name === null ? "your" : `${filter.name}’s`} {plural(filter.ids.length)}
+        <span className="max-lg:hidden"><DownloadIcon /></span>Download {filter.name === null ? "your" : `${filter.name}’s`} {plural(filter.ids.length)}
       </SubmitButton>
     </form>
   );
