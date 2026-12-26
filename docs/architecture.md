@@ -80,6 +80,9 @@ A zip of just the photos someone ticks, built by the worker like Download all bu
 ## Look and navigation
 The web app follows the contact-sheet design in `docs/design.md` (ADR-0019). Colours and type are Tailwind `@theme` tokens in `web/app/globals.css`. All film-strip drawing is in one `FilmStrip` component, and `FILM_GRID` in `web/lib/config.ts` switches the event grid between film strips and a plain grid. "Who was there" on an event is everyone with a photo in it plus everyone in `event_attendees`. The "+ I was there too" link is only for people with neither (ADR-0019).
 
+### Photo viewer on a phone held sideways
+On a short, wide screen (`short:` variant in `globals.css`: height up to 500 px, landscape) the viewer's top bar and bottom bar sit over the photo with a translucent ink background, and the sprocket rows are hidden, so the photo fills the screen instead of a thin strip between the bars (owner report).
+
 ### Safe areas and in-app browsers
 The page sets `viewport-fit=cover`, and `globals.css` pads `body` with `env(safe-area-inset-top/left/right)`. Fixed elements sit outside body's padding, so they pad themselves: the menu panel, photo viewer and phone upload panel use `pt-safe`/`px-safe`; the bottom action bar and the Select bar add the side insets to their 14 px; the upload pill adds the right and bottom insets. Where there is no inset (desktop, Android, most of Safari) all of this is 0. With `cover`, the bottom bars now also get the home-indicator inset they already asked for, so they are a little taller on iPhones.
 Why: in the Google app on iOS 26 the top bar ended up under the app's own address bar after scrolling (owner report; fine in Safari). Apple's forums describe in-app WebViews on iOS 26 putting top content under the app's toolbar (feedback FB20169593); padding the top safe area is the site-side fix suggested there. It is a likely fix, confirmed only once the owner repeats the scroll in the Google app.

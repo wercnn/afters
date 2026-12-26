@@ -78,6 +78,9 @@ body {
 }
 
 /* Full-screen views are fixed to the screen, outside body's padding: they pad the top safe area themselves. */
+/* A phone held sideways: short and wide. The photo viewer lays its bars over the photo so the photo can fill the screen. */
+@custom-variant short (@media (max-height: 500px) and (orientation: landscape));
+
 @utility pt-safe {
   padding-top: env(safe-area-inset-top, 0px);
 }
