@@ -5,6 +5,7 @@
 // Download all (zip) (or, when newer photos aren't in it, a note and Make a new zip as the main button),
 // or the failure line with Try again.
 // The 3 s refresh while preparing lives in Grid.
+import { EVENT_ACTIONS_BAR } from "@/lib/layout";
 import { SubmitButton, type ZipState } from "./grid";
 
 const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, "aria-hidden": true } as const;
@@ -26,7 +27,7 @@ export function EventActions({ zip, hasReady, eventId, requestZip }: {
   const stale = hasReady && zip.state === "ready" && zip.newer > 0;
   return (
     <div data-testid="event-actions"
-      className="fixed inset-x-0 bottom-0 z-[5] flex flex-wrap items-center gap-2 border-t border-rule bg-table px-[14px] pt-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] lg:static lg:border-0 lg:bg-transparent lg:p-0">
+      className={EVENT_ACTIONS_BAR}>
       <button type="button" className={`btn ${stale ? "btn-secondary" : "btn-primary"} ${grow}`}
         onClick={() => document.getElementById("photo-input")?.click()}>
         <UploadIcon />Upload photos

@@ -7,6 +7,7 @@ import { FilmStrip } from "@/components/film-strip";
 import { Viewer } from "./viewer";
 import { frameNumbers, newestFirst } from "@/lib/frames";
 import { SubmitButton } from "@/components/submit-button";
+import { SELECT_ROW } from "@/lib/layout";
 import { SELECTION_MAX, toggleId, type SelectionState } from "@/lib/selection";
 export { SubmitButton };
 
@@ -104,7 +105,7 @@ export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, curr
     <section aria-label="Photos">
       {selection && <SelectionNote selection={selection} eventId={eventId} />}
       {viewable.length > 0 && (
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4">
+        <div className={SELECT_ROW}>
           {/* "Download these" (1.6h): exactly the shown ready photos, for a person's album. At most 500 per zip. */}
           {filterId !== null && !selecting && (viewable.length > SELECTION_MAX ? (
             <p className="text-sm text-ink-2">Too many to zip at once ({SELECTION_MAX} at most). Use Select to pick some.</p>

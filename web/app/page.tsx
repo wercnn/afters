@@ -7,6 +7,8 @@ import { ErrorBanner } from "@/components/error-banner";
 import { FilmStrip } from "@/components/film-strip";
 import { SubmitButton } from "@/components/submit-button";
 import { landingPath } from "@/lib/landing";
+import { HomeSkeleton } from "./page-skeletons";
+import { HOME_MAIN, HOME_TITLE, PAGE_TITLE } from "@/lib/layout";
 import { homeState, noGroupState } from "@/lib/page-state";
 import { supabaseForUser } from "@/lib/supabase-server";
 
@@ -61,7 +63,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
   if (groups.length > 1) {
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-[14px] lg:p-7">
-        <h1 className="text-[46px] leading-[1.05] font-bold">Your groups</h1>
+        <h1 className={PAGE_TITLE}>Your groups</h1>
         <ul className="flex flex-col border-t border-rule">
           {groups.map((g) => (
             <li key={g.group_id} className="border-b border-rule">
@@ -81,10 +83,10 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
   if (canCreate === "error") return <LoadError />;
   if (canCreate === "invite") {
     return (
-      <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 pb-6">
+      <main className={HOME_MAIN}>
         <FilmStrip variant="tilted" blank={6} />
         <div className="flex flex-1 flex-col gap-3 px-4">
-          <h1 className="text-[40px] leading-[1.05] font-bold">You’re not in a group yet</h1>
+          <h1 className={HOME_TITLE}>You’re not in a group yet</h1>
           <p className="text-ink-2">Ask a friend for their group’s invite link. Opening it lets you join.</p>
           <p className="text-[15px] text-ink-2">Signed in as {displayName}</p>
         </div>
@@ -93,10 +95,10 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 pb-6">
+    <main className={HOME_MAIN}>
       <FilmStrip variant="tilted" blank={6} />
       <form action={startGroup} className="flex flex-1 flex-col gap-3 px-4">
-        <h1 className="text-[40px] leading-[1.05] font-bold">Start a group</h1>
+        <h1 className={HOME_TITLE}>Start a group</h1>
         <p className="text-ink-2">Name it, then send friends the invite link.</p>
         <p className="text-[15px] text-ink-2">Signed in as {displayName}</p>
         <div className="mt-auto flex flex-col gap-2">
@@ -112,24 +114,11 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
 
 function LoadError() {
   return (
-    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 pb-6">
+    <main className={HOME_MAIN}>
       <FilmStrip variant="tilted" blank={6} />
       <div role="alert" className="flex flex-1 flex-col gap-3 px-4">
-        <h1 className="text-[40px] leading-[1.05] font-bold">Couldn’t load your groups</h1>
+        <h1 className={HOME_TITLE}>Couldn’t load your groups</h1>
         <p className="text-ink-2">Something went wrong on our side. Reload the page to try again.</p>
-      </div>
-    </main>
-  );
-}
-
-// A quiet skeleton: the same strip and blocks, no text.
-function HomeSkeleton() {
-  return (
-    <main aria-busy="true" className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 pb-6">
-      <FilmStrip variant="tilted" blank={6} />
-      <div className="flex flex-col gap-3 px-4">
-        <div className="h-10 w-3/4 bg-table-2" />
-        <div className="h-6 w-2/3 bg-table-2" />
       </div>
     </main>
   );

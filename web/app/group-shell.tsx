@@ -2,7 +2,7 @@
 // signed-in user, so RLS decides what is visible. Must be rendered inside <Suspense> (it reads cookies).
 import { readListOrThrow, readOrThrow } from "@/lib/read";
 import { supabaseForUser } from "@/lib/supabase-server";
-import { FilmStrip } from "@/components/film-strip";
+import { SHELL_ROOT, SIDEBAR_ASIDE } from "@/lib/layout";
 import { MobileNav, Sidebar, type NavEvent } from "./nav-menu";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -44,54 +44,13 @@ export async function GroupShell({ groupId, currentEventId, children }: {
   const initials = (meRow?.display_name ?? "").trim().slice(0, 2) || "?";
 
   return (
-    <div className="flex min-h-full flex-1 flex-col lg:flex-row">
-      <aside data-testid="sidebar" className="hidden w-64 shrink-0 bg-table-2 lg:sticky lg:top-0 lg:block lg:h-screen">
+    <div className={SHELL_ROOT}>
+      <aside data-testid="sidebar" className={SIDEBAR_ASIDE}>
         <Sidebar {...side} />
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <MobileNav initials={initials} {...side} />
         {children}
-      </div>
-    </div>
-  );
-}
-
-// Quiet placeholders for the loading state. A page's Suspense fallback is the whole skeleton, so the chrome
-// keeps its place (same sizes and test ids as the real one) and only the content area fills in later.
-const block = "bg-table-2";
-
-export function ContentSkeleton() {
-  return (
-    <main aria-busy="true" className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-[14px] lg:p-7">
-      <div className="flex flex-col gap-4">
-        <div className={`${block} h-14 w-3/4 max-w-xl lg:h-[72px]`} />
-        <div className={`${block} h-6 w-48`} />
-      </div>
-      <FilmStrip blank={8} />
-    </main>
-  );
-}
-
-export function PageSkeleton() {
-  return (
-    <div className="flex min-h-full flex-1 flex-col lg:flex-row">
-      <aside data-testid="sidebar" className="hidden w-64 shrink-0 bg-table-2 lg:sticky lg:top-0 lg:block lg:h-screen">
-        <div className="flex flex-col gap-4 p-3.5">
-          <div className="h-9 w-40 bg-table" />
-          <div className="h-11 bg-table" />
-          <div className="h-11 bg-table" />
-          <div className="h-11 bg-table" />
-        </div>
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="lg:hidden">
-          <div data-testid="topbar" className="flex h-14 items-center gap-2 px-1.5 pr-3.5">
-            <div className={`${block} size-11 shrink-0`} />
-            <div className={`${block} h-6 w-40 flex-1`} />
-            <div className={`${block} size-8 shrink-0`} />
-          </div>
-        </div>
-        <ContentSkeleton />
       </div>
     </div>
   );
