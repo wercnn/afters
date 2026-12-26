@@ -19,7 +19,7 @@ export async function GroupShell({ groupId, currentEventId, children }: {
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   const [group, events, members, me] = await Promise.all([
-    supabase.from("groups").select("name").eq("id", groupId).maybeSingle(),
+    supabase.from("groups").select("name, invite_code").eq("id", groupId).maybeSingle(),
     // Embedded count with a filter on the embed: events with no counted photos still come back (count 0).
     supabase.from("events").select("id, title, date, photos(count)").eq("group_id", groupId)
       .neq("photos.status", "duplicate")
@@ -38,7 +38,7 @@ export async function GroupShell({ groupId, currentEventId, children }: {
   });
   const count = members.count ?? 0;
   const side = {
-    groupId, groupName: groupRow?.name ?? "Group", events: navEvents, currentEventId,
+    groupId, groupName: groupRow?.name ?? "Group", inviteCode: groupRow?.invite_code ?? "", events: navEvents, currentEventId,
     memberLabel: `${count} ${count === 1 ? "member" : "members"}`,
   };
   const initials = (meRow?.display_name ?? "").trim().slice(0, 2) || "?";

@@ -170,7 +170,7 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
   *Check:* README renders on GitHub; no secrets in git history.
 
 Owner's list of 2026-12-26 (work in this order; if one waits for the owner, carry on with the next that doesn't depend on it):
-- [ ] **1.8k Invite friends without leaving the page.** "Invite friends" (sidebar, phone menu) shares the invite link with the share sheet on phones and copies it on desktop, with "Invite link copied". If sharing isn't available or fails (other than the user cancelling), copy instead. Never navigates. The group page keeps its copy button.
+- [x] **1.8k Invite friends without leaving the page.** "Invite friends" (sidebar, phone menu) shares the invite link with the share sheet on phones and copies it on desktop, with "Invite link copied". If sharing isn't available or fails (other than the user cancelling), copy instead. Never navigates. The group page keeps its copy button.
   *Check:* e2e: clicking Invite friends stays on the page and the clipboard holds the invite link; with `navigator.share` stubbed, it is called with the link; a share error falls back to copy; a cancel does nothing.
 - [ ] **1.8l Loading placeholders that match the page.** The shell (sidebar, phone top bar) stays put while a page loads, and only the content area shows placeholders, built from the same components and sizes as the real page (FilmStrip blank frames, the same headings and spacing).
   *Check:* before/after screenshots at 390 px and desktop of the event, group and home pages, placeholder next to the loaded page, shown to the owner **before merging**.
