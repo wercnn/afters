@@ -264,3 +264,49 @@ test("viewer: a double Close or double Escape stays on the event page, and Tab s
     await admin.from("events").delete().eq("id", eventId);
   }
 });
+
+test("viewer: a phone held sideways shows the photo across most of the screen, controls on top", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await admin.storage.createBucket(process.env.S3_BUCKET!);
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  await signIn(page, `e2e-viewer-land-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await finishProfile(page, "Lan");
+  await joinRegulars(page);
+  await page.getByLabel("Title").fill(`Sideways night ${Date.now()}`);
+  await page.getByLabel("Date").fill("2026-12-24");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  const eventId = page.url().split("/").pop()!;
+  try {
+    await page.getByLabel("Choose photos").setInputFiles([
+      { name: "l1.png", mimeType: "image/png", buffer: png(200, 20, 20) },
+      { name: "l2.png", mimeType: "image/png", buffer: png(20, 200, 20) },
+    ]);
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(2);
+    await page.reload();
+    const tiles = page.getByRole("button", { name: /, by Lan$/ });
+    await expect(tiles).toHaveCount(2, { timeout: 60_000 });
+    await tiles.first().click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    // The photo's area takes most of the 390 px height (before: the bars left it about a third).
+    const img = await dialog.getByRole("img").boundingBox();
+    expect(img!.height).toBeGreaterThan(390 * 0.85);
+    // Close, the arrow and the download link are still there and tappable.
+    await expect(dialog.getByRole("button", { name: "Close" })).toBeInViewport();
+    await expect(dialog.getByRole("link", { name: "Download original" })).toBeInViewport();
+    await dialog.getByRole("button", { name: "Next photo" }).click({ trial: true });
+  } finally {
+    await ctx.close();
+    const s3 = new S3Client({
+      endpoint: process.env.S3_ENDPOINT!, region: process.env.S3_REGION || "auto", forcePathStyle: true,
+      credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID!, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY! },
+    });
+    const listed = await s3.send(new ListObjectsV2Command({ Bucket: process.env.S3_BUCKET!, Prefix: `events/${eventId}/` }));
+    const keys = (listed.Contents ?? []).map((o) => ({ Key: o.Key! }));
+    if (keys.length) await s3.send(new DeleteObjectsCommand({ Bucket: process.env.S3_BUCKET!, Delete: { Objects: keys } }));
+    await admin.from("events").delete().eq("id", eventId);
+  }
+});

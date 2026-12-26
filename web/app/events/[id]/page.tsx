@@ -8,25 +8,21 @@ import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
 import { GroupShell } from "../../group-shell";
 import { EventSkeleton } from "../../page-skeletons";
 import { EventActions } from "./actions";
+import { PeopleFilter, type Person } from "./people-filter";
 import { Grid, type GridPhoto, type ZipState } from "./grid";
 import { Uploader } from "./uploader";
 import { DeleteEvent } from "./delete-event";
 import { deleteEvent } from "./delete-event-action";
 import { ErrorBanner } from "@/components/error-banner";
-import { SubmitButton } from "@/components/submit-button";
 import { EVENT_MAIN, EVENT_TITLE } from "@/lib/layout";
-import Link from "next/link";
 import {
   byParam, chunk, eventPath, parseBy, parseSelection, SELECTION_MAX, SELECTION_READ_CHUNK, selectionJobId, selectionKey,
   selectionState, type SelectionState,
 } from "@/lib/selection";
 
 type Attendee = { user_id: string; profiles: { display_name: string | null } | null };
-type Person = { id: string; name: string };
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const PHONE_PEOPLE = 5;
-const DESKTOP_PEOPLE = 10;
 // A build_zip job pending longer than this is treated as stuck (worker down or crashed): shown as "Taking a while"
 // with Try again, and a new job may be enqueued.
 const ZIP_STUCK_MS = 10 * 60 * 1000;
@@ -46,20 +42,6 @@ function pendingTooLong(job: { status: string; created_at: string; locked_at: st
 function stampDate(date: string) {
   const [y, m, d] = date.split("-");
   return { stamp: `${d} ${m} ’${y.slice(2)}`, long: `${Number(d)} ${MONTHS[Number(m) - 1]} ${y}` };
-}
-
-const initials = (name: string) => {
-  const [a = "", b = ""] = Array.from(name.trim());
-  return a.toUpperCase() + b;
-};
-
-function Initials({ person, className }: { person: Person; className: string }) {
-  return (
-    <li title={person.name} className={`size-11 items-center justify-center bg-ink font-semibold text-white ${className}`}>
-      <span aria-hidden>{initials(person.name)}</span>
-      <span className="sr-only">{person.name}</span>
-    </li>
-  );
 }
 
 async function setAttendance(eventId: string, present: boolean) {
@@ -167,7 +149,7 @@ async function requestSelectionZip(eventId: string, by: string | null, form: For
 async function selectionFor(eventId: string, userId: string, param: string | undefined): Promise<SelectionState | null> {
   const jobId = selectionJobId(param);
   if (jobId === null) return null;
-  const jobs = readListOrThrow(await supabaseAdmin().from("jobs").select("id, status, created_at, payload")
+  const jobs = readListOrThrow(await supabaseAdmin().from("jobs").select("id, status, created_at, updated_at, payload")
     .eq("id", jobId).eq("type", "build_selection_zip").eq("payload->>event_id", eventId)
     .eq("payload->>requested_by", userId).limit(1), "selection job");
   const job = jobs[0];
@@ -320,7 +302,6 @@ async function Event({ params, searchParams }: {
   const uploaderIds = [...new Set(uploaders.map((u) => u.uploader_id as string))];
   const filterId = parseBy(byRaw, user.id, uploaderIds);
   const by = byParam(filterId, user.id);
-  const others = uploaderIds.filter((u) => u !== user.id).map((u) => people.get(u)!);
 
   const rows = readListOrThrow(rowsRes, "photos");
   // "Stuck?" is measured from when processing started: the latest process_photo job per processing photo.
@@ -352,8 +333,11 @@ async function Event({ params, searchParams }: {
   const count = photos.length === 0 ? "No photos yet"
     : `${photos.length} ${photos.length === 1 ? "photo" : "photos"} from ${uploaderCount} ${uploaderCount === 1 ? "person" : "people"}`;
   const { stamp, long } = stampDate(event.date);
-  const phoneMore = who.length - PHONE_PEOPLE;
-  const desktopMore = who.length - DESKTOP_PEOPLE;
+  const counts = new Map<string, number>();
+  for (const p of photos) counts.set(p.uploaderId, (counts.get(p.uploaderId) ?? 0) + 1);
+  // What the one download button covers: all ready photos, or the ready photos of the person being shown.
+  const filterIds = photos.filter((p) => p.status === "ready" && p.thumbUrl && p.uploaderId === filterId).map((p) => p.id);
+  const readyCount = photos.filter((p) => p.status === "ready").length;
 
   return (
     <GroupShell groupId={event.group_id} currentEventId={id}>
@@ -371,34 +355,12 @@ async function Event({ params, searchParams }: {
               </time>
               <span>{count}</span>
             </p>
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              {who.length > 0 && (
-                <section aria-labelledby="attendees" className="flex items-center gap-3">
-                  <h2 id="attendees" className="sr-only text-ink-2 lg:not-sr-only">Who was there</h2>
-                  <ul className="flex gap-1">
-                    {who.map((person, i) => (
-                      <Initials key={person.id} person={person}
-                        className={i < PHONE_PEOPLE ? "flex" : i < DESKTOP_PEOPLE ? "hidden lg:flex" : "hidden"} />
-                    ))}
-                    {phoneMore > 0 && (
-                      <li aria-label={`${phoneMore} more`} className="flex h-11 items-center px-1 text-ink-2 lg:hidden">+{phoneMore}</li>
-                    )}
-                    {desktopMore > 0 && (
-                      <li aria-label={`${desktopMore} more`} className="hidden h-11 items-center px-1 text-ink-2 lg:flex">+{desktopMore}</li>
-                    )}
-                  </ul>
-                </section>
-              )}
-              {!hasPhotos && (
-                <form action={setAttendance.bind(null, id, !marked)}>
-                  <SubmitButton className="min-h-11 text-ink-2 underline-offset-4 hover:underline">
-                    {marked ? "I wasn't there" : "+ I was there too"}
-                  </SubmitButton>
-                </form>
-              )}
-            </div>
+            <PeopleFilter eventId={id} people={who} counts={counts} total={photos.length} currentUserId={user.id} filterId={filterId}
+              offerAttendance={!hasPhotos} marked={marked} setAttendance={setAttendance.bind(null, id, !marked)} />
           </div>
-          <EventActions zip={zip} hasReady={hasReady} eventId={id} requestZip={requestZip.bind(null, id)} />
+          <EventActions zip={zip} hasReady={hasReady} readyCount={readyCount} eventId={id} requestZip={requestZip.bind(null, id)}
+            filter={filterId === null ? null : { name: filterId === user.id ? null : people.get(filterId)?.name ?? "Someone", ids: filterIds }}
+            selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id, by)} backHref={eventPath(id, by)} />
         </div>
       </header>
       {error === "attendance" && (
@@ -428,24 +390,10 @@ async function Event({ params, searchParams }: {
       {error === "selection-max" && (
         <ErrorBanner>That’s too many photos for one zip. {SELECTION_MAX} at most.</ErrorBanner>
       )}
-      {others.length > 0 || filterId !== null ? (
-        <nav aria-label="Whose photos" className="flex flex-wrap gap-x-4 gap-y-1">
-          {[
-            { label: "Everyone", href: eventPath(id, null), current: filterId === null },
-            ...(hasPhotos ? [{ label: "Mine", href: eventPath(id, "me"), current: filterId === user.id }] : []),
-            ...others.map((p) => ({ label: p.name, href: eventPath(id, p.id), current: filterId === p.id })),
-          ].map((o) => (
-            <Link key={o.href} href={o.href} aria-current={o.current ? "true" : undefined}
-              className={`inline-flex min-h-11 items-center underline-offset-4 ${o.current ? "font-semibold underline" : "text-ink-2 hover:underline"}`}>
-              {o.label}
-            </Link>
-          ))}
-        </nav>
-      ) : null}
       <Uploader eventId={id} title={event.title} />
       {/* A new selection job or a different filter remounts the grid, which leaves Select mode and clears the ticks. */}
       <Grid key={`${filterId ?? "all"}-${selection?.jobId ?? "none"}`} photos={photos} filterId={filterId} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
-        selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id, by)} eventId={id}
+        selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id, by)}
         currentUserId={user.id} isOwner={isOwner} deletePhoto={deletePhoto.bind(null, id)} />
       {/* Every photo row counts here, duplicates and failed ones included: all of them are deleted. */}
       {isOwner && <DeleteEvent title={event.title} photoCount={uploaders.length} action={deleteEvent.bind(null, id)} />}
