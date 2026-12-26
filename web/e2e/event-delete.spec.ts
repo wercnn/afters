@@ -76,6 +76,10 @@ test("an owner deletes an event: name typed, storage cleared, jobs cancelled, pu
     await page.getByRole("region", { name: "Delete this event?" }).getByRole("button", { name: "Delete event" }).dblclick();
     await expect(page).toHaveURL(new RegExp(`/groups/${s.groupId}$`));
     await expect(page.getByRole("heading", { name: "What was the first night out?" })).toBeVisible();
+    // Visible confirmation, once: the ?done= param is removed, so a reload doesn't show it again.
+    await expect(page.getByRole("status").filter({ hasText: "Event deleted, with all its photos." })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText("Event deleted, with all its photos.")).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Events" }).first()).not.toContainText(title);
 
     expect((await s.db.from("events").select("id").eq("id", s.eventId)).data).toHaveLength(0);
@@ -141,6 +145,12 @@ test("on a phone the owner's Delete event isn't hidden under the bottom bar", as
     const bar = await page.getByTestId("event-actions").boundingBox();
     const box = await button.boundingBox();
     expect(box!.y + box!.height).toBeLessThanOrEqual(bar!.y);
+    // Opened, the panel's own buttons are in view above the bar, not under it.
+    await button.click();
+    const keep = page.getByRole("button", { name: "Keep it" });
+    await expect(keep).toBeInViewport();
+    const keepBox = await keep.boundingBox();
+    expect(keepBox!.y + keepBox!.height).toBeLessThanOrEqual(bar!.y);
   } finally {
     await cleanup(s.db, s);
   }

@@ -12,7 +12,13 @@ export function DeleteEvent({ title, photoCount, action }: {
   const [typed, setTyped] = useState("");
   const opener = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  useEffect(() => { if (open) field.current?.focus(); }, [open]);
+  const panel = useRef<HTMLElement>(null);
+  // Bring the whole panel into view above the phone's bottom bar (scroll-margin), then focus the field.
+  useEffect(() => {
+    if (!open) return;
+    field.current?.focus({ preventScroll: true });
+    panel.current?.scrollIntoView({ block: "end", behavior: "instant" });
+  }, [open]);
   const close = () => { setOpen(false); setTyped(""); requestAnimationFrame(() => opener.current?.focus()); };
   const photos = photoCount === 0 ? "It has no photos." : `All ${photoCount} ${photoCount === 1 ? "photo" : "photos"} go with it, with their thumbnails and zips.`;
 
@@ -25,7 +31,8 @@ export function DeleteEvent({ title, photoCount, action }: {
     );
   }
   return (
-    <section aria-labelledby="delete-event-heading" className="flex max-w-xl flex-col gap-3 border-2 border-pen p-4"
+    <section ref={panel} aria-labelledby="delete-event-heading"
+      className="flex max-w-xl scroll-mb-[calc(130px+env(safe-area-inset-bottom))] flex-col gap-3 border-2 border-pen p-4 lg:scroll-mb-6"
       onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
       <h2 id="delete-event-heading" className="text-2xl font-bold">Delete this event?</h2>
       <p>This deletes “{title}” for everyone in the group. {photos} It can’t be undone.</p>

@@ -11,6 +11,7 @@ import { namesMatch, PURGE_DELAY_MS } from "@/lib/event-delete";
 import { chunk } from "@/lib/selection";
 
 const ID_CHUNK = 100;
+const ID_PAGE = 1000;
 
 export async function deleteEvent(eventId: string, form: FormData) {
   const back = `/events/${eventId}`;
@@ -25,9 +26,15 @@ export async function deleteEvent(eventId: string, form: FormData) {
 
   // Photo jobs name only the photo, so collect the ids before the cascade removes the rows.
   const admin = supabaseAdmin();
-  const { data: photoRows, error: idsError } = await admin.from("photos").select("id").eq("event_id", eventId);
-  if (idsError) redirect(`${back}?error=delete-event`);
-  const photoIds = (photoRows ?? []).map((p) => p.id as string);
+  // Paged: the API returns at most 1000 rows per request (supabase/config max_rows).
+  const photoIds: string[] = [];
+  for (let from = 0; ; from += ID_PAGE) {
+    const { data: page, error: idsError } = await admin.from("photos").select("id").eq("event_id", eventId)
+      .order("id").range(from, from + ID_PAGE - 1);
+    if (idsError) redirect(`${back}?error=delete-event`);
+    photoIds.push(...(page ?? []).map((p) => p.id as string));
+    if ((page ?? []).length < ID_PAGE) break;
+  }
 
   const { data: gone, error: deleteError } = await supabase.from("events").delete().eq("id", eventId).select("id");
   if (deleteError) { console.error("event delete failed", deleteError.message); redirect(`${back}?error=delete-event`); }
@@ -53,5 +60,5 @@ export async function deleteEvent(eventId: string, form: FormData) {
   } catch (e) {
     console.error("event storage delete failed", e);
   }
-  redirect(`/groups/${event.group_id}`);
+  redirect(`/groups/${event.group_id}?done=event-deleted`);
 }
