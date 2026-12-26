@@ -109,13 +109,14 @@ test("grid shows the thumbnail, downloads the exact original, retries a failed p
     await admin.from("jobs").delete().eq("payload->>photo_id", photoId);
     await admin.from("photos").update({ status: "failed" }).eq("id", photoId);
 
-    // Access: signed out goes to sign-in, a signed-in non-member to the event (which is a 404 page for them).
+    // Access: signed out goes to sign-in and back to this same link (no lookup, so a stranger learns nothing),
+    // a signed-in non-member to the event (which is a 404 page for them).
     // Never JSON, and never a redirect to a storage URL.
     const anon = await browser.newContext();
     const signedOut = await anon.request.get(`/api/photos/${photoId}/download`, { maxRedirects: 0 });
     expect(signedOut.status()).toBe(302);
     expect(new URL(signedOut.headers().location).pathname + new URL(signedOut.headers().location).search)
-      .toBe(`/signin?next=${encodeURIComponent(`/events/${eventId}`)}`);
+      .toBe(`/signin?next=${encodeURIComponent(`/api/photos/${photoId}/download`)}`);
     const otherPage = await anon.newPage();
     await signIn(otherPage, `e2e-grid-other-${Date.now()}@example.com`);
     await finishProfile(otherPage, "Nobody");
