@@ -49,9 +49,9 @@ Owner's order: 1, 2, 3, 4, 5, 6, then the bug bash (1.8i), then 7, 8, 9. A serio
 
 ## Fix PR 6: Downloads + stuck zip
 
-- [ ] **23.** `/events/[id]` · Making zip (item 5): No stuck detection: worker down → "Making zip" forever, refresh every 3 s (`page.tsx:154`, `actions.tsx:30-34`, `grid.tsx:40-51`) **Fix:** After N minutes, "Taking a while" + Try again; pause refresh when the tab is hidden
-- [ ] **36.** `/api/photos/[id]/download` · Download original (item 4, 5): Top-level link: signed out → raw JSON `{"error":"Sign in first"}`; deleted → raw 404 JSON; presign throw → 500 (`download/route.ts:11,14`) **Fix:** 401 → `/signin?next=`; 404/500 → event with `?error=download`
-- [ ] **37.** `/api/events/[id]/zip` · Download all (zip) (item 4, 5): Same as row 36 (`zip/route.ts:11,13,19`); stale zip → raw 404 JSON; S3 error → 500 **Fix:** As row 36; e2e for the visible result
+- [x] **23.** `/events/[id]` · Making zip (item 5): No stuck detection: worker down → "Making zip" forever, refresh every 3 s (`page.tsx:154`, `actions.tsx:30-34`, `grid.tsx:40-51`) **Fix:** After N minutes, "Taking a while" + Try again; pause refresh when the tab is hidden Fixed in fix PR 6.
+- [x] **36.** `/api/photos/[id]/download` · Download original (item 4, 5): Top-level link: signed out → raw JSON `{"error":"Sign in first"}`; deleted → raw 404 JSON; presign throw → 500 (`download/route.ts:11,14`) **Fix:** 401 → `/signin?next=`; 404/500 → event with `?error=download` Fixed in fix PR 6.
+- [x] **37.** `/api/events/[id]/zip` · Download all (zip) (item 4, 5): Same as row 36 (`zip/route.ts:11,13,19`); stale zip → raw 404 JSON; S3 error → 500 **Fix:** As row 36; e2e for the visible result Fixed in fix PR 6.
 
 ## Fix PR 7: Read errors and sticky banners
 
