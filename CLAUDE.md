@@ -30,15 +30,15 @@ It's used by one friend group first. The data model must still support many grou
   Pass only the PR number, never your own reasoning.
 
 ## Workflow per task (one task = one branch = one PR)
-Small related fixes and their docs may share one PR, within the size limits; the PR lists each fix and its test. Non-urgent questions for the owner go in one "Questions (no rush)" list in NEEDS_YOU.md, not one at a time; keep that list when NEEDS_YOU.md is overwritten. A shared PR uses the first task's id in its title, lists every id in the `Task:` trailer (e.g. `Task: 1.8m, 1.8h2`) and gets one PROGRESS.md line naming them all.
+Small related fixes and their docs may share one PR, within the size limits; the PR lists each fix and its test. Non-urgent questions for the owner go in one "Questions (no rush)" list in NEEDS_YOU.md, not one at a time; keep that list when NEEDS_YOU.md is overwritten. A shared PR uses the first task's id in its title, lists every id in the `Task:` trailer (e.g. `Task: 1.8m, 1.8h2`) and gets one PROGRESS.md line naming them all (written by the records PR).
 
-1. `git switch main && git pull`. Pick the first unchecked task in PLAN.md that no merged PR already covers (between record PRs, PLAN.md lags: check `gh pr list --state merged --limit 20`, so no task is started twice). If it's **[YOU]**, stop (see Stop conditions).
+1. `git switch main && git pull`. Pick the first unchecked task in PLAN.md that no merged PR already covers (between record PRs, PLAN.md lags: check the PRs merged since the last `[records]` PR with `gh pr list --state merged`, so no task is started twice). If it's **[YOU]**, stop (see Stop conditions).
 2. `git switch -c task/<id>-<short-name>` (e.g. `task/1.4-worker-loop`).
 3. Implement: delegate to `implementer`, or do it yourself if tagged `{opus}`.
 4. Run the acceptance check locally, plus only the tests for what changed (e.g. `make test-e2e SPEC=e2e/zip.spec.ts`, `make test-web SPEC=tests/x.test.ts`, `make test-worker SPEC=tests/test_x.py`), lint and types. The full suite runs in CI and must be green before every merge. **Self-check before opening the PR (missing docs caused most fix rounds):** go through your own diff against the "Edge cases" list, the acceptance check and the docs rules (steps 5–7), and fix what you find.
 5. **Decisions:** if a real choice was made (a library picked, a schema shape, a threshold, a trade-off, a deviation from the plan), write `docs/decisions/NNNN-<slug>.md` from the template and add a row to `docs/DECISIONS.md`. If no real choice was made, write no decision record.
 6. **Docs:** update the topic doc(s) the change affects (`docs/architecture.md`, `docs/data-model.md`, `docs/worker.md`, `docs/auth-and-privacy.md`, `docs/awards.md`, `docs/eval.md`), referencing decisions by ID. Any migration change must update `docs/data-model.md` in the same PR.
-7. **Records:** a task PR doesn't tick PLAN.md or edit PROGRESS.md. After every 4 to 5 merges, and at the end of a session, one docs PR ("[records] …") ticks the merged tasks and adds one PROGRESS.md line each (`<id> — <what> — PR #n`), copying each PR's `Fix round:` and `Missed bug:` lines. Until then the merged PRs are the record.
+7. **Records:** a task PR doesn't tick PLAN.md or edit PROGRESS.md. After every 4 to 5 merges, and at the end of a session, one docs PR ("[records] …") ticks the merged tasks and adds one PROGRESS.md line each (`<id> — <what> — PR #n`), copying each PR's `Fix round:`, `Missed bug:` and `Flaky:` lines (and adding a "stabilise <test>" task for each `Flaky:`). Until then the merged PRs are the record.
 8. Commit with trailers:
    ```
    [1.4] Worker loop with SKIP LOCKED polling
@@ -52,11 +52,11 @@ Small related fixes and their docs may share one PR, within the size limits; the
    `git push -u origin HEAD`, then `gh pr create` using `.github/pull_request_template.md`, title `[<id>] <short description>`.
 10. Delegate to the right reviewer with the PR number as soon as the PR is open; don't wait for CI. CI must still be green before the merge (step 12). **Docs-only PRs** (only `docs/`, PLAN.md, PROGRESS.md, NEEDS_YOU.md or YOUR_CHECKLIST.md) get one `reviewer-light` pass, even for an `{opus}` task; a verdict that has only non-blocking points needs no second round (ADR-0010). Anything touching code, config, auth, the database or CLAUDE.md keeps the normal review.
 11. If the verdict is **CHANGES**: send the comments to the implementer (or fix them yourself for `{opus}` tasks), push, re-review. Max 2 fix rounds, then stop (NEEDS_YOU.md). Straight away, add a line `Fix round: <reason>` to the PR description, so repeated causes show up (the records PR copies it into PROGRESS.md).
-12. If the verdict is **APPROVE** and `gh pr checks` is all green: with `AUTO_MERGE=true`, `gh pr merge --squash --delete-branch`. With `false`, stop and list the PR in NEEDS_YOU.md.
+12. If the verdict is **APPROVE** and `gh pr checks` is all green: with `AUTO_MERGE=true`, `gh pr merge --squash --delete-branch`. With `false`, stop and list the PR in NEEDS_YOU.md. Since branches aren't always updated from main before merging, check main's own CI run after each merge (`gh run list --branch main --limit 1`); if it fails, fixing or reverting main comes before anything else.
 13. Next task.
 
 ### Flaky CI rule
-If CI fails, re-run the failed job once (`gh run rerun <id> --failed`). If it passes on re-run without code changes, the test is flaky: open a small follow-up task in PLAN.md ("stabilise <test>"), note it in PROGRESS.md, and continue. Never change application code to "fix" a failure that disappears on re-run.
+If CI fails, re-run the failed job once (`gh run rerun <id> --failed`). If it passes on re-run without code changes, the test is flaky: add a line `Flaky: <test>, rerun passed` to the PR description and continue; the next records PR adds a "stabilise <test>" task to PLAN.md and the note to PROGRESS.md. Never change application code to "fix" a failure that disappears on re-run.
 
 ## Key rules
 - One external service per module: `web/lib/storage.ts`, `worker/app/storage.py`, `worker/app/faces.py`, `worker/app/vlm.py`, `web/lib/email` config only via Supabase.

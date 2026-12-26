@@ -17,7 +17,7 @@
 <!-- Any existing test deleted, skipped or loosened (removed or weaker checks, longer timeouts, retries), each with the reason. "none" if none. Any entry here means the full reviewer. -->
 
 ## Fix rounds and missed bugs
-<!-- Added straight away: `Fix round: <reason>` for each CHANGES round, `Missed bug: <what, and why the tests and review missed it>` for an owner-reported bug in something shipped. "none" if none. -->
+<!-- Added straight away: `Fix round: <reason>` for each CHANGES round, `Missed bug: <what, and why the tests and review missed it>` for an owner-reported bug in something shipped, `Flaky: <test>, rerun passed` for a CI failure that passed on rerun. "none" if none. -->
 
 ## Acceptance check
 <!-- command and result -->
