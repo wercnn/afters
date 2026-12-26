@@ -2,7 +2,9 @@
 // Client half of the group shell: the sidebar body (shared by the desktop sidebar and the slide-in menu),
 // plus the phone top bar and the menu itself, the only event list on phone (ADR-0019).
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import { useFullScreen } from "@/components/use-full-screen";
 
 export type NavEvent = { id: string; title: string; subtitle: string };
 
@@ -14,13 +16,19 @@ const LinkIcon = () => (
 
 export function Sidebar({ groupId, groupName, events, currentEventId, memberLabel, nameId, onNavigate, onClose }: {
   groupId: string; groupName: string; events: NavEvent[]; currentEventId?: string; memberLabel: string;
-  nameId?: string; onNavigate?: () => void; onClose?: () => void;
+  nameId?: string; onNavigate?: (href: string) => void; onClose?: () => void;
 }) {
+  // In the slide-in menu a link first closes the menu (through history), then navigates; plain clicks only.
+  const go = (href: string) => (e: React.MouseEvent) => {
+    if (!onNavigate || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    onNavigate(href);
+  };
   return (
     <div className="flex h-full flex-col gap-4 p-3.5">
       <div className="flex items-center justify-between gap-2">
         <p id={nameId} className="min-w-0 truncate text-3xl font-bold leading-tight">
-          <Link href={`/groups/${groupId}`} onClick={onNavigate} className="hover:underline">{groupName}</Link>
+          <Link href={`/groups/${groupId}`} onClick={go(`/groups/${groupId}`)} className="hover:underline">{groupName}</Link>
         </p>
         {onClose && (
           <button type="button" data-close aria-label="Close menu" onClick={onClose}
@@ -29,14 +37,14 @@ export function Sidebar({ groupId, groupName, events, currentEventId, memberLabe
           </button>
         )}
       </div>
-      <Link href={`/groups/${groupId}#new-event`} onClick={onNavigate} className="btn btn-primary"><Plus />New event</Link>
+      <Link href={`/groups/${groupId}#new-event`} onClick={go(`/groups/${groupId}#new-event`)} className="btn btn-primary"><Plus />New event</Link>
       <nav aria-label="Events" className="min-h-0 flex-1 overflow-y-auto">
         <ul className="flex flex-col">
           {events.map((e) => {
             const current = e.id === currentEventId;
             return (
               <li key={e.id}>
-                <Link href={`/events/${e.id}`} onClick={onNavigate} aria-current={current ? "page" : undefined}
+                <Link href={`/events/${e.id}`} onClick={go(`/events/${e.id}`)} aria-current={current ? "page" : undefined}
                   className={`flex min-h-11 flex-col justify-center px-3 py-2 leading-tight ${current ? "bg-ink text-white" : ""}`}>
                   <span className="truncate text-xl font-semibold">{e.title}</span>
                   <span className={`truncate text-[17px] ${current ? "text-stamp" : "text-ink-2"}`}>{e.subtitle}</span>
@@ -48,7 +56,7 @@ export function Sidebar({ groupId, groupName, events, currentEventId, memberLabe
       </nav>
       <div className="flex items-center justify-between gap-2 border-t border-rule pt-3 text-[17px]">
         <span className="text-ink-2">{memberLabel}</span>
-        <Link href={`/groups/${groupId}#members`} onClick={onNavigate} className="flex min-h-11 items-center gap-2 font-semibold">
+        <Link href={`/groups/${groupId}#members`} onClick={go(`/groups/${groupId}#members`)} className="flex min-h-11 items-center gap-2 font-semibold">
           <LinkIcon />Invite friends
         </Link>
       </div>
@@ -60,28 +68,12 @@ export function MobileNav({ initials, ...side }: {
   initials: string; groupId: string; groupName: string; events: NavEvent[]; currentEventId?: string; memberLabel: string;
 }) {
   const [open, setOpen] = useState(false);
+  const router = useRouter();
   const menuBtn = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const wasOpen = useRef(false);
 
-  useEffect(() => {
-    if (open) {
-      panel.current?.querySelector<HTMLElement>("[data-close]")?.focus();
-    } else if (wasOpen.current) {
-      menuBtn.current?.focus();
-    }
-    wasOpen.current = open;
-  }, [open]);
-
-  function onKeyDown(e: React.KeyboardEvent) {
-    if (e.key === "Escape") { setOpen(false); return; }
-    if (e.key !== "Tab") return;
-    const items = panel.current?.querySelectorAll<HTMLElement>("a[href], button");
-    if (!items?.length) return;
-    const first = items[0], last = items[items.length - 1];
-    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-  }
+  // Back, Escape, focus in and out, and the Tab trap come from the shared helper (components/use-full-screen.ts).
+  const { close, closeThen } = useFullScreen({ active: open, onClose: () => setOpen(false), container: panel, initialFocus: "[data-close]", opener: menuBtn });
 
   return (
     <div className="lg:hidden">
@@ -96,11 +88,11 @@ export function MobileNav({ initials, ...side }: {
         <span className="flex size-8 shrink-0 items-center justify-center bg-ink text-sm font-bold text-white">{initials}</span>
       </div>
       {open && (
-        <div className="fixed inset-0 z-50" onKeyDown={onKeyDown}>
-          <div className="absolute inset-0 bg-ink/60" onClick={() => setOpen(false)} />
+        <div className="fixed inset-0 z-50">
+          <div className="absolute inset-0 bg-ink/60" onClick={close} />
           <div ref={panel} role="dialog" aria-modal="true" aria-labelledby="menu-group-name"
             className="relative h-full w-[312px] max-w-full animate-[slide-in_200ms_ease-out] bg-table-2 shadow-xl">
-            <Sidebar {...side} nameId="menu-group-name" onNavigate={() => setOpen(false)} onClose={() => setOpen(false)} />
+            <Sidebar {...side} nameId="menu-group-name" onNavigate={(href) => closeThen(() => router.push(href))} onClose={close} />
           </div>
         </div>
       )}
