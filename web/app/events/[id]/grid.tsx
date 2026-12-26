@@ -7,7 +7,7 @@ import { FilmStrip } from "@/components/film-strip";
 import { Viewer } from "./viewer";
 import { frameNumbers, newestFirst } from "@/lib/frames";
 import { SubmitButton } from "@/components/submit-button";
-import type { SelectionState } from "@/lib/selection";
+import { SELECTION_MAX, toggleId, type SelectionState } from "@/lib/selection";
 export { SubmitButton };
 
 export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; createdAt: string; processingSince: string | null; uploaderId: string; uploaderName: string; takenAt: string | null };
@@ -47,15 +47,16 @@ function SelectionNote({ selection, eventId }: { selection: SelectionState; even
   );
 }
 
-export function Grid({ photos, groupName, eventTitle, retry, zip, currentUserId, deletePhoto, selection, requestSelectionZip, eventId }: {
-  photos: GridPhoto[]; groupName: string; eventTitle: string; retry: (photoId: string) => Promise<void>;
+export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, currentUserId, deletePhoto, selection, requestSelectionZip, eventId }: {
+  photos: GridPhoto[]; filterId: string | null; groupName: string; eventTitle: string; retry: (photoId: string) => Promise<void>;
   zip: ZipState;
   currentUserId: string; deletePhoto: (photoId: string) => Promise<void>;
   selection: SelectionState | null; requestSelectionZip: (form: FormData) => Promise<void>; eventId: string;
 }) {
   const router = useRouter();
+  // Frame numbers are the event's: counted over all photos, then the person filter (1.6h) picks what is shown.
   const numbers = frameNumbers(photos);
-  const shown = newestFirst(photos);
+  const shown = newestFirst(photos).filter((p) => filterId === null || p.uploaderId === filterId);
   // The viewer steps through the photos that have an image, in grid order.
   const viewable = shown.filter((p) => p.status === "ready" && p.thumbUrl);
   const [openId, setOpenId] = useState<string | null>(null);
@@ -70,13 +71,16 @@ export function Grid({ photos, groupName, eventTitle, retry, zip, currentUserId,
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const stopSelecting = () => { setSelecting(false); setPicked([]); };
-  const toggle = (id: string) => setPicked((ids) => ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+  const toggle = (id: string) => setPicked((ids) => toggleId(ids, id));
   // A photo deleted or no longer ready while ticked drops out of the selection.
   const chosen = picked.filter((id) => viewable.some((p) => p.id === id));
 
   useEffect(() => {
     if (!selecting) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setSelecting(false); setPicked([]); } };
+    // Escape belongs to a full-screen view or dialog that is open on top (menu, phone upload panel).
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector("[role=dialog]")) { setSelecting(false); setPicked([]); }
+    };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [selecting]);
@@ -100,9 +104,18 @@ export function Grid({ photos, groupName, eventTitle, retry, zip, currentUserId,
     <section aria-label="Photos">
       {selection && <SelectionNote selection={selection} eventId={eventId} />}
       {viewable.length > 0 && (
-        <div className="mb-2 flex justify-end">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-x-4">
+          {/* "Download these" (1.6h): exactly the shown ready photos, for a person's album. At most 500 per zip. */}
+          {filterId !== null && !selecting && (viewable.length > SELECTION_MAX ? (
+            <p className="text-sm text-ink-2">Too many to zip at once ({SELECTION_MAX} at most). Use Select to pick some.</p>
+          ) : (
+            <form action={requestSelectionZip}>
+              {viewable.map((p) => <input key={p.id} type="hidden" name="photo" value={p.id} />)}
+              <SubmitButton className="min-h-11 px-2 font-semibold underline underline-offset-4">Download these ({viewable.length})</SubmitButton>
+            </form>
+          ))}
           <button type="button" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
-            className="min-h-11 px-2 font-semibold underline underline-offset-4">
+            className="ml-auto min-h-11 px-2 font-semibold underline underline-offset-4">
             {selecting ? "Cancel" : "Select"}
           </button>
         </div>
@@ -168,7 +181,7 @@ export function Grid({ photos, groupName, eventTitle, retry, zip, currentUserId,
           className="fixed inset-x-0 bottom-0 z-[6] border-t border-rule bg-table px-[14px] pt-[14px] pb-[calc(14px+env(safe-area-inset-bottom))]">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2">
             <p role="status" className="basis-full text-center text-sm lg:basis-auto lg:text-base">
-              {chosen.length === 0 ? "Tap photos to select them" : `${chosen.length} selected`}
+              {chosen.length === 0 ? "Tap photos to select them" : `${chosen.length} selected${chosen.length >= SELECTION_MAX ? ` (${SELECTION_MAX} at most)` : ""}`}
             </p>
             <form action={requestSelectionZip} className="flex flex-1 gap-2 lg:flex-none">
               {chosen.map((id) => <input key={id} type="hidden" name="photo" value={id} />)}
@@ -180,6 +193,8 @@ export function Grid({ photos, groupName, eventTitle, retry, zip, currentUserId,
           </div>
         </div>
       )}
+      {/* The fixed bar would cover the last row of photos. */}
+      {selecting && <div aria-hidden="true" className="h-28" />}
       {open && (
         <Viewer photos={viewable} index={openIndex} eventTitle={eventTitle} currentUserId={currentUserId} deletePhoto={deletePhoto}
           opener={openerRef} onMove={(i) => setOpenId(viewable[i].id)} onClose={() => setOpenId(null)} />
