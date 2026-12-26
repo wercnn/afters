@@ -6,6 +6,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { FilmStrip } from "@/components/film-strip";
+import { AUTH_ERRORS, friendlyAuthError } from "@/lib/auth-errors";
 import { hasName } from "@/lib/page-state";
 
 type Step = "email" | "code" | "name";
@@ -44,7 +45,7 @@ function SignIn() {
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
+      setError(friendlyAuthError(e));
     } finally {
       setBusy(false);
     }
@@ -90,10 +91,11 @@ function SignIn() {
     run(async () => {
       const { data, error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: "email" });
       if (error || !data.user) throw error ?? new Error("Could not sign in");
+      // The code is spent and the user is signed in now. If the profile can't be read, treat the name as unknown
+      // and show the name step (saving it updates the row), instead of staying here with a used code.
       const { data: profile, error: pErr } = await supabase
-        .from("profiles").select("display_name").eq("id", data.user.id).single();
-      if (pErr) throw pErr;
-      if (hasName(profile.display_name)) finish();
+        .from("profiles").select("display_name").eq("id", data.user.id).maybeSingle();
+      if (!pErr && hasName(profile?.display_name)) finish();
       else setStep("name");
     });
   };
@@ -102,9 +104,15 @@ function SignIn() {
     e.preventDefault();
     run(async () => {
       const displayName = name.trim();
-      if (!displayName) throw new Error("Please enter a name");
+      if (!displayName) { setError("Please enter a name."); return; }
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("Not signed in");
+      if (!user) {
+        setCode("");
+        setOwnCode(false);
+        setStep("email");
+        setError(AUTH_ERRORS.expired);
+        return;
+      }
       const { error } = await supabase.from("profiles").update({ display_name: displayName }).eq("id", user.id);
       if (error) throw error;
       finish();

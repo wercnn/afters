@@ -117,7 +117,7 @@ test("I already have a code works right after an email rate-limit error", async 
   await page.goto("/signin");
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Send me a code" }).click();
-  await expect(page.locator("main").getByRole("alert")).toContainText("email rate limit exceeded");
+  await expect(page.locator("main").getByRole("alert")).toHaveText("Too many codes were sent. Wait a few minutes, or use “I already have a code”.");
   await expect(page.getByLabel(/6-digit code/)).toHaveCount(0);
 
   await page.getByRole("button", { name: "I already have a code" }).click();
@@ -127,4 +127,15 @@ test("I already have a code works right after an email rate-limit error", async 
   await finishProfile(page, "Rae");
   await expect(page.getByText("Signed in as Rae", { exact: true })).toBeVisible();
   expect(sends).toBe(1); // only the "Send me a code" tap; "I already have a code" sent nothing
+});
+
+test("a wrong code shows a plain message and keeps the code step", async ({ page }) => {
+  const email = `e2e-wrongcode-${Date.now()}@example.com`;
+  await page.goto("/signin");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Send me a code" }).click();
+  await page.getByLabel(/6-digit code/).fill("000000");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText("That code didn’t work. Check it, or send a new code.");
+  await expect(page.getByLabel(/6-digit code/)).toBeVisible();
 });
