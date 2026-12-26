@@ -66,7 +66,6 @@ async function Group({ params, searchParams }: {
   const form = (
     <form action={createEvent.bind(null, id)} id="new-event" className="flex scroll-mt-4 flex-col gap-3">
       {error && ERRORS[error] && <ErrorBanner>{ERRORS[error]}</ErrorBanner>}
-      {done === "event-deleted" && <DoneBanner>Event deleted, with all its photos.</DoneBanner>}
       <label className="flex flex-col gap-1 font-semibold">Title
         <input name="title" required maxLength={80} className={FIELD} />
       </label>
@@ -81,6 +80,7 @@ async function Group({ params, searchParams }: {
     <GroupShell groupId={id}>
     <main className={GROUP_MAIN}>
       <section className="flex flex-col gap-3">
+        {done === "event-deleted" && <DoneBanner>Event deleted, with all its photos.</DoneBanner>}
         {hasEvents ? (
           <h1 data-testid="page-title" className={PAGE_TITLE}>New event</h1>
         ) : (

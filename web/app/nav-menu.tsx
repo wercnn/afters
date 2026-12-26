@@ -14,6 +14,7 @@ export type NavEvent = { id: string; title: string; subtitle: string };
 
 const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, "aria-hidden": true } as const;
 const Plus = () => <svg {...icon}><path d="M12 5v14M5 12h14" /></svg>;
+const Check = () => <svg {...icon}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 const LinkIcon = () => (
   <svg {...icon}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
 );
@@ -62,9 +63,10 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
       <div className={SIDEBAR_FOOTER}>
         <div className="flex items-center justify-between gap-2">
           <span className="text-ink-2">{memberLabel}</span>
-          {/* A button, not a link: sharing or copying never leaves the page (menu stays open). */}
+          {/* A button, not a link: sharing or copying never leaves the page (menu stays open). After a copy the label
+              itself says "Link copied" for 2 s (the status line below stays sr-only, so it is announced once). */}
           <button type="button" onClick={invite.invite} className="flex min-h-11 items-center gap-2 font-semibold">
-            <LinkIcon />Invite friends
+            {invite.copied ? <Check /> : <LinkIcon />}{invite.copied ? "Link copied" : "Invite friends"}
           </button>
         </div>
         <InviteStatus copied={invite.copied} manualUrl={invite.manualUrl} field={invite.field} />
