@@ -61,8 +61,10 @@ test("placeholders line up with the loaded event and group pages", async ({ page
     eventId = page.url().split("/").pop()!;
     // Bare photo rows (no files) by another uploader: ready with a thumb key, so the grid draws frames, the Select row
     // and the "Photos by" row, as it does for a real event.
+    // Two uploaders, as at a real event: on a phone the "Photos by" row then wraps to two lines (as the placeholder
+    // expects) whatever the font metrics; locally and in CI it used to sit right at the edge.
     const rows = Array.from({ length: 6 }, (_, i) => ({
-      event_id: eventId, uploader_id: "11111111-1111-1111-1111-111111111111",
+      event_id: eventId, uploader_id: i < 4 ? "11111111-1111-1111-1111-111111111111" : "22222222-2222-2222-2222-222222222222",
       storage_key: `x/${eventId}/${i}`, sha256: `${eventId}-${i}`, status: "ready", thumb_key: `x/${eventId}/${i}-thumb`,
     }));
     expect((await admin.from("photos").insert(rows)).error).toBeNull();
