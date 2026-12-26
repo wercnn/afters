@@ -56,7 +56,9 @@ test.describe("phone", () => {
     await expect(menu.getByText("Signed in as Nina")).toBeVisible();
     const event = page.url();
     const posts = countPosts(page);
-    await menu.getByRole("button", { name: "Sign out" }).tap();
+    // Two submits before the menu has closed (a double tap): only the first starts the close-then-sign-out.
+    await menu.getByRole("button", { name: "Sign out" }).locator("xpath=ancestor::form")
+      .evaluate((f: HTMLFormElement) => { f.requestSubmit(); f.requestSubmit(); });
     await expectSignedOut(page, event);
     expect(posts).toHaveLength(1);
   });
