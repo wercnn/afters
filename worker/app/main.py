@@ -20,6 +20,7 @@ Handler = Callable[[jobs.Job], None]  # gets the whole job (payload + attempts),
 HANDLERS: dict[str, Handler] = {
     "process_photo": process_photo.handle,
     "build_zip": build_zip.handle,
+    "build_selection_zip": build_zip.handle_selection,
 }
 
 
