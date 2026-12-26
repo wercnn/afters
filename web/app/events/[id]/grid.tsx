@@ -16,6 +16,12 @@ export type GridPhoto = { id: string; status: string; name: string | null; thumb
 export type ZipState = { state: "none" | "preparing" | "stuck" | "failed" } | { state: "ready"; at: string; newer: number };
 
 const REFRESH_MS = 3000;
+// 1.8p: the first row (up to 5 columns at the widest) loads at once with high priority; the rest lazily, as it nears
+// the screen. Below-the-fold thumbnails then don't compete with the first ones on a slow phone connection.
+const FIRST_ROW = 5;
+const imgLoading = (i: number) => (i < FIRST_ROW
+  ? { loading: "eager" as const, fetchPriority: "high" as const }
+  : { loading: "lazy" as const, fetchPriority: "auto" as const });
 const STUCK_AFTER_MS = 2 * 60 * 1000; // show "Stuck?" only after this long in processing (ADR-0017)
 
 
@@ -128,7 +134,7 @@ export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, curr
           <p className="text-ink-2">Upload the first photos and everyone in {groupName} can add theirs.</p>
         </div>
       ) : (
-        <FilmStrip frames={shown.map((p) => ({
+        <FilmStrip frames={shown.map((p, i) => ({
           key: p.id,
           number: numbers.get(p.id),
           children: (
@@ -137,7 +143,7 @@ export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, curr
                 <button type="button" aria-pressed={chosen.includes(p.id)} onClick={() => toggle(p.id)}
                   className={`relative h-full w-full ${chosen.includes(p.id) ? "outline outline-4 -outline-offset-4 outline-pen" : ""}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL; no image optimizer for it */}
-                  <img src={p.thumbUrl} alt={`${p.name ?? "Photo"}, by ${p.uploaderName}`}
+                  <img src={p.thumbUrl} alt={`${p.name ?? "Photo"}, by ${p.uploaderName}`} {...imgLoading(i)}
                     className={`h-full w-full object-cover ${chosen.includes(p.id) ? "opacity-80" : ""}`} />
                   <span aria-hidden="true" className={`absolute top-2 right-2 flex size-8 items-center justify-center rounded-full border-2 border-white ${chosen.includes(p.id) ? "bg-pen text-white" : "bg-black/30 text-transparent"}`}>
                     <Tick />
@@ -146,7 +152,7 @@ export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, curr
               ) : p.status === "ready" && p.thumbUrl ? (
                 <button type="button" className="h-full w-full" onClick={(e) => { openerRef.current = e.currentTarget; setOpenId(p.id); }}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL; no image optimizer for it */}
-                  <img src={p.thumbUrl} alt={`${p.name ?? "Photo"}, by ${p.uploaderName}`} className="h-full w-full object-cover" />
+                  <img src={p.thumbUrl} alt={`${p.name ?? "Photo"}, by ${p.uploaderName}`} {...imgLoading(i)} className="h-full w-full object-cover" />
                 </button>
               ) : p.status === "failed" ? (
                 <form action={retry.bind(null, p.id)} className={tile}>
