@@ -139,6 +139,15 @@ test("zip states: not while pending, failed shows Try again", async ({ page }) =
     return data ?? [];
   };
 
+  // Jobs the app creates are due at once, and the worker running beside the tests polls every 3 s: it could claim
+  // one and publish a zip before the test looks (that was the flake). Push each new job an hour out the moment it
+  // exists, polling fast, so the worker leaves it alone and nothing is published after cleanup.
+  const parkNewJob = (count: number) => expect.poll(async () => {
+    await admin.from("jobs").update({ run_after: new Date(Date.now() + 3600_000).toISOString() })
+      .eq("type", "build_zip").eq("payload->>event_id", eventId).eq("status", "queued");
+    return (await zipJobs()).length;
+  }, { intervals: [50] }).toBe(count);
+
   try {
     await page.getByLabel("Choose photos").setInputFiles([{ name: "only.png", mimeType: "image/png", buffer: png(10, 200, 10) }]);
     await expect(page.locator('li[data-status="done"]')).toHaveCount(1);
@@ -181,15 +190,11 @@ test("zip states: not while pending, failed shows Try again", async ({ page }) =
       await expect(retry).toBeDisabled();
       expect(await zipJobs()).toHaveLength(1);
       release();
-      await expect.poll(async () => (await zipJobs()).length).toBe(2);
+      await parkNewJob(2);
     } finally {
       release();
       await page.unroute(`**/events/${eventId}*`, handler);
     }
-    // The new job is real; push it out so the worker can't publish a zip after cleanup.
-    const pushOut = () => admin.from("jobs").update({ run_after: new Date(Date.now() + 3600_000).toISOString() })
-      .eq("type", "build_zip").eq("payload->>event_id", eventId).eq("status", "queued");
-    await pushOut();
 
     // Ready: a done job with its zip object in storage. "Make a new zip" enqueues one new job and shows Making zip.
     await admin.from("jobs").delete().eq("type", "build_zip").eq("payload->>event_id", eventId);
@@ -204,10 +209,9 @@ test("zip states: not while pending, failed shows Try again", async ({ page }) =
     await expect(page.getByRole("link", { name: "Download all (zip)" })).toBeVisible();
     expect(await zipJobs()).toHaveLength(1);
     await page.getByRole("button", { name: "Make a new zip" }).click();
+    await parkNewJob(2);
     // The redirect shows the new state straight away; the next refresh is 3 s later.
     await expect(page.getByRole("button", { name: "Making zip" })).toBeDisabled();
-    await expect.poll(async () => (await zipJobs()).length).toBe(2);
-    await pushOut();
   } finally {
     await cleanup(admin, eventId);
   }

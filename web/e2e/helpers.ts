@@ -1,15 +1,22 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 // Local Supabase sends auth emails to Mailpit (the CLI mail catcher), on the CLI's default port.
 export const MAILPIT = "http://127.0.0.1:54324";
 
+// The newest code mailed to exactly this address since `after`. Mailpit's `to:` search matches loosely, so the
+// recipient is checked again here; tests that sign in at the same time never read each other's mail.
 export async function latestCode(email: string, after: number): Promise<string> {
-  for (let i = 0; i < 30; i++) {
-    const res = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`);
-    const { messages } = (await res.json()) as { messages: { ID: string; Created: string }[] };
-    const fresh = messages.find((m) => Date.parse(m.Created) >= after);
-    if (fresh) {
-      const msg = await (await fetch(`${MAILPIT}/api/v1/message/${fresh.ID}`)).json();
+  const want = email.toLowerCase();
+  for (let i = 0; i < 40; i++) {
+    const res = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${email}"`)}&limit=50`);
+    const { messages } = (await res.json()) as {
+      messages: { ID: string; Created: string; To: { Address: string }[] }[];
+    };
+    const mine = messages
+      .filter((m) => Date.parse(m.Created) >= after && m.To.length === 1 && m.To[0].Address.toLowerCase() === want)
+      .sort((x, y) => Date.parse(y.Created) - Date.parse(x.Created));
+    for (const m of mine) {
+      const msg = await (await fetch(`${MAILPIT}/api/v1/message/${m.ID}`)).json();
       const code = /\b(\d{6})\b/.exec(msg.Text)?.[1];
       if (code) return code;
     }
@@ -85,4 +92,17 @@ export async function makeGroup(
     }
   }
   return { id: group.id as string, code, eventIds: ids };
+}
+
+// Feedback a person must see: the element is inside the viewport AND nothing else is drawn on top of it
+// (the element at its centre is the locator itself or something inside it).
+export async function expectVisible(locator: Locator) {
+  await expect(locator).toBeVisible();
+  await expect(locator).toBeInViewport({ ratio: 1 });
+  const covered = await locator.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return !hit || !el.contains(hit);
+  });
+  expect(covered, "another element covers the centre of this one").toBe(false);
 }

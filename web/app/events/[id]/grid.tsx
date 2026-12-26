@@ -54,8 +54,8 @@ function SelectionNote({ selection, eventId }: { selection: SelectionState; even
   );
 }
 
-export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, currentUserId, isOwner, deletePhoto, selection, requestSelectionZip, eventId }: {
-  photos: GridPhoto[]; filterId: string | null; groupName: string; eventTitle: string; retry: (photoId: string) => Promise<void>;
+export function Grid({ photos, filterId, filterName, groupName, eventTitle, retry, zip, currentUserId, isOwner, deletePhoto, selection, requestSelectionZip, eventId }: {
+  photos: GridPhoto[]; filterId: string | null; groupName: string; eventTitle: string; filterName?: string; retry: (photoId: string) => Promise<void>;
   zip: ZipState;
   currentUserId: string; isOwner: boolean; deletePhoto: (photoId: string) => Promise<void>;
   selection: SelectionState | null; requestSelectionZip: (form: FormData) => Promise<void>; eventId: string;
@@ -127,7 +127,10 @@ export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, curr
           </button>
         </div>
       )}
-      {photos.length === 0 ? (
+      {shown.length === 0 && filterId !== null ? (
+        // A person whose only photos are near-duplicates (they are left out of the list, and out of awards).
+        <p className="text-ink-2">{filterId === currentUserId ? "All your photos" : `All of ${filterName ?? "their"}’s photos`} here are duplicates of others.</p>
+      ) : photos.length === 0 ? (
         <div className="flex flex-col gap-4">
           <FilmStrip blank={3} />
           <h2 className="text-[32px] font-bold leading-tight">Nobody’s developed this one</h2>

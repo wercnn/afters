@@ -254,7 +254,8 @@ async function Event({ params, searchParams }: {
   const { error, selection: selectionParam, by: byRaw } = await searchParams;
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${id}`)}`);
+  // Keep a ?by= filter through sign-in, so a reload while signed out comes back to the same album.
+  if (!user) redirect(`/signin?next=${encodeURIComponent(eventPath(id, typeof byRaw === "string" ? byRaw : null))}`);
 
   // The event, its attendees, its uploaders and its photos don't depend on each other: read them together. The
   // event check still comes first, so an event the user can't see is a 404 whatever the other reads returned.
@@ -405,15 +406,15 @@ async function Event({ params, searchParams }: {
             ...others.map((p) => ({ label: p.name, href: eventPath(id, p.id), current: filterId === p.id })),
           ].map((o) => (
             <Link key={o.href} href={o.href} aria-current={o.current ? "true" : undefined}
-              className={`inline-flex min-h-11 items-center underline-offset-4 ${o.current ? "font-semibold underline" : "text-ink-2 hover:underline"}`}>
-              {o.label}
+              className={`inline-flex min-h-11 max-w-full items-center underline-offset-4 ${o.current ? "font-semibold underline" : "text-ink-2 hover:underline"}`}>
+              <span className="truncate">{o.label}</span>
             </Link>
           ))}
         </nav>
       ) : null}
       <Uploader eventId={id} title={event.title} />
       {/* A new selection job or a different filter remounts the grid, which leaves Select mode and clears the ticks. */}
-      <Grid key={`${filterId ?? "all"}-${selection?.jobId ?? "none"}`} photos={photos} filterId={filterId} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
+      <Grid key={`${filterId ?? "all"}-${selection?.jobId ?? "none"}`} photos={photos} filterId={filterId} filterName={filterId ? people.get(filterId)?.name : undefined} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
         selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id, by)} eventId={id}
         currentUserId={user.id} isOwner={isOwner} deletePhoto={deletePhoto.bind(null, id)} />
       {/* Every photo row counts here, duplicates and failed ones included: all of them are deleted. */}
