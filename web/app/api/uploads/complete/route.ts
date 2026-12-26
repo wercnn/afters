@@ -2,7 +2,7 @@
 // (RLS checks membership and the key prefix); the job is inserted here with the service role, only for a row
 // we just created (clients can't write jobs, ADR-0013).
 import { headObject } from "@/lib/storage";
-import { isUuid, validateFile } from "@/lib/upload-rules";
+import { isUuid, STORAGE_BUSY, validateFile } from "@/lib/upload-rules";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
 
 export async function POST(req: Request) {
@@ -21,7 +21,8 @@ export async function POST(req: Request) {
   const { data: event } = await supabase.from("events").select("id").eq("id", eventId).maybeSingle();
   if (!event) return Response.json({ error: "Not found" }, { status: 404 });
 
-  const size = await headObject(key);
+  let size: number | null;
+  try { size = await headObject(key); } catch { return Response.json({ error: STORAGE_BUSY }, { status: 503 }); }
   if (size === null || size !== bytes) {
     return Response.json({ error: "The upload didn't finish. Please retry." }, { status: 409 });
   }
@@ -37,7 +38,9 @@ export async function POST(req: Request) {
     }
     return Response.json({ error: "Upload conflict. Please retry." }, { status: 409 });
   }
-  if (error || !photo) return Response.json({ error: "Couldn't save the photo." }, { status: 403 });
+  // 403 only when RLS refuses (not a member / wrong key prefix); any other failure is worth a retry.
+  if (error?.code === "42501") return Response.json({ error: "Couldn't save the photo." }, { status: 403 });
+  if (error || !photo) return Response.json({ error: STORAGE_BUSY }, { status: 503 });
 
   const { error: jobError } = await supabaseAdmin().from("jobs").insert({ type: "process_photo", payload: { photo_id: photo.id } });
   if (jobError) {

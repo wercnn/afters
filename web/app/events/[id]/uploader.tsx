@@ -2,11 +2,13 @@
 // Photo uploader: hash in the browser, ask the server for a presigned URL, PUT the original straight to
 // storage, then tell the server to record it (see docs/architecture.md, "Uploading photos").
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { API_TIMEOUT_MS, classifyUploadError, PUT_TIMEOUT_MS, UploadError } from "@/lib/upload-client";
 import { validateFile } from "@/lib/upload-rules";
 
 type Status = "hashing" | "waiting" | "uploading" | "done" | "skipped" | "rejected" | "failed";
-type Item = { id: number; name: string; status: Status; pct: number; message?: string; preview?: string; broken?: boolean };
+type Item = { id: number; name: string; status: Status; pct: number; message?: string; signedOut?: boolean; preview?: string; broken?: boolean };
 type Prepared =
   | { status: "upload"; key: string; url: string; contentType: string }
   | { status: "skipped" }
@@ -37,17 +39,31 @@ function put(url: string, file: File, contentType: string, onProgress: (pct: num
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", url);
     xhr.setRequestHeader("Content-Type", contentType);
+    xhr.timeout = PUT_TIMEOUT_MS;
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
     xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Upload failed (${xhr.status})`)));
     xhr.onerror = () => reject(new Error("Network error"));
+    xhr.ontimeout = () => reject(new Error("The upload timed out"));
+    xhr.onabort = () => reject(new Error("The upload was cancelled"));
     xhr.send(file);
   });
 }
 
 async function post<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
+    });
+  } catch (e) {
+    throw new Error(e instanceof DOMException && e.name === "TimeoutError" ? "The upload timed out" : "Network error");
+  }
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((json as { error?: string }).error ?? `Request failed (${res.status})`);
+  if (!res.ok) {
+    const kind = classifyUploadError(res.status);
+    throw new UploadError(kind === "signed-out" ? "Signed out" : (json as { error?: string }).error ?? `Request failed (${res.status})`, kind);
+  }
   return json as T;
 }
 
@@ -64,6 +80,18 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
     return () => { clearTimeout(refreshTimer.current); live.forEach((u) => URL.revokeObjectURL(u)); };
   }, []);
 
+  // Phone: the panel is a full-screen dialog. Desktop: a non-modal corner panel.
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const sync = () => setPhone(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  const panel = useRef<HTMLElement>(null);
+  const closeBtn = useRef<HTMLButtonElement>(null);
+
   // Re-fetch the page after a file finishes so its grid tile shows up. Debounced so a burst is one refresh.
   const refreshSoon = () => {
     clearTimeout(refreshTimer.current);
@@ -76,7 +104,7 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
   async function run(id: number) {
     const { file, sha256 } = files.current.get(id)!;
     try {
-      patch(id, { status: "uploading", pct: 0, message: undefined });
+      patch(id, { status: "uploading", pct: 0, message: undefined, signedOut: false });
       const { results } = await post<{ results: Prepared[] }>("/api/uploads/prepare", {
         eventId, files: [{ name: file.name, type: file.type, bytes: file.size, sha256 }],
       });
@@ -91,7 +119,10 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
       patch(id, { status: done.status === "skipped" ? "skipped" : "done", pct: 100 });
       refreshSoon();
     } catch (e) {
-      patch(id, { status: "failed", message: e instanceof Error ? e.message : "Upload failed" });
+      patch(id, {
+        status: "failed", message: e instanceof Error ? e.message : "Upload failed",
+        signedOut: e instanceof UploadError && e.kind === "signed-out",
+      });
     }
   }
 
@@ -150,6 +181,28 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
     failed && (failed === 1 ? "1 needs a retry" : `${failed} need a retry`), notAddedN && `${notAddedN} not added`,
   ].filter(Boolean).join(", ");
   const n = items.length;
+  const open = n > 0 && !hidden;
+
+  // Warn before a reload or leaving while files are still hashing, waiting or uploading.
+  useEffect(() => {
+    if (!going) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [going > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // On phone, move focus into the dialog when it opens.
+  useEffect(() => { if (open && phone) closeBtn.current?.focus(); }, [open, phone]);
+
+  // On phone, keep Tab inside the dialog.
+  const trapTab = (e: React.KeyboardEvent) => {
+    if (!phone || e.key !== "Tab" || !panel.current) return;
+    const els = Array.from(panel.current.querySelectorAll<HTMLElement>("button, a[href]")).filter((el) => !el.hasAttribute("disabled"));
+    if (!els.length) return;
+    const first = els[0], last = els[els.length - 1], active = document.activeElement;
+    if (e.shiftKey && (active === first || !panel.current.contains(active))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (active === last || !panel.current.contains(active))) { e.preventDefault(); first.focus(); }
+  };
 
   return (
     <div>
@@ -159,13 +212,20 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
         className="sr-only" tabIndex={-1}
         onChange={(e) => void onPick(e.currentTarget)}
       />
-      {n > 0 && !hidden && (
-        <section aria-label="Uploads"
+      {n > 0 && hidden && failed > 0 && (
+        // After Close, a later failure must not stay invisible: this pill reopens the list.
+        <button type="button" className="btn btn-secondary fixed right-4 bottom-4 z-30 bg-table lg:right-7 lg:bottom-7" onClick={() => setHidden(false)}>
+          {failed === 1 ? "1 needs a retry" : `${failed} need a retry`}
+        </button>
+      )}
+      {open && (
+        <section ref={panel} aria-label="Uploads" onKeyDown={trapTab}
+          role={phone ? "dialog" : undefined} aria-modal={phone ? true : undefined}
           className="fixed inset-0 z-30 flex flex-col bg-table lg:inset-auto lg:right-7 lg:bottom-7 lg:max-h-[80vh] lg:w-[400px] lg:border lg:border-rule lg:shadow-lg">
           <div className="flex flex-col gap-2 p-[14px] lg:p-4">
             <div className="flex items-start justify-between gap-2">
               <p className="text-ink-2">{title}</p>
-              <button type="button" aria-label="Close" onClick={close} className="-mt-2 -mr-3 flex size-11 items-center justify-center">
+              <button ref={closeBtn} type="button" aria-label="Close" onClick={close} className="-mt-2 -mr-3 flex size-11 items-center justify-center">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
               </button>
             </div>
@@ -175,7 +235,7 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
             <div role="progressbar" aria-label="Overall upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overall} className="h-2 bg-rule">
               <div className="h-full bg-red" style={{ width: `${overall}%` }} />
             </div>
-            <p>{summary}{summary && "."}{going > 0 && " Keep this page open."}</p>
+            <p aria-live="polite">{summary}{summary && "."}{going > 0 && " Keep this page open."}</p>
           </div>
           <ul className="flex-1 overflow-y-auto border-t border-rule px-[14px] lg:px-4">
             {items.map((i) => (
@@ -193,7 +253,10 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
                     <div className="mt-1 h-1 bg-rule"><div className="h-full bg-red" style={{ width: `${i.pct}%` }} /></div>
                   )}
                 </div>
-                {i.status === "failed" && (
+                {i.status === "failed" && i.signedOut && (
+                  <Link className="btn btn-secondary" href={`/signin?next=/events/${eventId}`}>Sign in again</Link>
+                )}
+                {i.status === "failed" && !i.signedOut && (
                   <button type="button" className="btn btn-secondary" onClick={() => void run(i.id)}>Retry</button>
                 )}
               </li>

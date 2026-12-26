@@ -1,6 +1,10 @@
 // Upload rules shared by the prepare and complete routes (ADR-0014). Pure functions, no I/O.
 export const MAX_BYTES = 50 * 1024 * 1024;
 
+export const MAX_NAME_LENGTH = 255;
+/** Shown by the upload routes when storage or the database is down; the uploader offers Retry. */
+export const STORAGE_BUSY = "Storage is busy. Please retry.";
+
 export type FileDesc = { name: string; type: string; bytes: number; sha256: string };
 
 const HEIC_NAME = /\.(heic|heif)$/i;
@@ -20,7 +24,10 @@ export function isFileDesc(f: unknown): f is FileDesc {
 /** Checks an untrusted file description. Never throws; returns a user-facing reason on rejection. */
 export function validateFile(f: unknown): { ok: true; file: FileDesc; contentType: string } | { ok: false; reason: string } {
   if (!isFileDesc(f)) return { ok: false, reason: "Bad file description." };
-  const { name, type, bytes, sha256 } = f;
+  const { type, bytes, sha256 } = f;
+  // Control characters (newlines, NUL, ...) are removed; what is left must fit the cap.
+  const name = f.name.replace(/[\u0000-\u001f\u007f-\u009f]/g, "");
+  if (name.length > MAX_NAME_LENGTH) return { ok: false, reason: "Name too long." };
   if (type.startsWith("video/")) return { ok: false, reason: "Videos aren't supported. Upload photos only." };
   // Own keys only: `in` / indexing would also match inherited names like "constructor" (PR #12 review).
   const isImage = Object.hasOwn(EXT_BY_MIME, type.toLowerCase());

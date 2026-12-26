@@ -20,13 +20,13 @@ Owner's order: 1, 2, 3, 4, 5, 6, then the bug bash (1.8i), then 7, 8, 9. A serio
 
 ## Fix PR 3: Uploader robustness
 
-- [ ] **29.** uploader · Upload, Retry (item 5): XHR/fetch have no timeout or abort (`uploader.tsx:35-52`): a hung request stays at "Uploading, N%" forever **Fix:** `xhr.timeout` + `AbortSignal.timeout`; mark failed so Retry shows
-- [ ] **30.** uploader · Upload, Retry (item 4): Expired session → 401 "Sign in first"; Retry always fails; no way to sign in (`uploader.tsx:93-95`) **Fix:** On 401 show "Sign in again" link; e2e with cleared cookies
-- [ ] **31.** uploader · Leaving halfway (item 3): No `beforeunload` guard while uploading (L143, L178) **Fix:** `beforeunload` while in progress
-- [ ] **32.** uploader · Close (panel) (item 5): Failures after Close are invisible until new files are picked (L108, L135-140) **Fix:** Small "N need a retry" pill that reopens the panel
-- [ ] **33.** uploader · Panel on phone (item 6): Full-screen section, not a dialog; no focus move/trap; summary not a live region (L163-165, L178, L191) **Fix:** `role="dialog"`, focus Close, trap, `aria-live="polite"`
-- [ ] **34.** `/api/uploads/*` · Server validation (item 2): `validateFile` doesn’t cap `name` length or strip control chars (`lib/upload-rules.ts:21-31`) **Fix:** Cap 255 chars, strip control chars; unit test
-- [ ] **35.** `/api/uploads/*` · Storage and DB errors (item 5): `presignPut`/`headObject` throws → 500 HTML; any insert error → 403 "Couldn’t save the photo." (`prepare/route.ts:33`, `complete/route.ts:24,40`) **Fix:** JSON 503 "Storage is busy, retry"; 403 only for 42501
+- [x] **29.** uploader · Upload, Retry (item 5): XHR/fetch have no timeout or abort (`uploader.tsx:35-52`): a hung request stays at "Uploading, N%" forever **Fix:** `xhr.timeout` + `AbortSignal.timeout`; mark failed so Retry shows Fixed in fix PR 3.
+- [x] **30.** uploader · Upload, Retry (item 4): Expired session → 401 "Sign in first"; Retry always fails; no way to sign in (`uploader.tsx:93-95`) **Fix:** On 401 show "Sign in again" link; e2e with cleared cookies Fixed in fix PR 3.
+- [x] **31.** uploader · Leaving halfway (item 3): No `beforeunload` guard while uploading (L143, L178) **Fix:** `beforeunload` while in progress Fixed in fix PR 3.
+- [x] **32.** uploader · Close (panel) (item 5): Failures after Close are invisible until new files are picked (L108, L135-140) **Fix:** Small "N need a retry" pill that reopens the panel Fixed in fix PR 3.
+- [x] **33.** uploader · Panel on phone (item 6): Full-screen section, not a dialog; no focus move/trap; summary not a live region (L163-165, L178, L191) **Fix:** `role="dialog"`, focus Close, trap, `aria-live="polite"` Fixed in fix PR 3.
+- [x] **34.** `/api/uploads/*` · Server validation (item 2): `validateFile` doesn’t cap `name` length or strip control chars (`lib/upload-rules.ts:21-31`) **Fix:** Cap 255 chars, strip control chars; unit test Fixed in fix PR 3.
+- [x] **35.** `/api/uploads/*` · Storage and DB errors (item 5): `presignPut`/`headObject` throws → 500 HTML; any insert error → 403 "Couldn’t save the photo." (`prepare/route.ts:33`, `complete/route.ts:24,40`) **Fix:** JSON 503 "Storage is busy, retry"; 403 only for 42501 Fixed in fix PR 3.
 
 ## Fix PR 4: Input limits in the database + sign-in errors
 
