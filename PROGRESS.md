@@ -84,3 +84,4 @@ process 3 — workflow: related small fixes may share one PR; locally only the c
 1.6ia photo delete policy — uploader or group owner (private.is_event_owner), 9 pgTAP tests (two fail on the old policy); needs a production migration, so left open for the owner — PR #76 — fix round: architecture.md named the old policy
 1.6ja event storage purge — worker purge_event: deletes events/<id>/ only once the row is gone, postpones 15 min while any job for the event is live; 11 pytest, each guard mutation-checked; ADR-0022 — PR #78
 1.6ib photo delete (owner UI) — group owners see Delete on members' photos ("Delete Sam’s photo" / "Really delete Sam’s photo?"), app-side uploader check removed so RLS decides; 1.6i ticked — PR #80
+process 4 — overlap: at most two PRs in review or CI plus at most two only waiting for the owner; reviewer comment templates name changed tests and CI — PR #79 — fix round: PROGRESS line had no PR number
