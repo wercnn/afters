@@ -16,7 +16,13 @@
   --font-stamp: var(--font-vt323), monospace;
 }
 
+/* viewport-fit=cover (layout.tsx) lets the page reach the screen edges, so the browser's safe areas are padded here.
+   In Safari they are 0 in portrait; in iOS 26 in-app browsers (e.g. the Google app) the top one is what keeps the top
+   bar out from under the app's own address bar, Apple's workaround for FB20169593 (docs/architecture.md). */
 body {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
   background: var(--color-table);
   color: var(--color-ink);
   font-family: var(--font-sans);
@@ -69,4 +75,9 @@ body {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* Full-screen views are fixed to the screen, outside body's padding: they pad the top safe area themselves. */
+@utility pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
 }

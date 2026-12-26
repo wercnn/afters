@@ -287,7 +287,7 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
       {open && (
         <section ref={panel} aria-label="Uploads" style={!phone && maxH ? { maxHeight: maxH } : undefined}
           role={phone ? "dialog" : undefined} aria-modal={phone ? true : undefined}
-          className="fixed inset-0 z-30 flex flex-col bg-table lg:inset-auto lg:right-7 lg:bottom-7 lg:max-h-[80vh] lg:w-[400px] lg:border lg:border-rule lg:shadow-lg">
+          className="pt-safe fixed inset-0 z-30 flex flex-col bg-table lg:inset-auto lg:pt-0 lg:right-7 lg:bottom-7 lg:max-h-[80vh] lg:w-[400px] lg:border lg:border-rule lg:shadow-lg">
           <div className="flex flex-col gap-2 p-[14px] lg:p-4">
             <div className="flex items-start justify-between gap-2">
               <p className="text-ink-2">{title}</p>

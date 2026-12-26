@@ -102,7 +102,7 @@ export function MobileNav({ initials, ...side }: {
         <div className="fixed inset-0 z-50">
           <div className="absolute inset-0 bg-ink/60" onClick={close} />
           <div ref={panel} role="dialog" aria-modal="true" aria-labelledby="menu-group-name"
-            className="relative h-full w-[312px] max-w-full animate-[slide-in_200ms_ease-out] bg-table-2 shadow-xl">
+            className="pt-safe relative h-full w-[312px] max-w-full animate-[slide-in_200ms_ease-out] bg-table-2 shadow-xl">
             <Sidebar {...side} nameId="menu-group-name" onNavigate={(href) => closeThen(() => router.push(href))} onClose={close} />
           </div>
         </div>
