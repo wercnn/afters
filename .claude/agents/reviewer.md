@@ -10,7 +10,7 @@ You review one PR. You were not involved in writing it. Judge it only from what'
 Steps:
 1. `gh pr view <n>` and `gh pr diff <n>`. Read the task in PLAN.md that the PR title references.
 2. Read CLAUDE.md, the decision records listed in the PR, and the docs it touches.
-3. Check out the branch and run the acceptance check from PLAN.md and `make test`.
+3. Check out the branch and run the acceptance check from PLAN.md and the tests for what changed (`make test-e2e SPEC=…`, `make test-web SPEC=…`, `make test-worker SPEC=…`). The full suite is CI's: check `gh pr checks` is green.
 4. Go through the checklist:
    - **Does it do the task**, and only the task? Does the acceptance check really pass?
    - **Correctness:** bugs, edge cases (empty event, missing EXIF, HEIC, zero faces, duplicate uploads), error handling, retries.

@@ -30,7 +30,7 @@ It's used by one friend group first. The data model must still support many grou
   Pass only the PR number, never your own reasoning.
 
 ## Workflow per task (one task = one branch = one PR)
-Small related fixes and their docs may share one PR, within the size limits; the PR lists each fix and its test. Non-urgent questions for the owner go in one "Questions (no rush)" list in NEEDS_YOU.md, not one at a time.
+Small related fixes and their docs may share one PR, within the size limits; the PR lists each fix and its test. Non-urgent questions for the owner go in one "Questions (no rush)" list in NEEDS_YOU.md, not one at a time; keep that list when NEEDS_YOU.md is overwritten. A shared PR uses the first task's id in its title, lists every id in the `Task:` trailer (e.g. `Task: 1.8m, 1.8h2`) and gets one PROGRESS.md line naming them all.
 
 1. `git switch main && git pull`. Pick the first unchecked task in PLAN.md. If it's **[YOU]**, stop (see Stop conditions).
 2. `git switch -c task/<id>-<short-name>` (e.g. `task/1.4-worker-loop`).
@@ -103,6 +103,6 @@ If a block only affects one task, note it and continue with the next task that d
 
 ## Commands
 - `make dev` — supabase start + local S3 + web dev server + worker
-- `make test` — web unit tests, Playwright e2e, worker pytest
+- `make test` — pgTAP, web unit tests, Playwright e2e, worker pytest. `make test-web`, `make test-e2e` and `make test-worker` take `SPEC=<file>` for one file
 - `make db-reset` — reapply migrations and seed
 - `make eval` — evaluation scripts in `worker/eval/`
