@@ -31,7 +31,8 @@ jobs:
         with:
           version: 3.8.0
 
-      # Twice a runner still had a stack on port 54322 and the start failed; stopping first makes it a no-op.
+      # The start twice failed with port 54322 in use (#61, #68; cause unknown, passed on rerun). Stopping first is
+      # harmless on a fresh runner and clears anything that holds the ports.
       - name: Stop any leftover Supabase
         run: supabase stop --no-backup || true
 
