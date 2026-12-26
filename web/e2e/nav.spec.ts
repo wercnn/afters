@@ -54,7 +54,7 @@ test("sidebar and the slide-in menu move between events", async ({ page }) => {
     await expect(sidebar.getByRole("link", { name: new RegExp(newer) })).toHaveAttribute("aria-current", "page");
     await expect(sidebar.getByRole("link", { name: new RegExp(older) })).not.toHaveAttribute("aria-current", "page");
     await expect(sidebar.getByRole("link", { name: new RegExp(older) })).toContainText("5 Jun, No photos yet");
-    await expect(sidebar.getByRole("link", { name: "Invite friends" })).toBeVisible();
+    await expect(sidebar.getByRole("button", { name: "Invite friends" })).toBeVisible();
     await sidebar.getByRole("link", { name: new RegExp(older) }).click();
     await expect(page).toHaveURL(new RegExp(`/events/${ids[0]}$`));
     await expect(page.getByRole("heading", { name: older })).toBeVisible();

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useFullScreen } from "@/components/use-full-screen";
+import { InviteStatus, useInviteLink } from "@/components/invite-link";
 
 export type NavEvent = { id: string; title: string; subtitle: string };
 
@@ -14,8 +15,8 @@ const LinkIcon = () => (
   <svg {...icon}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
 );
 
-export function Sidebar({ groupId, groupName, events, currentEventId, memberLabel, nameId, onNavigate, onClose }: {
-  groupId: string; groupName: string; events: NavEvent[]; currentEventId?: string; memberLabel: string;
+export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId, memberLabel, nameId, onNavigate, onClose }: {
+  groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string;
   nameId?: string; onNavigate?: (href: string) => void; onClose?: () => void;
 }) {
   // In the slide-in menu a link first closes the menu (through history), then navigates; plain clicks only.
@@ -24,6 +25,7 @@ export function Sidebar({ groupId, groupName, events, currentEventId, memberLabe
     e.preventDefault();
     onNavigate(href);
   };
+  const invite = useInviteLink(inviteCode);
   return (
     <div className="flex h-full flex-col gap-4 p-3.5">
       <div className="flex items-center justify-between gap-2">
@@ -54,18 +56,22 @@ export function Sidebar({ groupId, groupName, events, currentEventId, memberLabe
           })}
         </ul>
       </nav>
-      <div className="flex items-center justify-between gap-2 border-t border-rule pt-3 text-[17px]">
-        <span className="text-ink-2">{memberLabel}</span>
-        <Link href={`/groups/${groupId}#members`} onClick={go(`/groups/${groupId}#members`)} className="flex min-h-11 items-center gap-2 font-semibold">
-          <LinkIcon />Invite friends
-        </Link>
+      <div className="flex flex-col gap-2 border-t border-rule pt-3 text-[17px]">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-ink-2">{memberLabel}</span>
+          {/* A button, not a link: sharing or copying never leaves the page (menu stays open). */}
+          <button type="button" onClick={invite.invite} className="flex min-h-11 items-center gap-2 font-semibold">
+            <LinkIcon />Invite friends
+          </button>
+        </div>
+        <InviteStatus copied={invite.copied} manualUrl={invite.manualUrl} field={invite.field} />
       </div>
     </div>
   );
 }
 
 export function MobileNav({ initials, ...side }: {
-  initials: string; groupId: string; groupName: string; events: NavEvent[]; currentEventId?: string; memberLabel: string;
+  initials: string; groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string;
 }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
