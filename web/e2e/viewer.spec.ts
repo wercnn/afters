@@ -131,8 +131,6 @@ test("viewer: Back closes it, Close then Back leaves the page, swipe moves betwe
       { name: "b3.png", mimeType: "image/png", buffer: png(20, 20, 200) },
     ]);
     await expect(page.locator('li[data-status="done"]')).toHaveCount(3);
-    // The phone upload panel owns a history entry while open (shared full-screen helper): close it before the reload.
-    await page.getByRole("button", { name: "Close" }).click();
     await page.reload();
     const tiles = page.getByRole("button", { name: /, by Bea$/ });
     await expect(tiles).toHaveCount(3, { timeout: 60_000 });
@@ -191,65 +189,5 @@ test("viewer: Back closes it, Close then Back leaves the page, swipe moves betwe
     await admin.from("jobs").delete().eq("payload->>event_id", eventId);
     await admin.from("events").delete().eq("id", eventId);
     await context.close();
-  }
-});
-
-// 1.8i shared full-screen helper: a second close while the first is still going back is ignored (PR #63
-// review note), and Tab stays inside the open viewer (bug-bash bug 8).
-test("viewer: a double Close or double Escape stays on the event page, and Tab stays inside", async ({ page }) => {
-  test.setTimeout(150_000);
-  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
-  await admin.storage.createBucket(process.env.S3_BUCKET!);
-  let eventId = "";
-  try {
-    await signIn(page, `e2e-viewer-trap-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
-    await finishProfile(page, "Tess");
-    await joinRegulars(page);
-    await page.getByLabel("Title").fill(`Trap night ${Date.now()}`);
-    await page.getByLabel("Date").fill("2026-12-22");
-    await page.getByRole("button", { name: "Create event" }).click();
-    await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
-    eventId = page.url().split("/").pop()!;
-    await page.getByLabel("Choose photos").setInputFiles([
-      { name: "t1.png", mimeType: "image/png", buffer: png(200, 20, 20) },
-      { name: "t2.png", mimeType: "image/png", buffer: png(20, 200, 20) },
-    ]);
-    await expect(page.locator('li[data-status="done"]')).toHaveCount(2);
-    await page.reload();
-    const tiles = page.getByRole("button", { name: /, by Tess$/ });
-    await expect(tiles).toHaveCount(2, { timeout: 60_000 });
-    const dialog = page.getByRole("dialog");
-    const eventUrl = new RegExp(`/events/${eventId}$`);
-
-    await tiles.first().click();
-    await expect(dialog).toBeVisible();
-    // Two Close taps in the same instant: the second must not go back a second time.
-    await dialog.getByRole("button", { name: "Close" }).evaluate((b: HTMLElement) => { b.click(); b.click(); });
-    await expect(dialog).toBeHidden();
-    await page.waitForTimeout(500);
-    await expect(page).toHaveURL(eventUrl);
-
-    // Same for Escape pressed twice quickly.
-    await tiles.first().click();
-    await expect(dialog).toBeVisible();
-    await page.evaluate(() => {
-      for (let i = 0; i < 2; i++) window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    });
-    await expect(dialog).toBeHidden();
-    await page.waitForTimeout(500);
-    await expect(page).toHaveURL(eventUrl);
-
-    // Reopen: Tab and Shift+Tab never leave the viewer.
-    await tiles.first().click();
-    await expect(dialog).toBeVisible();
-    const inside = () => page.evaluate(() => document.querySelector('[role="dialog"]')!.contains(document.activeElement));
-    for (let i = 0; i < 10; i++) { await page.keyboard.press("Tab"); expect(await inside()).toBe(true); }
-    for (let i = 0; i < 10; i++) { await page.keyboard.press("Shift+Tab"); expect(await inside()).toBe(true); }
-  } finally {
-    const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
-    const ids = (left ?? []).map((p) => p.id);
-    if (ids.length) await admin.from("jobs").delete().in("payload->>photo_id", ids);
-    await admin.from("jobs").delete().eq("payload->>event_id", eventId);
-    await admin.from("events").delete().eq("id", eventId);
   }
 });

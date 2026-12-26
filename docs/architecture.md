@@ -64,9 +64,6 @@ The zip is built by the worker, never by a Vercel function (ADR-0018).
 ## Look and navigation
 The web app follows the contact-sheet design in `docs/design.md` (ADR-0019). Colours and type are Tailwind `@theme` tokens in `web/app/globals.css`. All film-strip drawing is in one `FilmStrip` component, and `FILM_GRID` in `web/lib/config.ts` switches the event grid between film strips and a plain grid. "Who was there" on an event is everyone with a photo in it plus everyone in `event_attendees`. The "+ I was there too" link is only for people with neither (ADR-0019).
 
-### Full-screen views (one shared helper)
-The photo viewer, the phone upload panel and the slide-in menu all use the `useFullScreen` hook (`web/components/use-full-screen.ts`), so they behave the same: opening pushes one history entry and Back closes the view; a programmatic close goes back once, and a second close while that is still going back is ignored (a double tap or double Escape never leaves the page); Escape closes; focus moves in on open, Tab and Shift+Tab stay inside, and focus returns to the opener; the page behind does not scroll. A link in the menu closes it through history first and then navigates, so no stale entry is left. The viewer's arrows and swipes add no history entries. The desktop upload panel is a non-modal corner panel and does not use the hook. Closing the phone upload panel only hides it; uploads carry on and the pill shows.
-
 ## One external service per module
 | Service | Module |
 |---|---|

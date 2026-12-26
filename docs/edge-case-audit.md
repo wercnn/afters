@@ -63,7 +63,7 @@ Owner's order: 1, 2, 3, 4, 5, 6, then the bug bash (1.8i), then 7, 8, 9. A serio
 - [ ] **10.** `/signin` · Send a new code (item 6): No feedback on success (L118-124) **Fix:** `role="status"`: "New code sent to {email}"
 - [ ] **16.** `/groups/[id]` · Copy invite link (item 5): Clipboard failure swallowed (`copy-invite-link.tsx:13-15`); the fallback link only goes to `#members` **Fix:** On failure, show the URL in a read-only field
 - [ ] **17.** `/groups/[id]` · Copy invite link (item 6): `role="status"` nested inside the button (L18-20) **Fix:** Status region next to the button; e2e
-- [ ] **28.** viewer · Arrows, Close, Delete, Keep it (item 6): No focus trap (`viewer.tsx:29-43`); Delete/Keep it unmount the focused button, focus falls to body **Fix:** Tab trap; focus "Really delete?" on confirm, "Delete photo" on Keep it Tab trap done in 1.8i (shared `useFullScreen` helper, bug-bash bug 8, e2e in viewer.spec); the focus after Delete/Keep it is still to do.
+- [ ] **28.** viewer · Arrows, Close, Delete, Keep it (item 6): No focus trap (`viewer.tsx:29-43`); Delete/Keep it unmount the focused button, focus falls to body **Fix:** Tab trap; focus "Really delete?" on confirm, "Delete photo" on Keep it
 - [ ] **38.** Shell / nav-menu · Menu (item 6): Menu button has no `aria-expanded` (`nav-menu.tsx:87`); initials badge read as letters (L92) **Fix:** `aria-expanded`; badge `aria-hidden` or labelled
 
 ## Fix PR 9: Speed

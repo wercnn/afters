@@ -207,21 +207,3 @@ test("one failed row has Retry but no Retry all", withEvent(async (page) => {
   await expect(page.getByRole("heading", { name: "1 didn’t upload" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Retry all" })).toHaveCount(0);
 }));
-
-// 1.8i shared full-screen helper: Back closes the phone panel, and the uploads keep running.
-test("on a phone, Back closes the upload panel and the uploads keep running", withEvent(async (page, eventId) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.route(PUTS, async (route) => {
-    if (route.request().method() !== "PUT") return route.continue();
-    await new Promise((r) => setTimeout(r, 3000));
-    await route.continue();
-  });
-  await page.getByLabel("Choose photos").setInputFiles(pic("k.png", 81));
-  await expect(page.getByRole("dialog", { name: "Uploads" })).toBeVisible();
-  await page.goBack();
-  await expect(page.getByRole("region", { name: "Uploads" })).toHaveCount(0);
-  await expect(page).toHaveURL(new RegExp(`/events/${eventId}$`));
-  await expect(page.getByRole("button", { name: "Uploading 1…" })).toBeVisible();
-  await page.getByRole("button", { name: "Uploading 1…" }).click();
-  await expect(page.locator('li[data-status="done"]')).toHaveCount(1, { timeout: 30_000 });
-}));

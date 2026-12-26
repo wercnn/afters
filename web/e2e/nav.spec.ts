@@ -126,35 +126,3 @@ test("the group name links to the group page, in the sidebar and in the phone to
     if (eventId) await admin.from("events").delete().eq("id", eventId);
   }
 });
-
-// 1.8i shared full-screen helper: Back closes the slide-in menu and stays on the page; a double Close does not leave it.
-test("phone menu: Back closes it, and a double Close stays on the page", async ({ page }) => {
-  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
-  let eventId = "";
-  try {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await signIn(page, `e2e-nav-back-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
-    await finishProfile(page, "Bo");
-    await joinRegulars(page);
-    eventId = await createEvent(page, `Menu back night ${Date.now()}`, "2027-09-09");
-    const here = new RegExp(`/events/${eventId}$`);
-    const menuButton = page.getByRole("button", { name: "All events" });
-    const dialog = page.getByRole("dialog", { name: "The Regulars" });
-
-    await menuButton.click();
-    await expect(dialog).toBeVisible();
-    await page.goBack();
-    await expect(dialog).toBeHidden();
-    await expect(page).toHaveURL(here);
-    await expect(menuButton).toBeFocused();
-
-    await menuButton.click();
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "Close menu" }).evaluate((b: HTMLElement) => { b.click(); b.click(); });
-    await expect(dialog).toBeHidden();
-    await page.waitForTimeout(500);
-    await expect(page).toHaveURL(here);
-  } finally {
-    if (eventId) await admin.from("events").delete().eq("id", eventId);
-  }
-});
