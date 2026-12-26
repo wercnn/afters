@@ -31,12 +31,24 @@ jobs:
         with:
           version: 3.8.0
 
+      # The start twice failed with port 54322 in use (#61, #68; cause unknown, passed on rerun). Stopping first is
+      # harmless on a fresh runner and clears anything that holds the ports.
+      - name: Stop any leftover Supabase
+        run: supabase stop --no-backup || true
+
       # Keep auth, db, rest, storage, kong and mailpit; skip the rest.
       - name: Start Supabase
         run: supabase start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
 
       - name: Write .env from supabase status
         run: ./scripts/make-env.sh
+
+      # The browser download is skipped on a hit; `playwright install --with-deps` still installs the OS packages.
+      # The key changes whenever package-lock.json does, which covers a Playwright upgrade.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
 
       - name: Install dependencies
         run: make install
