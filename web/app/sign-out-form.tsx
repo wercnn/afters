@@ -13,6 +13,12 @@ export function SignOutRow({ displayName }: { displayName: string }) {
   const [sent, setSent] = useState(false);
   const warning = warned && uploading;
 
+  // A page restored from the back/forward cache keeps its state: make the button usable again.
+  useEffect(() => {
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) { setSent(false); setWarned(false); } };
+    window.addEventListener("pageshow", onShow);
+    return () => window.removeEventListener("pageshow", onShow);
+  }, []);
   useEffect(() => {
     if (!warned) return;
     const t = setTimeout(() => setWarned(false), WARN_MS);

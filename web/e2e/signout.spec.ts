@@ -24,6 +24,12 @@ async function expectSignedOut(page: Page, event: string) {
   await expect(page).toHaveURL(/\/signin$/);
   await expect(page.getByRole("heading", { name: "What’s your email?" })).toBeVisible();
   await expect(page.getByTestId("sidebar")).toHaveCount(0);
+  // Back from here goes to the page you signed out from: it must not come back, only sign-in.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/signin\?next=/);
+  await expect(page.getByTestId("sidebar")).toHaveCount(0);
+  await expect(page.getByText("Signed in as")).toHaveCount(0);
+  await page.goForward().catch(() => {});
   // The session is really gone: a private page sends you to sign in again ...
   await page.goto(event);
   await expect(page).toHaveURL(/\/signin\?next=/);
