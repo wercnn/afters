@@ -105,8 +105,19 @@ test("uploader deletes a photo: row, original, thumbnail and zips go; its duplic
     // The uploader deletes with the two-step button.
     await page.getByRole("img", { name: "first.png" }).click();
     await page.getByRole("button", { name: "Delete photo" }).click();
-    await page.getByRole("button", { name: "Really delete?" }).click();
+    // Slow the server action down so the pending state can be seen: the button must be disabled meanwhile,
+    // so a double tap sends one request (a second submit used to land on a 404 once the row was gone).
+    await page.route(/\/events\//, async (route) => {
+      if (route.request().method() === "POST") await new Promise((r) => setTimeout(r, 1500));
+      await route.continue().catch(() => {});
+    });
+    const really = page.getByRole("button", { name: "Really delete?" });
+    await really.click();
+    await expect(really).toBeDisabled();
+    await really.dblclick({ force: true, noWaitAfter: true }).catch(() => {});
     await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page).toHaveURL(eventUrl);
+    await expect(page.getByRole("heading", { name: /Delete night/ })).toBeVisible();
     // The former duplicate is ready and visible; the deleted photo is gone.
     await expect(page.getByRole("img", { name: "second.png" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("img", { name: "first.png" })).toBeHidden();
