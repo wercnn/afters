@@ -1,4 +1,4 @@
-.PHONY: install env dev stop test test-db test-web test-e2e test-e2e-ui test-worker db-reset eval s3-check deploy-db r2-cors signin-code smoke allow-group-creator bugbash-setup bugbash-code bugbash-cleanup
+.PHONY: install env dev stop test test-checks test-db test-web test-e2e test-e2e-ui test-worker db-reset eval s3-check deploy-db r2-cors signin-code smoke allow-group-creator bugbash-setup bugbash-code bugbash-cleanup
 
 # Export .env (if present) to child processes
 ifneq (,$(wildcard .env))
