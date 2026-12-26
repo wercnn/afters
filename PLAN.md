@@ -166,7 +166,7 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
   - [x] **1.6gb Select mode UI.** Select mode, the bar, the server action, `?selection=` state, the download route `?job=`, e2e.
 - [x] **1.6h Person albums (by uploader).** Owner's choice: "Photos I uploaded" now, and "Photos I'm in" once faces exist (2.4). A filter on the event page: Everyone · Mine · each uploader, showing only that person's photos (frame numbers stay the event's). "Download these" zips the shown photos through 1.6g's selection zip. Face-based "Photos with <name>" stays in 2.4 and reuses this filter UI.
   *Check:* e2e: two uploaders, "Mine" shows only yours and "Download these" holds only yours; the filter survives a reload (in the URL).
-- [ ] **1.9 README v1.** What it does, screenshot, architecture diagram (mermaid), run locally. Repo is public.
+- [x] **1.9 README v1.** What it does, screenshot, architecture diagram (mermaid), run locally. Repo is public.
   *Check:* README renders on GitHub; no secrets in git history.
 - [ ] **1.10 [YOU] Real use.** Test on your phone, then use it at a real event.
 
