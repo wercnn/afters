@@ -5,19 +5,38 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { FilmStrip } from "@/components/film-strip";
 import { SubmitButton } from "@/components/submit-button";
+import { joinLookup } from "@/lib/page-state";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
 
 async function findGroup(code: string) {
-  const { data } = await supabaseAdmin().from("groups").select("id, name").eq("invite_code", code).maybeSingle();
-  return data;
+  const res = await supabaseAdmin().from("groups").select("id, name").eq("invite_code", code).maybeSingle();
+  return joinLookup(res as { data: { id: string; name: string } | null; error: unknown });
+}
+
+const CHECK_ERROR = "Couldn’t check this invite link just now. Reload the page to try again.";
+
+// A signed-in user who never picked a name goes through the name step first, then comes back here.
+function nameFirst(code: string): never {
+  redirect(`/signin?next=${encodeURIComponent(`/join/${code}`)}`);
+}
+
+async function hasName(supabase: Awaited<ReturnType<typeof supabaseForUser>>, userId: string) {
+  const { data, error } = await supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle();
+  if (error) return null;
+  return Boolean(data?.display_name?.trim());
 }
 
 async function joinGroup(code: string) {
   "use server";
-  const { data: { user } } = await (await supabaseForUser()).auth.getUser();
-  if (!user) redirect(`/signin?next=${encodeURIComponent(`/join/${code}`)}`);
-  const group = await findGroup(code);
-  if (!group) redirect(`/join/${encodeURIComponent(code)}`);
+  const supabase = await supabaseForUser();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) nameFirst(code);
+  const named = await hasName(supabase, user.id);
+  if (named === null) redirect(`/join/${encodeURIComponent(code)}?error=join`);
+  if (!named) nameFirst(code);
+  const found = await findGroup(code);
+  if (found.kind !== "found") redirect(`/join/${encodeURIComponent(code)}`);
+  const group = found.group;
   // Joining twice is harmless; an existing row (e.g. the owner's) is left unchanged.
   const { error } = await supabaseAdmin()
     .from("group_members")
@@ -32,16 +51,22 @@ async function Join({ params, searchParams }: {
 }) {
   const { code } = await params;
   const { error } = await searchParams;
-  const group = await findGroup(code);
-  if (!group) {
+  const found = await findGroup(code);
+  if (found.kind === "error") return <p role="alert" className="p-4">{CHECK_ERROR}</p>;
+  if (found.kind === "missing") {
     return <p role="alert" className="p-4">This invite link doesn’t work. Ask a friend for a new one.</p>;
   }
 
+  const group = found.group;
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   if (user) {
-    const { data: member } = await supabase
+    const named = await hasName(supabase, user.id);
+    if (named === null) return <p role="alert" className="p-4">{CHECK_ERROR}</p>;
+    if (!named) nameFirst(code);
+    const { data: member, error: memberError } = await supabase
       .from("group_members").select("group_id").eq("group_id", group.id).eq("user_id", user.id).maybeSingle();
+    if (memberError) return <p role="alert" className="p-4">{CHECK_ERROR}</p>;
     if (member) redirect(`/groups/${group.id}`);
   }
 
