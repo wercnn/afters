@@ -146,9 +146,18 @@ function SignIn() {
       setNotice(`New code sent to ${email.trim()}`);
     });
 
+  // Right under the field, above the buttons, so it is in view without scrolling. The status line is always in the
+  // page (hidden from sight when empty), so a screen reader announces the text when it appears.
+  const messages = (
+    <>
+      <p role="status" className={notice ? "text-ink-2" : "sr-only"}>{notice}</p>
+      {error && <p role="alert" className="text-red-text">{error}</p>}
+    </>
+  );
+
   return (
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 pb-6">
-      <FilmStrip variant="tilted" blank={6} />
+      <FilmStrip variant="tilted" blank={3} />
       <div className="flex flex-1 flex-col gap-4 px-4">
         {step === "email" && (
           <form ref={emailForm} onSubmit={sendCode} className="flex flex-1 flex-col gap-3">
@@ -158,6 +167,7 @@ function SignIn() {
               <label htmlFor="email" className="font-semibold">Email</label>
               <input id="email" type="email" required autoComplete="email" placeholder="you@example.com" className={input}
                 value={email} onChange={(e) => setEmail(e.target.value)} />
+              {messages}
               <button className="btn btn-primary w-full" disabled={busy}>Send me a code</button>
               <button type="button" className={quiet} disabled={busy} onClick={haveCode}>I already have a code</button>
             </div>
@@ -181,6 +191,7 @@ function SignIn() {
                   className="absolute inset-0 h-full w-full opacity-0"
                   value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />
               </div>
+              {messages}
               <button className="btn btn-primary w-full" disabled={busy}>Sign in</button>
               <button type="button" className={quiet} disabled={busy} onClick={resend}>Send a new code</button>
               <button type="button" className={quiet} onClick={() => { setCode(""); setOwnCode(false); setNotice(null); setStep("email"); }}>Use a different email</button>
@@ -195,13 +206,11 @@ function SignIn() {
               <label htmlFor="name" className="font-semibold">Your name</label>
               <input id="name" required maxLength={40} autoComplete="nickname" className={input}
                 value={name} onChange={(e) => setName(e.target.value)} />
+              {messages}
               <button className="btn btn-primary w-full" disabled={busy}>That’s me</button>
             </div>
           </form>
         )}
-        {/* Always in the page (hidden from sight when empty), so a screen reader announces the text when it appears. */}
-        <p role="status" className={notice ? "text-ink-2" : "sr-only"}>{notice}</p>
-        {error && <p role="alert" className="text-red-text">{error}</p>}
       </div>
     </main>
   );

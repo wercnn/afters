@@ -18,12 +18,16 @@ type Member = { user_id: string; role: string; profiles: { display_name: string 
 
 async function createEvent(groupId: string, formData: FormData) {
   "use server";
-  function back(error: string): never { redirect(`/groups/${groupId}?error=${error}`); }
+  const title = String(formData.get("title") ?? "").trim();
+  const date = String(formData.get("date") ?? "");
+  // The typed values come back in the URL (capped) so the form isn't emptied; they are only input defaults.
+  function back(error: string): never {
+    const keep = new URLSearchParams({ error, title: title.slice(0, 80), date: date.slice(0, 10) });
+    redirect(`/groups/${groupId}?${keep}`);
+  }
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/signin?next=${encodeURIComponent(`/groups/${groupId}`)}`);
-  const title = String(formData.get("title") ?? "").trim();
-  const date = String(formData.get("date") ?? "");
   if (title.length < 1 || title.length > 80) back("title");
   if (!isValidDateString(date)) back("date");
   // Only these columns are granted to clients (ADR-0013); status keeps its default.
@@ -44,10 +48,10 @@ const ERRORS: Record<string, string> = {
 
 async function Group({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; done?: string }>;
+  searchParams: Promise<{ error?: string; done?: string; title?: string; date?: string }>;
 }) {
   const { id } = await params;
-  const { error, done } = await searchParams;
+  const { error, done, title: keptTitle, date: keptDate } = await searchParams;
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/signin?next=${encodeURIComponent(`/groups/${id}`)}`);
@@ -65,12 +69,14 @@ async function Group({ params, searchParams }: {
   const hasEvents = readListOrThrow(eventsRes, "events").length > 0;
   const form = (
     <form action={createEvent.bind(null, id)} id="new-event" className="flex scroll-mt-4 flex-col gap-3">
-      {error && ERRORS[error] && <ErrorBanner>{ERRORS[error]}</ErrorBanner>}
+      {error && ERRORS[error] && <ErrorBanner id="new-event-error">{ERRORS[error]}</ErrorBanner>}
       <label className="flex flex-col gap-1 font-semibold">Title
-        <input name="title" required maxLength={80} className={FIELD} />
+        <input name="title" required maxLength={80} className={`${FIELD} aria-invalid:border-red-text`} defaultValue={keptTitle?.slice(0, 80)}
+          aria-invalid={error === "title" || undefined} aria-describedby={error === "title" ? "new-event-error" : undefined} />
       </label>
       <label className="flex flex-col gap-1 font-semibold">Date
-        <input name="date" type="date" required className={FIELD} />
+        <input name="date" type="date" required className={`${FIELD} aria-invalid:border-red-text`} defaultValue={keptDate && /^\d{4}-\d{2}-\d{2}$/.test(keptDate) ? keptDate : undefined}
+          aria-invalid={error === "date" || undefined} aria-describedby={error === "date" ? "new-event-error" : undefined} />
       </label>
       <SubmitButton className="btn btn-primary w-full">Create event</SubmitButton>
     </form>
@@ -122,7 +128,7 @@ async function Group({ params, searchParams }: {
 
 export default function GroupPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; done?: string }>;
+  searchParams: Promise<{ error?: string; done?: string; title?: string; date?: string }>;
 }) {
   return (
     <Suspense fallback={<GroupSkeleton />}>

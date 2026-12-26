@@ -61,7 +61,8 @@ Used in the photo grid, the empty event, invite and sign-in pages, and the viewe
 - Sprocket holes run along the top and bottom: 9 px wide and 8 px high in `table`, repeating every 19 px.
 - The frame number sits under each photo in `frame-no`. Number by upload order, oldest is 1, so numbers don't shift when new photos arrive. The newest photo is still shown first.
 - Holes are decoration: draw them with a CSS gradient and hide them from screen readers.
-- On invite and sign-in pages the strip is tilted by 2 degrees. People who haven't joined must never see the group's photos, so use blank frames there.
+- On invite and sign-in pages the strip is tilted by 2 degrees. People who haven't joined must never see the group's photos, so use blank frames there. The sign-in strip is one row of three frames, so the code step, its error and "Use a different email" fit in 1280x800 and 390x844 without scrolling.
+- A page that leads nowhere (deleted or wrong link, bad invite) uses `NotHere`: big heading, one grey line, a full-width red "Go to my photos" button.
 
 **Keep this easy to change.** The owner may drop the strips from the grid later. All strip markup lives in one `FilmStrip` component, and one constant, `FILM_GRID` in `web/lib/config.ts`, switches the grid between strips and a plain grid (square photos, 4 px gaps, no numbers). No other file may draw holes or frame numbers.
 
@@ -91,8 +92,8 @@ While a page loads, its Suspense fallback is a placeholder that sits exactly whe
 | State | What to show |
 |---|---|
 | Processing | `frame` tile, spinner, "Processing" |
-| Failed | `frame` tile with the red pen circle, "Failed", "Retry" |
-| Stuck (about 2 minutes) | `frame` tile, "Taking a while", "Stuck?" |
+| Failed (also a ready photo with no thumbnail) | `frame` tile with the red pen circle, "Failed", "Retry" |
+| Stuck (about 2 minutes) | `frame` tile, "Taking a while", "Try again" |
 | Near-duplicate | not shown |
 | No photos | three blank frames, "Nobody’s developed this one", one line inviting the first upload |
 
