@@ -16,11 +16,14 @@
 ## Loosened tests
 <!-- Any existing test deleted, skipped or loosened (removed or weaker checks, longer timeouts, retries), each with the reason. "none" if none. Any entry here means the full reviewer. -->
 
+## Fix rounds and missed bugs
+<!-- Added straight away: `Fix round: <reason>` for each CHANGES round, `Missed bug: <what, and why the tests and review missed it>` for an owner-reported bug in something shipped, `Flaky: <test>, rerun passed` for a CI failure that passed on rerun. "none" if none. -->
+
 ## Acceptance check
 <!-- command and result -->
 
 ## Checklist
 - [ ] Within size limit (≤ 10 files, not counting tests and docs; ≤ 400 lines) or exempt
 - [ ] `make test` passes
-- [ ] PLAN.md ticked, PROGRESS.md updated
+- [ ] No PLAN.md tick or PROGRESS.md line (the records PR does them); `Fix round:` / `Missed bug:` lines added here if any
 - [ ] No secrets, no photos committed
