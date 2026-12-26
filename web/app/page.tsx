@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { FilmStrip } from "@/components/film-strip";
 import { SubmitButton } from "@/components/submit-button";
+import { homeState, noGroupState } from "@/lib/page-state";
 import { supabaseForUser } from "@/lib/supabase-server";
 
 async function startGroup(formData: FormData) {
@@ -46,12 +47,14 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
     supabase.from("group_members").select("group_id, groups(name)").eq("user_id", user.id).order("joined_at"),
     supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle(),
   ]);
-  // Many-to-one embed: one group object (the untyped client infers an array).
+  const state = homeState(memberships, me as { data: { display_name: string | null } | null; error: unknown });
+  if (state.kind === "error") return <LoadError />;
   // Signed in but never named (code entered, then left): finish the name step first.
-  const displayName = (me.data as { display_name: string | null } | null)?.display_name;
-  if (!displayName) redirect("/signin");
+  if (state.kind === "name") redirect("/signin");
+  if (state.kind === "group") redirect(`/groups/${state.groupId}`);
+  const displayName = (me.data as { display_name: string }).display_name;
+  // Many-to-one embed: one group object (the untyped client infers an array).
   const groups = (memberships.data ?? []) as unknown as { group_id: string; groups: { name: string } | null }[];
-  if (groups.length === 1) redirect(`/groups/${groups[0].group_id}`);
 
   if (groups.length > 1) {
     return (
@@ -72,8 +75,9 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
 
   // Only users on the allow-list may start groups (ADR-0021). The database enforces it; this just shows the
   // right screen. Everyone else joins through a friend's invite link.
-  const { data: canCreate } = await supabase.rpc("can_create_groups");
-  if (!canCreate) {
+  const canCreate = noGroupState(await supabase.rpc("can_create_groups"));
+  if (canCreate === "error") return <LoadError />;
+  if (canCreate === "invite") {
     return (
       <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 pb-6">
         <FilmStrip variant="tilted" blank={6} />
@@ -100,6 +104,18 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
           <SubmitButton className="btn btn-primary w-full">Start the group</SubmitButton>
         </div>
       </form>
+    </main>
+  );
+}
+
+function LoadError() {
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 pb-6">
+      <FilmStrip variant="tilted" blank={6} />
+      <div role="alert" className="flex flex-1 flex-col gap-3 px-4">
+        <h1 className="text-[40px] leading-[1.05] font-bold">Couldn’t load your groups</h1>
+        <p className="text-ink-2">Something went wrong on our side. Reload the page to try again.</p>
+      </div>
     </main>
   );
 }

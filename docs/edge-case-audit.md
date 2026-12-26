@@ -12,11 +12,11 @@ Owner's order: 1, 2, 3, 4, 5, 6, then the bug bash (1.8i), then 7, 8, 9. A serio
 
 ## Fix PR 2: Home and join honesty
 
-- [ ] **1.** `/` · Start a group / "not in a group" screen (item 5): `can_create_groups` RPC error is ignored, so an allowed owner sees "You’re not in a group yet" (`web/app/page.tsx`, the rpc call) **Fix:** If error, show "Couldn’t load, reload the page" instead
-- [ ] **2.** `/` · Home load (item 5): `memberships` and `me` errors are ignored (`web/app/page.tsx:45-53`). A failed group query shows a member the no-group screen; a failed profile read sends a named user to `/signin` **Fix:** Check both errors; show an error state; only redirect on a real null name
-- [ ] **5.** `/join/[code]` · Load and join (item 5): `findGroup` ignores the Supabase error (L9-11): an outage shows "This invite link doesn’t work" **Fix:** Tell an error apart from "no row"; show "Couldn’t check the link, try again"
-- [ ] **6.** `/join/[code]` · Join (signed in, never named) (item 3): Only `/` checks `display_name`; a half-signed-in user can join as "Someone" (L39-45, L55-58; also groups/events pages) **Fix:** No name → redirect to `/signin?next=/join/<code>`
-- [ ] **7.** `/join/[code]` · Join error banner (item 5): `?error=join` path (L24, L53) untested **Fix:** Add e2e
+- [x] **1.** `/` · Start a group / "not in a group" screen (item 5): `can_create_groups` RPC error is ignored, so an allowed owner sees "You’re not in a group yet" (`web/app/page.tsx`, the rpc call) **Fix:** If error, show "Couldn’t load, reload the page" instead Fixed in fix PR 2.
+- [x] **2.** `/` · Home load (item 5): `memberships` and `me` errors are ignored (`web/app/page.tsx:45-53`). A failed group query shows a member the no-group screen; a failed profile read sends a named user to `/signin` **Fix:** Check both errors; show an error state; only redirect on a real null name Fixed in fix PR 2.
+- [x] **5.** `/join/[code]` · Load and join (item 5): `findGroup` ignores the Supabase error (L9-11): an outage shows "This invite link doesn’t work" **Fix:** Tell an error apart from "no row"; show "Couldn’t check the link, try again" Fixed in fix PR 2.
+- [x] **6.** `/join/[code]` · Join (signed in, never named) (item 3): Only `/` checks `display_name`; a half-signed-in user can join as "Someone" (L39-45, L55-58; also groups/events pages) **Fix:** No name → redirect to `/signin?next=/join/<code>` Fixed in fix PR 2 for `/` and `/join`. The group and event pages need no change: a nameless user can reach them only by joining or starting a group, and both now require a name first.
+- [x] **7.** `/join/[code]` · Join error banner (item 5): `?error=join` path (L24, L53) untested **Fix:** Add e2e Fixed in fix PR 2.
 
 ## Fix PR 3: Uploader robustness
 
