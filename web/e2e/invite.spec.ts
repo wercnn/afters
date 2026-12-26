@@ -154,6 +154,8 @@ test("desktop: a browser without audio copies in silence (no error)", async ({ p
   await setup(page, "cue-none");
   await page.getByTestId("sidebar").getByRole("button", { name: "Invite friends" }).click();
   await expect(page.getByTestId("sidebar").getByRole("button", { name: "Link copied" })).toBeVisible();
+  // A throwing audio path never turns a good copy into the copy-by-hand field.
+  await expect(page.getByLabel("Invite link")).toHaveCount(0);
 });
 
 test.describe("phone cue", () => {

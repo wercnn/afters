@@ -76,3 +76,12 @@ test("signed out already: the sign-in page with ?done=signed-out and ?next= keep
   await page.reload();
   await expect(page.getByText("You’re signed out.")).toHaveCount(0);
 });
+
+test("?error=signout shows the failure message, not the signed-out notice, once", async ({ page }) => {
+  await page.goto("/signin?error=signout");
+  await expect(page.getByText("Couldn’t sign you out. Please try again.")).toBeVisible();
+  await expect(page.getByText("You’re signed out.")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/signin$/);
+  await page.reload();
+  await expect(page.getByText("Couldn’t sign you out.")).toHaveCount(0);
+});

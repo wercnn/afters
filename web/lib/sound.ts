@@ -69,6 +69,15 @@ function digicam(c: AudioContext) {
   noise(c, 0.13, 0.008, { freq: 3800, q: 1.5, gain: 0.2 });
 }
 
+/** Call synchronously at the start of the tap: creates and resumes the context inside the gesture (iOS Safari needs that). */
+export function unlockAudio() {
+  try {
+    context();
+  } catch {
+    // No audio: stay silent.
+  }
+}
+
 export function playCue(cue: Cue) {
   try {
     const c = context();
