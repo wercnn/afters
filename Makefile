@@ -31,14 +31,15 @@ test: test-db test-web test-e2e test-worker
 test-db:
 	supabase test db
 
+# SPEC=<file> runs one test file (e.g. SPEC=tests/selection.test.ts); empty runs them all.
 test-web:
-	cd web && npm test
+	cd web && npm test -- $(SPEC)
 
 # The worker runs for the whole Playwright run (it makes the thumbnails) and is always stopped afterwards.
 test-e2e:
 	@(cd worker && exec uv run python -m app.main) & pid=$$!; \
 	trap 'pkill -P $$pid 2>/dev/null; kill $$pid 2>/dev/null' EXIT; \
-	cd web && npm run e2e
+	cd web && npm run e2e -- $(SPEC)
 
 # Same as test-e2e, but opens the Playwright UI so you can watch the tests.
 test-e2e-ui:
@@ -47,7 +48,7 @@ test-e2e-ui:
 	cd web && npx playwright test --ui
 
 test-worker:
-	cd worker && uv run pytest
+	cd worker && uv run pytest $(SPEC)
 
 db-reset:
 	supabase db reset

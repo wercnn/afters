@@ -92,7 +92,7 @@ The photo viewer, the phone upload panel and the slide-in menu all use the `useF
 | Email | Supabase Auth SMTP settings only |
 
 ## Local development
-`make env` writes `.env` from `supabase status`. `make dev` starts Supabase, which includes the local S3 endpoint, then the web dev server and the worker. `make test` runs Vitest, Playwright and pytest.
+`make env` writes `.env` from `supabase status`. `make dev` starts Supabase, which includes the local S3 endpoint, then the web dev server and the worker. `make test` runs pgTAP, Vitest, Playwright and pytest. `make test-web`, `make test-e2e` and `make test-worker` take `SPEC=<file>` to run one file; locally only the changed tests run, and CI runs the full suite before every merge.
 
 ## Production
 Stage 1 (ADR-0020): the site is on `https://afters-beta.vercel.app` (Vercel, root `web`, production builds only), the database and auth are on hosted Supabase (London), photos are in the R2 bucket `afters-photo`, and the worker runs on Railway from `worker/Dockerfile`. Stage 2 (1.8c) adds the domain and an SMTP provider. Production commands read `.env.production` through `scripts/with_prod_env.py` and never print values:

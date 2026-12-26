@@ -16,7 +16,7 @@ Rules:
 - Go through CLAUDE.md's "Edge cases" list for every form, button or action you touch: a test for each item, or a one-line reason it doesn't apply (put these in your report). For an owner-reported bug, write the failing test first.
 - Never delete, skip or loosen an existing test (weaker checks, longer timeouts, retries) without listing it and the reason in your report.
 - Before reporting, review your own diff: the "Edge cases" list, the acceptance check, and the docs rules (decision record, topic docs, data-model.md for migrations, PLAN/PROGRESS left to the orchestrator). Fix what you find, and list what you checked in your report.
-- Never run the `vercel`, `railway` or `supabase` login CLIs, never read `.env`/`.env.production`, and never touch production.
+- Never run the `vercel`, `railway` or `supabase` login CLIs, never read `.env`/`.env.production` or load them into a shell (`source`, `set -a; .`; use the make targets, e.g. `make test-e2e SPEC=…`), and never touch production.
 - Never commit secrets or photos. Never push, open PRs or merge. The orchestrator does that.
 - You may commit locally with the trailer format from CLAUDE.md.
 

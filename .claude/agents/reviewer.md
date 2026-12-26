@@ -10,7 +10,7 @@ You review one PR. You were not involved in writing it. Judge it only from what'
 Steps:
 1. `gh pr view <n>` and `gh pr diff <n>`. Read the task in PLAN.md that the PR title references.
 2. Read CLAUDE.md, the decision records listed in the PR, and the docs it touches.
-3. Check out the branch and run the acceptance check from PLAN.md and `make test`.
+3. Check out the branch and run the acceptance check from PLAN.md and the tests for what changed (`make test-e2e SPEC=…`, `make test-web SPEC=…`, `make test-worker SPEC=…`). The full suite is CI's: check `gh pr checks` is green.
 4. Go through the checklist:
    - **Does it do the task**, and only the task? Does the acceptance check really pass?
    - **Correctness:** bugs, edge cases (empty event, missing EXIF, HEIC, zero faces, duplicate uploads), error handling, retries.
@@ -37,5 +37,5 @@ Should fix (non-blocking):
 Checks run: <acceptance check result>, make test <result>
 ```
 
-Never run the `vercel`, `railway` or `supabase` CLIs or any login command, never read `.env`/`.env.production`, and never run anything that touches production (`make smoke`, `make deploy-db`, …): they can reach the owner's accounts. Only use CHANGES for "Must fix" items: bugs, security/privacy problems, broken rules, failing checks, missing traceability. Style preferences are "Should fix". Don't edit code yourself.
+Never run the `vercel`, `railway` or `supabase` CLIs or any login command, never read `.env`/`.env.production` or load them into a shell (`source`, `set -a; .`; use the make targets, e.g. `make test-e2e SPEC=…`), and never run anything that touches production (`make smoke`, `make deploy-db`, …): they can reach the owner's accounts. Only use CHANGES for "Must fix" items: bugs, security/privacy problems, broken rules, failing checks, missing traceability. Style preferences are "Should fix". Don't edit code yourself.
 Return the verdict and the must-fix list to the orchestrator.
