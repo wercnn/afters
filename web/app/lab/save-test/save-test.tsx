@@ -17,7 +17,8 @@ async function makeJpeg(px: number, n: number): Promise<File> {
   }
   g.putImageData(img, 0, 0);
   g.fillStyle = "#fff"; g.font = `${Math.round(px / 8)}px sans-serif`; g.fillText(`test ${n + 1}`, px / 10, px / 4);
-  const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), "image/jpeg", 0.92));
+  const blob: Blob | null = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.92));
+  if (!blob) throw new Error(`the phone couldn't encode a ${c.width}×${c.height} JPEG`);
   return new File([blob], `save-test-${n + 1}.jpg`, { type: "image/jpeg" });
 }
 
@@ -36,12 +37,19 @@ export function SaveTest() {
     setFiles([]);
     const t = performance.now();
     const out: File[] = [];
-    for (let i = 0; i < count; i++) out.push(await makeJpeg(SIZES[size].px, i));
-    const mb = out.reduce((s, f) => s + f.size, 0) / 1e6;
-    setFiles(out);
-    setMaking(false);
-    add(`made ${count} × ${SIZES[size].label}: ${mb.toFixed(1)} MB in ${Math.round(performance.now() - t)} ms`);
+    try {
+      for (let i = 0; i < count; i++) out.push(await makeJpeg(SIZES[size].px, i));
+      const mb = out.reduce((sum, f) => sum + f.size, 0) / 1e6;
+      setFiles(out);
+      add(`made ${count} × ${SIZES[size].label}: ${mb.toFixed(1)} MB in ${Math.round(performance.now() - t)} ms`);
+    } catch (e) {
+      // Running out of memory or failing to encode is itself a result for this test.
+      add(`making failed after ${out.length} of ${count}: ${(e as Error).message}`);
+    } finally {
+      setMaking(false);
+    }
   }
+
 
   // share() must be called directly in the tap, so files are prepared first (step 1) and shared in step 2.
   async function share() {
