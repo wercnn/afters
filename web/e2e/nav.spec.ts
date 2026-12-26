@@ -44,16 +44,16 @@ test("sidebar and the slide-in menu move between events", async ({ page }) => {
     await finishProfile(page, "Nia");
     await page.getByRole("button", { name: "Join The Regulars" }).click();
     await expect(page.getByRole("heading", { name: "New event" })).toBeVisible();
-    ids.push(await createEvent(page, older, "2031-01-05"));
+    ids.push(await createEvent(page, older, "2027-06-05"));
     // The shell has no group link; "New event" lands on the group page.
     await page.getByRole("link", { name: "New event" }).click();
-    ids.push(await createEvent(page, newer, "2031-02-06"));
+    ids.push(await createEvent(page, newer, "2027-07-06"));
 
     // Desktop: sidebar lists both, newest first, the current one is marked.
     const sidebar = page.getByTestId("sidebar");
     await expect(sidebar.getByRole("link", { name: new RegExp(newer) })).toHaveAttribute("aria-current", "page");
     await expect(sidebar.getByRole("link", { name: new RegExp(older) })).not.toHaveAttribute("aria-current", "page");
-    await expect(sidebar.getByRole("link", { name: new RegExp(older) })).toContainText("5 Jan, No photos yet");
+    await expect(sidebar.getByRole("link", { name: new RegExp(older) })).toContainText("5 Jun, No photos yet");
     await expect(sidebar.getByRole("link", { name: "Invite friends" })).toBeVisible();
     await sidebar.getByRole("link", { name: new RegExp(older) }).click();
     await expect(page).toHaveURL(new RegExp(`/events/${ids[0]}$`));

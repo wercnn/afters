@@ -53,12 +53,14 @@ export function isUuid(v: unknown): v is string {
   return typeof v === "string" && UUID.test(v);
 }
 
-/** True only for a real calendar date written YYYY-MM-DD. Never throws (2026-13-45 makes an invalid Date). */
-export function isValidDateString(v: unknown): v is string {
+/** True only for a real calendar date written YYYY-MM-DD, from 2000 to one year after `now`. Never throws. */
+export function isValidDateString(v: unknown, now: Date = new Date()): v is string {
   if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
   const d = new Date(`${v}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return false;
-  return d.toISOString().slice(0, 10) === v; // rejects roll-overs such as 2026-02-31
+  if (d.toISOString().slice(0, 10) !== v) return false; // rejects roll-overs such as 2026-02-31
+  const limit = new Date(Date.UTC(now.getUTCFullYear() + 1, now.getUTCMonth(), now.getUTCDate()));
+  return v >= "2000-01-01" && d.getTime() <= limit.getTime();
 }
 
 /** Content-Disposition for an original download: sanitised ASCII fallback plus RFC 5987 UTF-8 filename*. */
