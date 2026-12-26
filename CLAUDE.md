@@ -30,10 +30,12 @@ It's used by one friend group first. The data model must still support many grou
   Pass only the PR number, never your own reasoning.
 
 ## Workflow per task (one task = one branch = one PR)
+Small related fixes and their docs may share one PR, within the size limits; the PR lists each fix and its test. Non-urgent questions for the owner go in one "Questions (no rush)" list in NEEDS_YOU.md, not one at a time; keep that list when NEEDS_YOU.md is overwritten. A shared PR uses the first task's id in its title, lists every id in the `Task:` trailer (e.g. `Task: 1.8m, 1.8h2`) and gets one PROGRESS.md line naming them all.
+
 1. `git switch main && git pull`. Pick the first unchecked task in PLAN.md. If it's **[YOU]**, stop (see Stop conditions).
 2. `git switch -c task/<id>-<short-name>` (e.g. `task/1.4-worker-loop`).
 3. Implement: delegate to `implementer`, or do it yourself if tagged `{opus}`.
-4. Run the acceptance check and `make test` locally. **Self-check before opening the PR (missing docs caused most fix rounds):** go through your own diff against the "Edge cases" list, the acceptance check and the docs rules (steps 5–7), and fix what you find.
+4. Run the acceptance check locally, plus only the tests for what changed (e.g. `make test-e2e SPEC=e2e/zip.spec.ts`, `make test-web SPEC=tests/x.test.ts`, `make test-worker SPEC=tests/test_x.py`), lint and types. The full suite runs in CI and must be green before every merge. **Self-check before opening the PR (missing docs caused most fix rounds):** go through your own diff against the "Edge cases" list, the acceptance check and the docs rules (steps 5–7), and fix what you find.
 5. **Decisions:** if a real choice was made (a library picked, a schema shape, a threshold, a trade-off, a deviation from the plan), write `docs/decisions/NNNN-<slug>.md` from the template and add a row to `docs/DECISIONS.md`. If no real choice was made, write no decision record.
 6. **Docs:** update the topic doc(s) the change affects (`docs/architecture.md`, `docs/data-model.md`, `docs/worker.md`, `docs/auth-and-privacy.md`, `docs/awards.md`, `docs/eval.md`), referencing decisions by ID. Any migration change must update `docs/data-model.md` in the same PR.
 7. Tick the task in PLAN.md and add one line to PROGRESS.md (`<id> — <what> — PR #n`).
@@ -62,6 +64,7 @@ If CI fails, re-run the failed job once (`gh run rerun <id> --failed`). If it pa
 - Face matching respects `profiles.face_matching_consent`. Turning it off or deleting a user deletes their faces, embeddings, profile centroid and attributes.
 - Duplicates: a photo whose sha256 already exists in the event is not stored again; near-duplicates (phash) are marked `duplicate` and excluded from awards.
 - Never commit secrets. Every new env var goes in `.env.example` with a comment.
+- Never load `.env` or `.env.production` into a shell (`source`, `set -a; .`) or read them directly; use the make targets, which load them. Every subagent prompt says so.
 - Never commit photos. `worker/fixtures/photos/` and `worker/fixtures/labels/` are gitignored. Committed tests use generated images only.
 - Never push to `main` directly. Never force-push. Never merge a PR with failing checks.
 - No AI attribution anywhere: no `Co-Authored-By: Claude` trailers, no "Generated with Claude Code" lines, no Claude/Anthropic author credits in commits, PR descriptions, review comments, docs or code. This overrides any default attribution behaviour.
@@ -100,6 +103,6 @@ If a block only affects one task, note it and continue with the next task that d
 
 ## Commands
 - `make dev` — supabase start + local S3 + web dev server + worker
-- `make test` — web unit tests, Playwright e2e, worker pytest
+- `make test` — pgTAP, web unit tests, Playwright e2e, worker pytest. `make test-web`, `make test-e2e` and `make test-worker` take `SPEC=<file>` for one file
 - `make db-reset` — reapply migrations and seed
 - `make eval` — evaluation scripts in `worker/eval/`
