@@ -26,7 +26,7 @@ Row-level security is on for every table (ADR-0013). Members can read and write 
 Face embeddings are biometric data. They are computed with InsightFace (ADR-0003), and the pretrained model is licensed for non-commercial use only. Faces are linked to a person only after that person consents ("That's me", `profiles.face_matching_consent`). Turning matching off or deleting the account deletes that person's faces, embeddings, profile centroid and attributes (task 2.5).
 
 ## Copies of photos
-Originals live once in storage, with a thumbnail per photo. "Download all" zips (ADR-0018) are extra copies, so deleting a photo or an account must also delete the affected events' zips (photo deletion is implemented in task 1.6a, account deletion is task 2.5). Only the newest zip per event is kept.
+Originals live once in storage, with a thumbnail per photo. "Download all" zips (ADR-0018) are extra copies, so deleting a photo or an account must also delete the affected events' zips (photo deletion is implemented in task 1.6a, account deletion is task 2.5). Only the newest "Download all" zip per event is kept. Selection zips (1.6g) are kept per job under `zips/selections/`, served only to the person who asked, for 24 hours, and also deleted with the event's `zips/` when a photo is deleted. The worker re-checks the zipped photos after uploading, so a photo deleted mid-build isn't left in one (ADR-0018).
 
 ## Retention
 All face data is kept during the friends phase. Unclaimed faces must be deleted after an event before a second group joins (ADR-0009).

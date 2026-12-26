@@ -41,9 +41,10 @@ There is one worker, so near-duplicate marking runs one photo at a time. If two 
 
 ## build_selection_zip
 `build_zip.handle_selection`, registered in `HANDLERS` (task 1.6g, ADR-0018). Payload `{event_id, photo_ids, requested_by}`: a zip of the photos someone ticked in Select mode.
-1. Each id is checked again here. Strings that aren't uuids are dropped, at most 500 are kept, and only photos that are `ready` **and in this event** are zipped. Ids from another event, duplicates and failed or deleted photos are left out. If none qualify, nothing is published.
+1. Each id is checked again here. Strings that aren't uuids are dropped, at most 500 are kept, and only photos that are `ready` **and in this event** are zipped. Ids from another event, duplicates and failed or deleted photos are left out. Upper-case ids are lower-cased first. If none qualify, nothing is published.
 2. It is written exactly like `build_zip` (same names, dates, `ZIP_STORED`, temp file) to `events/<event_id>/zips/selections/<job_id>.zip`. Re-running rewrites the same key.
-3. Selection zips of the same event whose job is over 24 hours old are deleted (the web side stops serving them at 24 hours). Selection zips sit inside `zips/`, so deleting a photo, which clears `zips/`, removes them too. `build_zip`'s pruning leaves them alone.
+3. After uploading, it reads the zipped photos again. If one was deleted or stopped being ready meanwhile (its delete may have cleared `zips/` before this upload), it rebuilds without it, up to 3 times, else it deletes the zip.
+4. Selection zips of the same event whose job is over 24 hours old are deleted on this build (the web side stops serving them at 24 hours). Selection zips sit inside `zips/`, so deleting a photo, which clears `zips/`, removes them too. `build_zip`'s pruning leaves them alone.
 
 Tests: `worker/tests/test_build_zip.py` uses a throwaway event in the seeded group.
 

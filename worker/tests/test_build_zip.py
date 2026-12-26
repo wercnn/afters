@@ -266,9 +266,12 @@ def test_selection_ignores_ids_from_another_event_and_junk(event, conn, add_phot
                values (%s, %s, %s, %s, 'theirs.jpg', %s, 'image/jpeg', 1, 'ready')""",
             (pid, other, ALEX, f"events/{other}/originals/{pid}.jpg", uuid.uuid4().hex),
         )
+        # Its original exists, so only the event check can keep it out (not a missing-file skip).
+        storage.put_bytes(f"events/{other}/originals/{pid}.jpg", b"theirs", "image/jpeg")
         run_selection(event, [mine, pid, "not-a-uuid", "'; drop table photos; --", 42], 22)
         assert open_zip(selections(event)[0]).namelist() == ["mine.jpg"]
     finally:
+        storage.delete(f"events/{other}/originals/{pid}.jpg")
         conn.execute("delete from public.events where id = %s", (other,))
 
 
@@ -299,3 +302,41 @@ def test_expired_selection_zips_are_pruned(event, conn, add_photo):
         assert selections(event) == [f"events/{event}/zips/selections/{old + 1000}.zip"]
     finally:
         conn.execute("delete from public.jobs where id = %s", (old,))
+
+
+def test_upper_case_ids_still_match(event, add_photo):
+    a = add_photo(b"1", "a.jpg")
+    run_selection(event, [a.upper()], 23)
+    assert open_zip(selections(event)[0]).namelist() == ["a.jpg"]
+
+
+def test_photo_deleted_mid_build_is_not_left_in_the_selection_zip(event, conn, add_photo, monkeypatch):
+    a = add_photo(b"keep", "a.jpg")
+    b = add_photo(b"gone", "b.jpg")
+    real_put = storage.put_file
+    deleted: list[str] = []
+
+    def put_after_delete(key, path, content_type):
+        if not deleted:  # the uploader deletes b while its bytes are already in the temp zip
+            conn.execute("delete from public.photos where id = %s", (b,))
+            for k in storage.list_keys(build_zip.zip_prefix(event)):  # what the web delete does (deletePrefix)
+                storage.delete(k)
+            deleted.append(b)
+        return real_put(key, path, content_type)
+
+    monkeypatch.setattr(storage, "put_file", put_after_delete)
+    run_selection(event, [a, b], 24)
+    assert open_zip(selections(event)[0]).namelist() == ["a.jpg"]
+
+
+def test_every_photo_deleted_mid_build_publishes_nothing(event, conn, add_photo, monkeypatch):
+    a = add_photo(b"gone", "a.jpg")
+    real_put = storage.put_file
+
+    def put_after_delete(key, path, content_type):
+        conn.execute("delete from public.photos where id = %s", (a,))
+        return real_put(key, path, content_type)
+
+    monkeypatch.setattr(storage, "put_file", put_after_delete)
+    run_selection(event, [a], 25)
+    assert selections(event) == []
