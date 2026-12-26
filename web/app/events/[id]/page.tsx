@@ -179,7 +179,7 @@ async function selectionFor(eventId: string, userId: string, param: string | und
 // The uploader or an owner of the event's group may delete. The row is deleted as the user, so the RLS policy
 // "photos: uploader or group owner deletes" is the authoritative check (ADR-0013). Then, with the service role: photos that were near-duplicates of this
 // one are re-evaluated (the FK has already nulled duplicate_of; the earliest becomes ready, the rest point at
-// it, ADR-0016), a zip rebuild is queued if one is in flight, and the storage objects and the event's zips are
+// it, ADR-0016), a zip rebuild is queued 60 s later if a zip existed or a build is in flight (pushed back by later deletes, 1.6k), and the storage objects and the event's zips are
 // removed (ADR-0018). Storage errors are only
 // logged: the row is already gone and orphaned objects are acceptable (ADR-0014).
 async function deletePhoto(eventId: string, photoId: string) {
