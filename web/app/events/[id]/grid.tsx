@@ -75,7 +75,7 @@ export function Grid({ photos, groupName, eventTitle, retry, zip, currentUserId,
                     <path d="M52 5C25 3 6 14 6 30c0 17 22 26 46 25 26-1 43-12 41-28C91 13 70 4 40 8" vectorEffect="non-scaling-stroke" />
                   </svg>
                   <p className="relative text-sm font-semibold text-white">Failed</p>
-                  <SubmitButton className={whiteBtn}>Retry</SubmitButton>
+                  <SubmitButton className={whiteBtn}>Retry<span className="sr-only"> {p.name ?? "photo"}</span></SubmitButton>
                 </form>
               ) : (
                 <div className={tile}>
@@ -83,7 +83,7 @@ export function Grid({ photos, groupName, eventTitle, retry, zip, currentUserId,
                     <>
                       <p className="text-sm text-white">Taking a while</p>
                       <form action={retry.bind(null, p.id)}>
-                        <SubmitButton className={whiteBtn}>Stuck?<span className="sr-only"> Retry</span></SubmitButton>
+                        <SubmitButton className={whiteBtn}>Stuck?<span className="sr-only"> Retry {p.name ?? "photo"}</span></SubmitButton>
                       </form>
                     </>
                   ) : (

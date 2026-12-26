@@ -164,3 +164,46 @@ test("uploader deletes a photo: row, original, thumbnail and zips go; its duplic
     if (Objects.length) await s3c.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }));
   }
 });
+
+test("deleting a photo that is already gone lands on the event page; ?error=delete shows a message", async ({ page }) => {
+  test.setTimeout(120_000);
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await admin.storage.createBucket(process.env.S3_BUCKET!);
+  await signIn(page, `e2e-del-gone-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await finishProfile(page, "Gil");
+  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await page.getByLabel("Title").fill(`Gone night ${Date.now()}`);
+  await page.getByLabel("Date").fill("2026-12-23");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  const eventUrl = page.url();
+  const eventId = eventUrl.split("/").pop()!;
+  try {
+    await page.getByLabel("Choose photos").setInputFiles([{ name: "gone.png", mimeType: "image/png", buffer: png(90, 90, 200) }]);
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(1);
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await page.getByRole("img", { name: /^gone\.png/ }).click({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Delete photo" }).click();
+    // Someone else (here: the service role) deletes it while the viewer is open.
+    await admin.from("photos").delete().eq("event_id", eventId);
+    await page.getByRole("button", { name: "Really delete?" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page).toHaveURL(eventUrl);
+    await expect(page.getByText("Page not found")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: /Gone night/ })).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: "Couldn’t delete that photo" })).toHaveCount(0);
+
+    // A real delete failure can't be forced from outside (RLS refusals return 0 rows, not an error), so this
+    // opens the URL the action redirects to.
+    await page.goto(`${eventUrl}?error=delete`);
+    await expect(page.getByRole("alert").filter({ hasText: "Couldn’t delete that photo. Please try again." })).toBeVisible();
+  } finally {
+    await admin.from("jobs").delete().eq("payload->>event_id", eventId);
+    await admin.from("events").delete().eq("id", eventId);
+    const s3c = s3();
+    const Bucket = process.env.S3_BUCKET!;
+    const listed = await s3c.send(new ListObjectsV2Command({ Bucket, Prefix: `events/${eventId}/` }));
+    const Objects = (listed.Contents ?? []).map((o) => ({ Key: o.Key! }));
+    if (Objects.length) await s3c.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }));
+  }
+});

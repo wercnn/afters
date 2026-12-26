@@ -1,4 +1,4 @@
-import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectsCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Route } from "@playwright/test";
 import { execFileSync } from "node:child_process";
@@ -168,8 +168,27 @@ test("zip states: not while pending, failed shows Try again", async ({ page }) =
       await page.unroute(`**/events/${eventId}*`, handler);
     }
     // The new job is real; push it out so the worker can't publish a zip after cleanup.
-    await admin.from("jobs").update({ run_after: new Date(Date.now() + 3600_000).toISOString() })
+    const pushOut = () => admin.from("jobs").update({ run_after: new Date(Date.now() + 3600_000).toISOString() })
       .eq("type", "build_zip").eq("payload->>event_id", eventId).eq("status", "queued");
+    await pushOut();
+
+    // Ready: a done job with its zip object in storage. "Make a new zip" enqueues one new job and shows Making zip.
+    await admin.from("jobs").delete().eq("type", "build_zip").eq("payload->>event_id", eventId);
+    const { data: done } = await admin.from("jobs").insert({ type: "build_zip", status: "done", payload: { event_id: eventId } })
+      .select("id").single();
+    const s3 = new S3Client({
+      endpoint: process.env.S3_ENDPOINT!, region: process.env.S3_REGION || "auto", forcePathStyle: true,
+      credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID!, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY! },
+    });
+    await s3.send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: `events/${eventId}/zips/${done!.id}.zip`, Body: Buffer.from("zip") }));
+    await page.reload();
+    await expect(page.getByRole("link", { name: "Download all (zip)" })).toBeVisible();
+    expect(await zipJobs()).toHaveLength(1);
+    await page.getByRole("button", { name: "Make a new zip" }).click();
+    // The redirect shows the new state straight away; the next refresh is 3 s later.
+    await expect(page.getByRole("button", { name: "Making zip" })).toBeDisabled();
+    await expect.poll(async () => (await zipJobs()).length).toBe(2);
+    await pushOut();
   } finally {
     await cleanup(admin, eventId);
   }

@@ -72,7 +72,7 @@ test("grid shows the thumbnail, downloads the exact original, retries a failed p
     await admin.from("photos").update({ status: "failed" }).eq("id", photoId);
     await page.reload();
     await expect(page.getByText("Failed", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Retry" }).click();
+    await page.getByRole("button", { name: /^Retry Gus's night\.png$/ }).click();
     await expect(async () => {
       const { data: jobs } = await admin.from("jobs").select("id").eq("type", "process_photo").eq("payload->>photo_id", photoId);
       expect(jobs).toHaveLength(1);
@@ -91,8 +91,22 @@ test("grid shows the thumbnail, downloads the exact original, retries a failed p
     await admin.from("jobs").update({ created_at: new Date(Date.now() - 3 * 60_000).toISOString() }).eq("id", job!.id);
     await page.reload();
     await expect(page.getByText("Taking a while")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Stuck? Retry" })).toBeVisible();
-    await admin.from("jobs").delete().eq("id", job!.id);
+    const stuck = page.getByRole("button", { name: /^Stuck\? Retry Gus's night\.png$/ });
+    await expect(stuck).toBeVisible();
+    // Stuck? with a live job does nothing; once that job is finished, it enqueues exactly one new job.
+    const photoJobs = async () => {
+      const { data } = await admin.from("jobs").select("id").eq("type", "process_photo").eq("payload->>photo_id", photoId);
+      return data ?? [];
+    };
+    await admin.from("jobs").update({ status: "done", locked_at: null }).eq("id", job!.id);
+    expect(await photoJobs()).toHaveLength(1);
+    await stuck.click();
+    // The redirect renders the new job's state straight away; the next refresh is 3 s later.
+    await expect(page.getByText("Processing", { exact: true })).toBeVisible();
+    await expect(page.getByText("Taking a while")).toBeHidden();
+    await expect.poll(async () => (await photoJobs()).length).toBe(2);
+    await expect(page.getByRole("img", { name: "Gus's night.png" })).toBeVisible({ timeout: 60_000 });
+    await admin.from("jobs").delete().eq("payload->>photo_id", photoId);
     await admin.from("photos").update({ status: "failed" }).eq("id", photoId);
 
     // Access: signed out gets 401, a signed-in non-member gets 404.
@@ -142,6 +156,68 @@ test("frame numbers follow upload order and never shift; newest is shown first; 
       await expect.poll(numbers).toEqual(expected);
       await expect(page.getByRole("region", { name: "Photos" }).locator("[data-status]").first().getByRole("img")).toHaveAccessibleName(new RegExp(`^${names[i]},`));
     }
+  } finally {
+    const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
+    const ids = (left ?? []).map((p) => p.id);
+    if (ids.length) await admin.from("jobs").delete().in("payload->>photo_id", ids);
+    await admin.from("events").delete().eq("id", eventId);
+  }
+});
+
+test("Retry and Download all send a signed-out user to sign in; several failed tiles have distinct Retry names; retry error banner", async ({ page }) => {
+  test.setTimeout(150_000);
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await admin.storage.createBucket(process.env.S3_BUCKET!);
+  const email = `e2e-grid-out-${Date.now()}@example.com`;
+
+  await signIn(page, email, "/signin?next=/join/seedinvite01");
+  await finishProfile(page, "Sia");
+  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await page.getByLabel("Title").fill(`Signed out night ${Date.now()}`);
+  await page.getByLabel("Date").fill("2026-12-21");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  const eventUrl = page.url();
+  const eventId = eventUrl.split("/").pop()!;
+  const signinUrl = new RegExp(`/signin\\?next=%2Fevents%2F${eventId}$`);
+
+  try {
+    await page.getByLabel("Choose photos").setInputFiles([
+      { name: "a.png", mimeType: "image/png", buffer: png(200, 20, 20) },
+      { name: "b.png", mimeType: "image/png", buffer: png(20, 200, 20) },
+    ]);
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(2);
+    await page.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(page.getByRole("img", { name: /^a\.png/ })).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByRole("img", { name: /^b\.png/ })).toBeVisible({ timeout: 60_000 });
+
+    // Session gone while the page is open: Download all goes to sign-in, not a 404.
+    await page.context().clearCookies();
+    await page.getByRole("button", { name: "Download all" }).click();
+    await expect(page).toHaveURL(signinUrl);
+    expect((await admin.from("jobs").select("id").eq("type", "build_zip").eq("payload->>event_id", eventId)).data).toHaveLength(0);
+
+    await signIn(page, email, `/signin?next=/events/${eventId}`);
+    await expect(page).toHaveURL(eventUrl);
+    const { data: photos } = await admin.from("photos").select("id").eq("event_id", eventId);
+    const ids = photos!.map((p) => p.id as string);
+    await admin.from("jobs").delete().in("payload->>photo_id", ids);
+    await admin.from("photos").update({ status: "failed" }).in("id", ids);
+    await page.reload();
+    // Each failed tile's button names its photo.
+    await expect(page.getByRole("button", { name: /^Retry a\.png$/ })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: /^Retry b\.png$/ })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
+
+    await page.context().clearCookies();
+    await page.getByRole("button", { name: /^Retry a\.png$/ }).click();
+    await expect(page).toHaveURL(signinUrl);
+    expect((await admin.from("jobs").select("id").eq("type", "process_photo").in("payload->>photo_id", ids)).data).toHaveLength(0);
+
+    // The retry failure banner. The action's own failure (a job insert that fails) can't be forced from
+    // outside, so this opens the URL it redirects to.
+    await signIn(page, email, `/signin?next=/events/${eventId}%3Ferror=retry`);
+    await expect(page.getByRole("alert").filter({ hasText: "Couldn’t retry that photo. Please try again." })).toBeVisible();
   } finally {
     const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
     const ids = (left ?? []).map((p) => p.id);
