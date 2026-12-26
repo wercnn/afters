@@ -12,7 +12,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
 const MARK = "fullScreen";
 const stack: symbol[] = [];
 
-export function useFullScreen({ active, onClose, container, initialFocus = "[data-autofocus]", opener }: {
+export function useFullScreen({ active, onClose, container, initialFocus = "[data-autofocus]", opener, fallback }: {
   active: boolean;
   onClose: () => void;
   container: RefObject<HTMLElement | null>;
@@ -20,6 +20,8 @@ export function useFullScreen({ active, onClose, container, initialFocus = "[dat
   initialFocus?: string;
   /** Element to focus on close. Defaults to whatever had focus when it opened. */
   opener?: RefObject<HTMLElement | null>;
+  /** Where focus goes on close when the opener is gone from the page (e.g. its photo was deleted). */
+  fallback?: () => HTMLElement | null;
 }) {
   const onCloseRef = useRef(onClose);
   useEffect(() => { onCloseRef.current = onClose; });
@@ -58,7 +60,8 @@ export function useFullScreen({ active, onClose, container, initialFocus = "[dat
       if (stack[stack.length - 1] !== me) return;
       if (e.key === "Escape") { closeRef.current(); return; }
       if (e.key !== "Tab" || !container.current) return;
-      const els = Array.from(container.current.querySelectorAll<HTMLElement>(FOCUSABLE));
+      const els = Array.from(container.current.querySelectorAll<HTMLElement>(FOCUSABLE))
+        .filter((el) => el.getClientRects().length > 0);   // skip CSS-hidden ones (display: none)
       if (!els.length) return;
       const first = els[0], last = els[els.length - 1], at = document.activeElement;
       const outside = !container.current.contains(at);
@@ -76,7 +79,7 @@ export function useFullScreen({ active, onClose, container, initialFocus = "[dat
       document.body.style.overflow = overflow;
       stack.splice(stack.indexOf(me), 1);
       alive.current = false;
-      from?.focus();
+      if (from && from !== document.body && from.isConnected) from.focus(); else fallback?.()?.focus();
       setTimeout(() => {
         if (!alive.current && pushed.current && history.state?.[MARK]) { pushed.current = false; going.current = false; history.back(); }
       }, 0);

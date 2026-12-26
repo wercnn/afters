@@ -38,10 +38,18 @@ function SignIn() {
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Shown (and announced) after "Send a new code" worked; cleared by the next action.
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Keyboard: the code step opens with the code box focused, so typed digits go in (the box is see-through).
+  useEffect(() => {
+    if (step === "code") document.getElementById("code")?.focus();
+  }, [step]);
 
   async function run(fn: () => Promise<void>) {
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       await fn();
     } catch (e) {
@@ -135,6 +143,7 @@ function SignIn() {
       if (error) throw error;
       setCode("");
       setOwnCode(false);
+      setNotice(`New code sent to ${email.trim()}`);
     });
 
   return (
@@ -174,7 +183,7 @@ function SignIn() {
               </div>
               <button className="btn btn-primary w-full" disabled={busy}>Sign in</button>
               <button type="button" className={quiet} disabled={busy} onClick={resend}>Send a new code</button>
-              <button type="button" className={quiet} onClick={() => { setCode(""); setOwnCode(false); setStep("email"); }}>Use a different email</button>
+              <button type="button" className={quiet} onClick={() => { setCode(""); setOwnCode(false); setNotice(null); setStep("email"); }}>Use a different email</button>
             </div>
           </form>
         )}
@@ -190,6 +199,8 @@ function SignIn() {
             </div>
           </form>
         )}
+        {/* Always in the page (hidden from sight when empty), so a screen reader announces the text when it appears. */}
+        <p role="status" className={notice ? "text-ink-2" : "sr-only"}>{notice}</p>
         {error && <p role="alert" className="text-red-text">{error}</p>}
       </div>
     </main>

@@ -45,7 +45,7 @@ test("sidebar and the slide-in menu move between events", async ({ page }) => {
     await joinRegulars(page);
     await expect(page.getByRole("heading", { name: "New event" })).toBeVisible();
     ids.push(await createEvent(page, older, "2027-06-05"));
-    // The shell has no group link; "New event" lands on the group page.
+    // "New event" in the sidebar goes to the group page, where the new-event form is.
     await page.getByRole("link", { name: "New event" }).click();
     ids.push(await createEvent(page, newer, "2027-07-06"));
 
@@ -74,17 +74,29 @@ test("sidebar and the slide-in menu move between events", async ({ page }) => {
     await page.getByRole("dialog", { name: "The Regulars" }).getByRole("link", { name: new RegExp(newer) }).click();
     await expectChromeThroughout(page, "topbar", () => expect(page.getByRole("heading", { name: newer })).toBeVisible({ timeout: 20_000 }));
     await expect(page).toHaveURL(new RegExp(`/events/${ids[1]}$`));
+    // PR #64 review: the menu left no history entry behind, so one Back goes to the event we came from.
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/events/${ids[0]}$`));
+    await expect(page.getByRole("heading", { name: older })).toBeVisible();
+    await page.goForward();
+    await expect(page).toHaveURL(new RegExp(`/events/${ids[1]}$`));
+    await expect(page.getByRole("heading", { name: newer })).toBeVisible();
 
     // Menu: opens, lists events, Escape closes and focus returns; overlay tap closes too.
     const menuButton = page.getByRole("button", { name: "All events" });
+    await expect(menuButton).toHaveAttribute("aria-expanded", "false");
     await menuButton.click();
     const dialog = page.getByRole("dialog", { name: "The Regulars" });
     await expect(dialog).toBeVisible();
+    await expect(menuButton).toHaveAttribute("aria-expanded", "true");
     await expect(dialog.getByRole("link", { name: new RegExp(older) })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Close menu" })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(menuButton).toBeFocused();
+    await expect(menuButton).toHaveAttribute("aria-expanded", "false");
+    // The initials badge is decoration: screen readers must not read it out as letters.
+    await expect(page.locator('[data-testid="topbar"]:visible span[aria-hidden="true"]')).toHaveCount(1);
     await menuButton.click();
     await expect(dialog).toBeVisible();
     await page.mouse.click(370, 400);

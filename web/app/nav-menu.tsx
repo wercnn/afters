@@ -78,14 +78,14 @@ export function MobileNav({ initials, ...side }: {
   return (
     <div className="lg:hidden">
       <div data-testid="topbar" className="flex h-14 items-center gap-2 px-1.5 pr-3.5">
-        <button ref={menuBtn} type="button" aria-label="All events" aria-haspopup="dialog" onClick={() => setOpen(true)}
+        <button ref={menuBtn} type="button" aria-label="All events" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}
           className="flex size-11 shrink-0 items-center justify-center">
           <svg {...icon}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
         <p className="min-w-0 flex-1 truncate text-xl font-semibold">
           <Link href={`/groups/${side.groupId}`} className="hover:underline">{side.groupName}</Link>
         </p>
-        <span className="flex size-8 shrink-0 items-center justify-center bg-ink text-sm font-bold text-white">{initials}</span>
+        <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center bg-ink text-sm font-bold text-white">{initials}</span>
       </div>
       {open && (
         <div className="fixed inset-0 z-50">
