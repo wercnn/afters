@@ -6,6 +6,7 @@ import { createBrowserClient } from "@supabase/ssr";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { FilmStrip } from "@/components/film-strip";
+import { hasName } from "@/lib/page-state";
 
 type Step = "email" | "code" | "name";
 
@@ -59,7 +60,7 @@ function SignIn() {
     supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       const { data: profile } = await supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle();
-      if (profile?.display_name) router.replace(safeNext(nextParam) ?? "/");
+      if (hasName(profile?.display_name)) router.replace(safeNext(nextParam) ?? "/");
       else setStep("name");
     });
   }, [supabase, router, nextParam]);
@@ -92,7 +93,7 @@ function SignIn() {
       const { data: profile, error: pErr } = await supabase
         .from("profiles").select("display_name").eq("id", data.user.id).single();
       if (pErr) throw pErr;
-      if (profile.display_name) finish();
+      if (hasName(profile.display_name)) finish();
       else setStep("name");
     });
   };
