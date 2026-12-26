@@ -485,9 +485,143 @@ test("Select 2 of 3 photos: the selection zip holds exactly those 2; Cancel and 
     expect(theirs.status()).toBe(302);
     expect(theirs.headers().location).toContain(`/events/${eventId}?error=download`);
     await otherPage.goto(`/events/${eventId}?selection=${jobId}`);
+    await expect(otherPage.getByRole("heading", { name: /Select night/ })).toBeVisible(); // the page has rendered
     await expect(otherPage.getByText(/Your 2 photos are ready/)).toHaveCount(0);
     await other.close();
   } finally {
     await cleanup(admin, eventId);
   }
+});
+
+test("person albums: filter by uploader, frame numbers stay, Download these, reload, invalid by", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await admin.storage.createBucket(process.env.S3_BUCKET!);
+
+  await signIn(page, `e2e-album-a-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await finishProfile(page, "Ann");
+  await joinRegulars(page);
+  await page.getByLabel("Title").fill(`Album night ${Date.now()}`);
+  await page.getByLabel("Date").fill("2026-12-22");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  const eventId = page.url().split("/").pop()!;
+  const other = await browser.newContext();
+
+  try {
+    const mine = [
+      { name: "ann1.png", mimeType: "image/png", buffer: patternPng((x) => (x < 16 ? 20 : 235)) },
+      { name: "ann2.png", mimeType: "image/png", buffer: patternPng((_, y) => (y < 16 ? 20 : 235)) },
+    ];
+    const bobs = [{ name: "bob1.png", mimeType: "image/png", buffer: patternPng((x, y) => ((x >> 3) + (y >> 3)) % 2 ? 20 : 235) }];
+    await page.getByLabel("Choose photos").setInputFiles(mine);
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(2);
+
+    const otherPage = await other.newPage();
+    await signIn(otherPage, `e2e-album-b-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+    await finishProfile(otherPage, "Bob");
+    await joinRegulars(otherPage);
+    await otherPage.goto(`/events/${eventId}`);
+    await expect(otherPage.getByRole("heading", { name: /Album night/ })).toBeVisible();
+    await otherPage.getByLabel("Choose photos").setInputFiles(bobs);
+    await expect(otherPage.locator('li[data-status="done"]')).toHaveCount(1, { timeout: 30_000 });
+
+    await page.reload();
+    for (const f of [...mine, ...bobs]) await expect(page.getByRole("img", { name: new RegExp(f.name) })).toBeVisible({ timeout: 60_000 });
+    const frame = (name: string) => page.getByRole("listitem").filter({ has: page.getByRole("img", { name: new RegExp(name) }) }).locator("[data-frame-number]");
+    const bobFrame = await frame("bob1.png").getAttribute("data-frame-number");
+    expect(bobFrame).toBe("3"); // uploaded last, so frame 3 of the event
+
+    const filter = page.getByRole("navigation", { name: "Whose photos" });
+    await expect(filter.getByRole("link", { name: "Everyone" })).toHaveAttribute("aria-current", "true");
+    await expect(page.getByRole("button", { name: /Download these/ })).toHaveCount(0); // not for Everyone
+
+    // Bob's album: only Bob's photo, still frame 3. Survives a reload.
+    await filter.getByRole("link", { name: "Bob" }).click();
+    await expect(page).toHaveURL(/\?by=[0-9a-f-]{36}$/);
+    await expect(page.getByRole("img")).toHaveCount(1);
+    await expect(page.getByRole("img", { name: /bob1\.png/ })).toBeVisible();
+    await expect(frame("bob1.png")).toHaveAttribute("data-frame-number", "3");
+    await page.reload();
+    await expect(page.getByRole("img")).toHaveCount(1);
+    await expect(filter.getByRole("link", { name: "Bob" })).toHaveAttribute("aria-current", "true");
+
+    // Mine: only Ann's two, frames 1 and 2.
+    await filter.getByRole("link", { name: "Mine" }).click();
+    await expect(page).toHaveURL(/\?by=me$/);
+    await expect(page.getByRole("img", { name: /ann/ })).toHaveCount(2);
+    await expect(page.getByRole("img", { name: /bob1/ })).toHaveCount(0);
+    await expect(filter.getByRole("link", { name: "Mine" })).toHaveAttribute("aria-current", "true");
+    expect([await frame("ann1.png").getAttribute("data-frame-number"), await frame("ann2.png").getAttribute("data-frame-number")].sort()).toEqual(["1", "2"]);
+    await page.goBack();
+    await expect(page).toHaveURL(/\?by=[0-9a-f-]{36}$/);
+    await expect(page.getByRole("img", { name: /bob1\.png/ })).toBeVisible();
+    await page.goForward();
+
+    // Download these: exactly Ann's two, and the filter stays on the redirect.
+    await page.getByRole("button", { name: "Download these (2)" }).click();
+    await expect(page).toHaveURL(/\?by=me&selection=\d+$/);
+    await expect(page.getByRole("img", { name: /ann/ })).toHaveCount(2);
+    const link = page.getByRole("link", { name: "Download 2 photos (zip)" });
+    await expect(link).toBeVisible({ timeout: 90_000 });
+    const [download] = await Promise.all([page.waitForEvent("download"), link.click()]);
+    const dir = await mkdtemp(join(tmpdir(), "afters-album-"));
+    const zipPath = join(dir, "album.zip");
+    await download.saveAs(zipPath);
+    const names = execFileSync("unzip", ["-Z1", zipPath]).toString().split("\n").filter(Boolean).sort();
+    expect(names).toEqual(["ann1.png", "ann2.png"]);
+
+    // An unknown or malformed ?by= shows Everyone.
+    for (const by of ["nonsense", "33333333-3333-3333-3333-333333333333"]) {
+      await page.goto(`/events/${eventId}?by=${by}`);
+      await expect(page.getByRole("img")).toHaveCount(3);
+      await expect(filter.getByRole("link", { name: "Everyone" })).toHaveAttribute("aria-current", "true");
+    }
+  } finally {
+    await other.close();
+    await cleanup(admin, eventId);
+  }
+});
+
+test.describe("Select mode on the desktop and with overlays", () => {
+  test("the bar doesn't cover the last row; Escape with the menu open leaves Select mode alone", async ({ page }) => {
+    test.setTimeout(180_000);
+    const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+    await admin.storage.createBucket(process.env.S3_BUCKET!);
+    await page.setViewportSize({ width: 1280, height: 420 });
+    await signIn(page, `e2e-selbar-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+    await finishProfile(page, "Bar");
+    await joinRegulars(page);
+    await page.getByLabel("Title").fill(`Bar night ${Date.now()}`);
+    await page.getByLabel("Date").fill("2026-12-22");
+    await page.getByRole("button", { name: "Create event" }).click();
+    await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+    const eventId = page.url().split("/").pop()!;
+    try {
+      await page.getByLabel("Choose photos").setInputFiles([
+        { name: "one.png", mimeType: "image/png", buffer: patternPng((x) => (x < 16 ? 20 : 235)) },
+        { name: "two.png", mimeType: "image/png", buffer: patternPng((_, y) => (y < 16 ? 20 : 235)) },
+      ]);
+      await expect(page.locator('li[data-status="done"]')).toHaveCount(2);
+      await page.reload();
+      await expect(page.getByRole("img", { name: /one\.png/ })).toBeVisible({ timeout: 60_000 });
+      await page.getByRole("button", { name: "Select", exact: true }).click();
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const tile = (await page.getByRole("region", { name: "Photos" }).locator("[data-status]").last().boundingBox())!;
+      const bar = (await page.getByTestId("selection-bar").boundingBox())!;
+      expect(tile.y + tile.height).toBeLessThanOrEqual(bar.y);
+
+      // Escape while the menu dialog is open belongs to the menu: Select mode stays.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.getByRole("button", { name: "All events" }).click();
+      await expect(page.getByRole("dialog")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toBeHidden();
+      await expect(page.getByTestId("selection-bar")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("selection-bar")).toBeHidden();
+    } finally {
+      await cleanup(admin, eventId);
+    }
+  });
 });

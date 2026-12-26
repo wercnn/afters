@@ -40,3 +40,42 @@ export function selectionState(
   // Done but nothing stored: none of the photos qualified, or one was deleted since (that clears zips/).
   return { ...base, state: stored ? "ready" : "empty" };
 }
+
+/** Read ids in slices this size: a GET with 500 uuids in `.in()` is a ~18 KB URL, over the gateway limit. */
+export const SELECTION_READ_CHUNK = 100;
+
+export function chunk<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+/** Tick or untick `id`. Ticking past `max` is refused (the list is returned unchanged). */
+export function toggleId(ids: string[], id: string, max = SELECTION_MAX): string[] {
+  if (ids.includes(id)) return ids.filter((x) => x !== id);
+  return ids.length >= max ? ids : [...ids, id];
+}
+
+/**
+ * The person filter (1.6h), from `?by=`: "me" or an uploader's uuid. Returns the uploader id to show, or null
+ * for Everyone: no param, junk, someone with no photos here, or "me" when the user has none.
+ */
+export function parseBy(param: string | string[] | undefined | null, userId: string, uploaderIds: string[]): string | null {
+  if (typeof param !== "string") return null;
+  const id = param === "me" ? userId : param.trim().toLowerCase();
+  return UUID.test(id) && uploaderIds.includes(id) ? id : null;
+}
+
+/** The URL query for a filter: `?by=me` for the user's own, `?by=<uuid>` for someone else, none for Everyone. */
+export function byParam(filterId: string | null, userId: string): string | null {
+  return filterId === null ? null : filterId === userId ? "me" : filterId;
+}
+
+/** `/events/<id>` with the filter and any extra params (e.g. `selection`, `error`) kept. */
+export function eventPath(eventId: string, by: string | null, extra: Record<string, string | number> = {}): string {
+  const q = new URLSearchParams();
+  if (by) q.set("by", by);
+  for (const [k, v] of Object.entries(extra)) q.set(k, String(v));
+  const s = q.toString();
+  return `/events/${eventId}${s ? `?${s}` : ""}`;
+}

@@ -11,7 +11,11 @@ import { Grid, type GridPhoto, type ZipState } from "./grid";
 import { Uploader } from "./uploader";
 import { ErrorBanner } from "@/components/error-banner";
 import { SubmitButton } from "@/components/submit-button";
-import { parseSelection, selectionJobId, selectionKey, selectionState, type SelectionState } from "@/lib/selection";
+import Link from "next/link";
+import {
+  byParam, chunk, eventPath, parseBy, parseSelection, SELECTION_MAX, SELECTION_READ_CHUNK, selectionJobId, selectionKey,
+  selectionState, type SelectionState,
+} from "@/lib/selection";
 
 type Attendee = { user_id: string; profiles: { display_name: string | null } | null };
 type Person = { id: string; name: string };
@@ -123,26 +127,29 @@ async function requestZip(eventId: string) {
   redirect(`/events/${eventId}${failed ? "?error=zip" : ""}`);
 }
 
-// "Download N photos" (1.6g). The ids come from the form, so they are checked as the user (RLS): only ready
-// photos of this event that the user can see are kept. The job insert needs the service role; the worker checks
-// every id again. Then the page shows that selection's state (?selection=<job id>).
-async function requestSelectionZip(eventId: string, form: FormData) {
+// "Download N photos" (1.6g) and "Download these" (1.6h). The ids come from the form, so they are checked as the
+// user (RLS): only ready photos of this event that the user can see are kept, read 100 ids at a time so the URL
+// stays short. The job insert needs the service role; the worker checks every id again. Then the page shows that
+// selection's state (?selection=<job id>), keeping the person filter (`by`, already validated by the page).
+async function requestSelectionZip(eventId: string, by: string | null, form: FormData) {
   "use server";
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${eventId}`)}`);
+  if (!user) redirect(`/signin?next=${encodeURIComponent(eventPath(eventId, by))}`);
+  if (form.getAll("photo").length > SELECTION_MAX) redirect(eventPath(eventId, by, { error: "selection-max" }));
   const ids = parseSelection(form.getAll("photo"));
-  if (!ids) redirect(`/events/${eventId}?error=selection`);
-  const { data: visible, error: readError } = await supabase.from("photos").select("id")
-    .eq("event_id", eventId).eq("status", "ready").in("id", ids);
-  if (readError) { console.error("selection read failed", readError.message); redirect(`/events/${eventId}?error=selection`); }
-  const photoIds = (visible ?? []).map((p) => p.id as string);
-  if (photoIds.length === 0) redirect(`/events/${eventId}?error=selection`);
+  if (!ids) redirect(eventPath(eventId, by, { error: "selection" }));
+  const reads = await Promise.all(chunk(ids, SELECTION_READ_CHUNK).map((part) =>
+    supabase.from("photos").select("id").eq("event_id", eventId).eq("status", "ready").in("id", part)));
+  const failed = reads.find((r) => r.error);
+  if (failed) { console.error("selection read failed", failed.error?.message); redirect(eventPath(eventId, by, { error: "selection" })); }
+  const photoIds = reads.flatMap((r) => (r.data ?? []).map((p) => p.id as string));
+  if (photoIds.length === 0) redirect(eventPath(eventId, by, { error: "selection" }));
   const { data: job, error } = await supabaseAdmin().from("jobs")
     .insert({ type: "build_selection_zip", payload: { event_id: eventId, photo_ids: photoIds, requested_by: user.id } })
     .select("id").single();
-  if (error || !job) { console.error("selection enqueue failed", error?.message); redirect(`/events/${eventId}?error=selection`); }
-  redirect(`/events/${eventId}?selection=${job.id}`);
+  if (error || !job) { console.error("selection enqueue failed", error?.message); redirect(eventPath(eventId, by, { error: "selection" })); }
+  redirect(eventPath(eventId, by, { selection: job.id }));
 }
 
 // The selection job named in the URL, only if it is this user's and this event's; anything else shows nothing.
@@ -236,10 +243,10 @@ async function zipState(eventId: string, photos: { status: string; created_at: s
 
 async function Event({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; selection?: string }>;
+  searchParams: Promise<{ error?: string; selection?: string; by?: string }>;
 }) {
   const { id } = await params;
-  const { error, selection: selectionParam } = await searchParams;
+  const { error, selection: selectionParam, by: byRaw } = await searchParams;
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${id}`)}`);
@@ -270,6 +277,11 @@ async function Event({ params, searchParams }: {
   for (const a of list) if (!people.has(a.user_id)) people.set(a.user_id, { id: a.user_id, name: a.profiles?.display_name || "Someone" });
   const hasPhotos = uploaders.some((u) => u.uploader_id === user.id);
   const who = [...people.values()];
+  // The person filter (1.6h): only people with a photo here, any status. Anything else shows Everyone.
+  const uploaderIds = [...new Set(uploaders.map((u) => u.uploader_id as string))];
+  const filterId = parseBy(byRaw, user.id, uploaderIds);
+  const by = byParam(filterId, user.id);
+  const others = uploaderIds.filter((u) => u !== user.id).map((u) => people.get(u)!);
 
   const rows = readListOrThrow(rowsRes, "photos");
   // "Stuck?" is measured from when processing started: the latest process_photo job per processing photo.
@@ -368,10 +380,27 @@ async function Event({ params, searchParams }: {
       {error === "selection" && (
         <ErrorBanner>Couldn’t start that download. Please try again.</ErrorBanner>
       )}
+      {error === "selection-max" && (
+        <ErrorBanner>That’s too many photos for one zip. {SELECTION_MAX} at most.</ErrorBanner>
+      )}
+      {others.length > 0 || filterId !== null ? (
+        <nav aria-label="Whose photos" className="flex flex-wrap gap-x-4 gap-y-1">
+          {[
+            { label: "Everyone", href: eventPath(id, null), current: filterId === null },
+            ...(hasPhotos ? [{ label: "Mine", href: eventPath(id, "me"), current: filterId === user.id }] : []),
+            ...others.map((p) => ({ label: p.name, href: eventPath(id, p.id), current: filterId === p.id })),
+          ].map((o) => (
+            <Link key={o.href} href={o.href} aria-current={o.current ? "true" : undefined}
+              className={`inline-flex min-h-11 items-center underline-offset-4 ${o.current ? "font-semibold underline" : "text-ink-2 hover:underline"}`}>
+              {o.label}
+            </Link>
+          ))}
+        </nav>
+      ) : null}
       <Uploader eventId={id} title={event.title} />
-      {/* A new selection job remounts the grid, which leaves Select mode and clears the ticks. */}
-      <Grid key={selection?.jobId ?? "none"} photos={photos} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
-        selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id)} eventId={id}
+      {/* A new selection job or a different filter remounts the grid, which leaves Select mode and clears the ticks. */}
+      <Grid key={`${filterId ?? "all"}-${selection?.jobId ?? "none"}`} photos={photos} filterId={filterId} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
+        selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id, by)} eventId={id}
         currentUserId={user.id} deletePhoto={deletePhoto.bind(null, id)} />
     </main>
     </GroupShell>
@@ -380,7 +409,7 @@ async function Event({ params, searchParams }: {
 
 export default function EventPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; selection?: string }>;
+  searchParams: Promise<{ error?: string; selection?: string; by?: string }>;
 }) {
   return (
     <Suspense fallback={<PageSkeleton />}>

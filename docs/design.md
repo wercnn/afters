@@ -105,6 +105,9 @@ Ready → "Making zip" (disabled, "You can leave this page") → "Download all (
 ### Select photos
 "Select" sits above the grid as a quiet text button. In Select mode a ticked photo gets a pen-red frame and a filled tick in its top-right corner; an unticked one shows an empty ring. The bar at the bottom covers the action bar while selecting: "N selected", **Download N photos** (primary) and Cancel.
 
+### Person albums
+Under the header, a row of quiet text links: Everyone, Mine, then each other uploader by name. The current one is bold and underlined; the rest are `ink-2`. Each is a 44 px tap target and the row wraps on a phone. Only shown when someone else has photos. In a person's album, "Download these (N)" sits on the left of the row that holds "Select", in the same quiet bold underlined style.
+
 ## Words
 - Plain, short and a bit dry. Sentence case. Say what happened and what to do next.
 - Buttons say what they do: "Upload photos", not "Submit".
