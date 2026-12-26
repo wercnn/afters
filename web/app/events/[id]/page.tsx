@@ -11,6 +11,7 @@ import { Grid, type GridPhoto, type ZipState } from "./grid";
 import { Uploader } from "./uploader";
 import { ErrorBanner } from "@/components/error-banner";
 import { SubmitButton } from "@/components/submit-button";
+import { parseSelection, selectionJobId, selectionKey, selectionState, type SelectionState } from "@/lib/selection";
 
 type Attendee = { user_id: string; profiles: { display_name: string | null } | null };
 type Person = { id: string; name: string };
@@ -122,6 +123,41 @@ async function requestZip(eventId: string) {
   redirect(`/events/${eventId}${failed ? "?error=zip" : ""}`);
 }
 
+// "Download N photos" (1.6g). The ids come from the form, so they are checked as the user (RLS): only ready
+// photos of this event that the user can see are kept. The job insert needs the service role; the worker checks
+// every id again. Then the page shows that selection's state (?selection=<job id>).
+async function requestSelectionZip(eventId: string, form: FormData) {
+  "use server";
+  const supabase = await supabaseForUser();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${eventId}`)}`);
+  const ids = parseSelection(form.getAll("photo"));
+  if (!ids) redirect(`/events/${eventId}?error=selection`);
+  const { data: visible, error: readError } = await supabase.from("photos").select("id")
+    .eq("event_id", eventId).eq("status", "ready").in("id", ids);
+  if (readError) { console.error("selection read failed", readError.message); redirect(`/events/${eventId}?error=selection`); }
+  const photoIds = (visible ?? []).map((p) => p.id as string);
+  if (photoIds.length === 0) redirect(`/events/${eventId}?error=selection`);
+  const { data: job, error } = await supabaseAdmin().from("jobs")
+    .insert({ type: "build_selection_zip", payload: { event_id: eventId, photo_ids: photoIds, requested_by: user.id } })
+    .select("id").single();
+  if (error || !job) { console.error("selection enqueue failed", error?.message); redirect(`/events/${eventId}?error=selection`); }
+  redirect(`/events/${eventId}?selection=${job.id}`);
+}
+
+// The selection job named in the URL, only if it is this user's and this event's; anything else shows nothing.
+async function selectionFor(eventId: string, userId: string, param: string | undefined): Promise<SelectionState | null> {
+  const jobId = selectionJobId(param);
+  if (jobId === null) return null;
+  const jobs = readListOrThrow(await supabaseAdmin().from("jobs").select("id, status, created_at, payload")
+    .eq("id", jobId).eq("type", "build_selection_zip").eq("payload->>event_id", eventId)
+    .eq("payload->>requested_by", userId).limit(1), "selection job");
+  const job = jobs[0];
+  if (!job) return null;
+  const stored = job.status === "done" && (await headObject(selectionKey(eventId, jobId))) !== null;
+  return selectionState(job, stored, Date.now());
+}
+
 // Only the uploader may delete. The row is deleted as the user, so the RLS policy "photos: uploader deletes"
 // is the authoritative check (ADR-0013). Then, with the service role: photos that were near-duplicates of this
 // one are re-evaluated (the FK has already nulled duplicate_of; the earliest becomes ready, the rest point at
@@ -198,10 +234,10 @@ async function zipState(eventId: string, photos: { status: string; created_at: s
 
 async function Event({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; selection?: string }>;
 }) {
   const { id } = await params;
-  const { error } = await searchParams;
+  const { error, selection: selectionParam } = await searchParams;
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${id}`)}`);
@@ -257,7 +293,7 @@ async function Event({ params, searchParams }: {
       ? await presignThumb(p.thumb_key) : null,
   })));
 
-  const zip = await zipState(id, rows);
+  const [zip, selection] = await Promise.all([zipState(id, rows), selectionFor(id, user.id, selectionParam)]);
   const hasReady = photos.some((p) => p.status === "ready");
   const uploaderCount = new Set(photos.map((p) => p.uploaderId)).size;
   const count = photos.length === 0 ? "No photos yet"
@@ -327,8 +363,13 @@ async function Event({ params, searchParams }: {
       {error === "delete" && (
         <ErrorBanner>Couldn’t delete that photo. Please try again.</ErrorBanner>
       )}
+      {error === "selection" && (
+        <ErrorBanner>Couldn’t start that download. Please try again.</ErrorBanner>
+      )}
       <Uploader eventId={id} title={event.title} />
-      <Grid photos={photos} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
+      {/* A new selection job remounts the grid, which leaves Select mode and clears the ticks. */}
+      <Grid key={selection?.jobId ?? "none"} photos={photos} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
+        selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id)} eventId={id}
         currentUserId={user.id} deletePhoto={deletePhoto.bind(null, id)} />
     </main>
     </GroupShell>
@@ -337,7 +378,7 @@ async function Event({ params, searchParams }: {
 
 export default function EventPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; selection?: string }>;
 }) {
   return (
     <Suspense fallback={<PageSkeleton />}>
