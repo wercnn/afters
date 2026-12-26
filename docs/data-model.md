@@ -35,14 +35,14 @@ One row per auth user. The `on_auth_user_created` trigger creates it, copying `i
 | Column | Notes |
 |---|---|
 | id | = `auth.users.id`; cascades on delete |
-| display_name | set on first sign-in (task 1.1) |
+| display_name | set on first sign-in (task 1.1); null, or 1 to 40 characters after trimming with at least one visible character (check `profiles_display_name_length`) |
 | email | copied from auth |
 | face_matching_consent | default false; faces are linked to a user only when this is true |
 | hidden_from_awards | default false |
 | created_at | |
 
 ### groups
-`id`, `name`, `invite_code` (unique; random 12-character default), `created_by` (set to null if the user is deleted), `created_at`.
+`id`, `name` (1 to 60 characters after trimming, with at least one visible character; check `groups_name_length`), `invite_code` (unique; random 12-character default), `created_by` (set to null if the user is deleted), `created_at`.
 
 ### private.group_creators
 `user_id` (primary key, references `auth.users`, cascade on delete), `added_at`. The allow-list of users who may create groups (ADR-0021). It lives in the `private` schema, which the API doesn't expose, and no client role can read or write it. `public.can_create_groups()` tells the signed-in user whether they're on it, and `public.allow_group_creator(uid)` (service role only) adds someone.
@@ -121,6 +121,8 @@ Membership is checked by `SECURITY DEFINER` helpers in the `private` schema, whi
 | jobs | — | — | — | — |
 
 A group always keeps at least one owner. The trigger `group_members_keep_an_owner` (migration `20261225020000_rls_hardening.sql`) stops a client from demoting or removing the last owner, so no client action can empty a group. Deleting a whole group or user is not blocked. Every FK that cascades or sets null on delete is indexed. Clients are the only ones the trigger checks, so server routes that use the service role (joining in 1.1, account deletion in 2.5) must keep an owner themselves.
+
+Text limits (migration `20261226000000_text_limits.sql`) are check constraints, so direct API writes can't bypass the app: `profiles_display_name_length` (null or 1 to 40 after `btrim`), `groups_name_length` (1 to 60), `events_title_length` (1 to 80). They count characters, so emoji and non-Latin text pass. They were added `NOT VALID` (new writes are checked at once) and validated in the same migration only if every existing row passed. Tested in `supabase/tests/text_limits.test.sql`. Each also needs at least one visible character: text made only of spaces, tabs, newlines or invisible spaces (non-breaking, en/em and other typographic spaces, zero-width characters, the ideographic space, the byte-order mark) is refused, because `btrim()` alone strips only ordinary spaces. If an existing row breaks a limit, the migration leaves that constraint `NOT VALID` (new writes are still checked) and reports it with a NOTICE in the `make deploy-db` output.
 
 Column grants:
 - Clients can't change `groups.invite_code`, `groups.created_by` or `events.status`. Server routes and the worker set them.

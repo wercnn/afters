@@ -46,6 +46,24 @@ test("an invalid event title shows an error instead of creating the event", asyn
   await expect(page.getByText("Give the event a title")).toBeVisible();
 });
 
+test("an 81-character title is refused; emoji and non-Latin titles are accepted", async ({ page }) => {
+  await signIn(page, `e2e-events-len-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await finishProfile(page, "Kit");
+  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await page.getByLabel("Date").fill("2026-12-20");
+  // The input's maxLength would cut a typed title to 80, so remove it to reach the server check.
+  await page.getByLabel("Title").evaluate((el) => el.removeAttribute("maxlength"));
+  await page.getByLabel("Title").fill("t".repeat(81));
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page.getByText("Give the event a title of 1 to 80 characters.")).toBeVisible();
+
+  const title = `Soirée 🎉 誕生日 ${Date.now()}`;
+  await page.getByLabel("Title").fill(title);
+  await page.getByLabel("Date").fill("2026-12-20");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page.getByRole("heading", { name: title })).toBeVisible();
+});
+
 test("an impossible event date shows an error instead of throwing", async ({ page }) => {
   await signIn(page, `e2e-events-date-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, "Kit");

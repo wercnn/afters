@@ -32,9 +32,9 @@ Owner's order: 1, 2, 3, 4, 5, 6, then the bug bash (1.8i), then 7, 8, 9. A serio
 
 - [x] **8.** `/signin` · Sign in (code) (item 5): `verifyOtp` ok but profile read fails → stays on the code step; retry reuses a spent code (L92-94) **Fix:** After verify, go to the name step or finish; profile-read error = retry without a new code Fixed in fix PR 4b.
 - [x] **9.** `/signin` · All steps (item 5): Raw Supabase messages shown (L46); `saveName` "Not signed in" (L106) has no way back **Fix:** Map known codes to plain wording; back to the email step when signed out Fixed in fix PR 4b.
-- [ ] **11.** `/signin` · That’s me (name) (item 2): Name checked only in the browser (`maxLength=40`, trim); no DB check (`init_schema.sql:18`); a direct API update can store whitespace or 10,000 chars **Fix:** DB check `char_length(btrim(display_name)) between 1 and 40`
-- [ ] **12.** `/`, `/groups/[id]` · Start the group, Create event (item 2): Server actions validate, but direct insert grants on `groups(name)`/`events(title)` with no DB length check (`rls_policies.sql:67,71`; init_schema L43, L61) **Fix:** Check constraints (name 1–60, title 1–80 after trim), pgTAP, e2e with 61/81 chars and emoji
-- [ ] **13.** `/groups/[id]` · Create event (date) (item 2): `isValidDateString` accepts year 0001 or 9999 (`lib/upload-rules.ts:50-55`) **Fix:** Limit to a sane range; unit test
+- [x] **11.** `/signin` · That’s me (name) (item 2): Name checked only in the browser (`maxLength=40`, trim); no DB check (`init_schema.sql:18`); a direct API update can store whitespace or 10,000 chars **Fix:** DB check `char_length(btrim(display_name)) between 1 and 40` Fixed in fix PR 4a.
+- [x] **12.** `/`, `/groups/[id]` · Start the group, Create event (item 2): Server actions validate, but direct insert grants on `groups(name)`/`events(title)` with no DB length check (`rls_policies.sql:67,71`; init_schema L43, L61) **Fix:** Check constraints (name 1–60, title 1–80 after trim), pgTAP, e2e with 61/81 chars and emoji Fixed in fix PR 4a.
+- [x] **13.** `/groups/[id]` · Create event (date) (item 2): `isValidDateString` accepts year 0001 or 9999 (`lib/upload-rules.ts:50-55`) **Fix:** Limit to a sane range; unit test Fixed in fix PR 4a.
 
 ## Fix PR 5: Event actions
 

@@ -22,7 +22,7 @@ test("signed out, / goes to the sign-in page", async ({ page }) => {
 
 test("a new user starts a group, and / then goes straight into it", async ({ page }) => {
   const db = admin();
-  const groupName = `E2E group ${Date.now()}`;
+  const groupName = `E2E group 🍻 友達 ${Date.now()}`;
   try {
     const email = `e2e-home-${Date.now()}@example.com`;
     await signIn(page, email);
@@ -42,6 +42,17 @@ test("a new user starts a group, and / then goes straight into it", async ({ pag
     await page.getByRole("button", { name: "Start the group" }).click();
     await expect(page.locator("main").getByRole("alert")).toHaveText("Give the group a name of 1 to 60 characters.");
 
+    // 61 characters are refused; emoji and non-Latin names within the limit are accepted (the DB check backs this up).
+    // Start from a clean page so the alert below comes from this submit, not the one before.
+    await page.goto("/");
+    await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
+    // The input's maxLength would cut a typed name to 60, so remove it to reach the server check.
+    await page.getByLabel("Group name").evaluate((el) => el.removeAttribute("maxlength"));
+    await page.getByLabel("Group name").fill("g".repeat(61));
+    await page.getByRole("button", { name: "Start the group" }).click();
+    await expect(page.locator("main").getByRole("alert")).toHaveText("Give the group a name of 1 to 60 characters.");
+    await expect(page).toHaveURL(/\?error=name$/);
+    await page.goto("/");
     await page.getByLabel("Group name").fill(groupName);
     // A double tap must not start two groups (the button is disabled while the first request runs).
     await page.getByRole("button", { name: "Start the group" }).dblclick();
