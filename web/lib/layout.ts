@@ -17,7 +17,7 @@ export const TOPBAR_NAME = "text-xl font-semibold";
 export const EVENT_MAIN = "mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-[14px] pb-[calc(110px+env(safe-area-inset-bottom))] lg:p-7";
 export const EVENT_TITLE = "font-bold leading-none lg:text-[72px]";
 export const EVENT_ACTIONS_BAR =
-  "fixed inset-x-0 bottom-0 z-[5] flex flex-wrap items-center gap-2 border-t border-rule bg-table px-[14px] pt-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] lg:static lg:border-0 lg:bg-transparent lg:p-0";
+  "fixed inset-x-0 bottom-0 z-[5] flex flex-wrap items-center gap-2 border-t border-rule bg-table pl-[calc(14px+env(safe-area-inset-left,0px))] pr-[calc(14px+env(safe-area-inset-right,0px))] pt-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] lg:static lg:border-0 lg:bg-transparent lg:p-0";
 export const SELECT_ROW = "mb-2 flex min-h-11 flex-wrap items-center justify-between gap-x-4";
 
 // Group page and home.

@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, VT323 } from "next/font/google";
 import "./globals.css";
 import { APP_NAME } from "@/lib/config";
@@ -14,6 +14,9 @@ const vt323 = VT323({
   weight: "400",
   subsets: ["latin"],
 });
+
+// viewportFit "cover" makes env(safe-area-inset-*) report real values; globals.css pads body with them.
+export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
 export const metadata: Metadata = {
   title: APP_NAME,

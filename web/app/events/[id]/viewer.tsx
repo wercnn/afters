@@ -70,7 +70,7 @@ export function Viewer({ photos, index, eventTitle, currentUserId, isOwner, dele
   const canDelete = mine || isOwner;
   const whose = mine ? "" : `${photo.uploaderName}’s `;
   return (
-    <div ref={box} role="dialog" aria-modal="true" aria-label={`Photo viewer, ${eventTitle}`} className="fixed inset-0 z-10 flex flex-col bg-ink text-white">
+    <div ref={box} role="dialog" aria-modal="true" aria-label={`Photo viewer, ${eventTitle}`} className="pt-safe px-safe fixed inset-0 z-10 flex flex-col bg-ink text-white">
       <div className="flex items-center justify-between px-3 py-2">
         <p className="text-frame-no">{index + 1} of {photos.length}</p>
         <button data-autofocus type="button" aria-label="Close" onClick={close} className={iconBtn}>
