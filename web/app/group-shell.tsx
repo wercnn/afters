@@ -39,6 +39,7 @@ export async function GroupShell({ groupId, currentEventId, children }: {
   const count = members.count ?? 0;
   const side = {
     groupId, groupName: groupRow?.name ?? "Group", inviteCode: groupRow?.invite_code ?? "", events: navEvents, currentEventId,
+    displayName: meRow?.display_name?.trim() || "Someone",
     memberLabel: `${count} ${count === 1 ? "member" : "members"}`,
   };
   const initials = (meRow?.display_name ?? "").trim().slice(0, 2) || "?";

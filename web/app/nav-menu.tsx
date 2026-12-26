@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useFullScreen } from "@/components/use-full-screen";
 import { InviteStatus, useInviteLink } from "@/components/invite-link";
+import { SignOutRow } from "./sign-out-form";
 import {
   NAV_ROW, NAV_ROW_SUBTITLE, NAV_ROW_TITLE, SIDEBAR_BODY, SIDEBAR_FOOTER, SIDEBAR_NAME, TOPBAR, TOPBAR_NAME,
 } from "@/lib/layout";
@@ -19,8 +20,8 @@ const LinkIcon = () => (
   <svg {...icon}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
 );
 
-export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId, memberLabel, nameId, onNavigate, onClose }: {
-  groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string;
+export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId, memberLabel, displayName, nameId, onNavigate, onClose }: {
+  groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string; displayName: string;
   nameId?: string; onNavigate?: (href: string) => void; onClose?: () => void;
 }) {
   // In the slide-in menu a link first closes the menu (through history), then navigates; plain clicks only.
@@ -69,6 +70,7 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
             {invite.copied ? <Check /> : <LinkIcon />}{invite.copied ? "Link copied" : "Invite friends"}
           </button>
         </div>
+        <SignOutRow displayName={displayName} />
         <InviteStatus copied={invite.copied} manualUrl={invite.manualUrl} field={invite.field} />
       </div>
     </div>
@@ -76,7 +78,7 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
 }
 
 export function MobileNav({ initials, ...side }: {
-  initials: string; groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string;
+  initials: string; groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string; displayName: string;
 }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();

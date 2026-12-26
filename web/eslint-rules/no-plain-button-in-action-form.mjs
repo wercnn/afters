@@ -1,7 +1,12 @@
-// A plain <button> (type missing or "submit") inside a <form action=...> can be tapped twice, so the action
-// runs twice. Use SubmitButton, which is disabled while the form submits (ADR-0017).
+// A plain <button> (type missing or "submit") inside a <form action={...}> can be tapped twice, so the action
+// runs twice. A string action ("/api/x") is a native form POST with a full page load, so it is not flagged. Use SubmitButton, which is disabled while the form submits (ADR-0017).
 function attr(node, name) {
   return node.attributes.find((a) => a.type === "JSXAttribute" && a.name.name === name);
+}
+
+function isServerAction(a) {
+  if (!a) return false;
+  return !(a.value?.type === "Literal" && typeof a.value.value === "string");
 }
 
 const rule = {
@@ -24,7 +29,7 @@ const rule = {
         }
         for (let p = node.parent.parent; p; p = p.parent) {
           if (p.type === "JSXElement" && p.openingElement.name.type === "JSXIdentifier" && p.openingElement.name.name === "form"
-            && attr(p.openingElement, "action")) {
+            && isServerAction(attr(p.openingElement, "action"))) {
             context.report({ node, messageId: "plain" });
             return;
           }
