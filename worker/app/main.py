@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 import psycopg
 
-from app import build_zip, jobs, process_photo
+from app import build_zip, jobs, process_photo, purge_event
 from app.config import APP_NAME
 
 IDLE_SLEEP_SECONDS = 3
@@ -21,6 +21,7 @@ HANDLERS: dict[str, Handler] = {
     "process_photo": process_photo.handle,
     "build_zip": build_zip.handle,
     "build_selection_zip": build_zip.handle_selection,
+    "purge_event": purge_event.handle,
 }
 
 
