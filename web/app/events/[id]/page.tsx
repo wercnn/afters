@@ -177,14 +177,18 @@ async function deletePhoto(eventId: string, photoId: string) {
 }
 
 // Latest build_zip job decides: pending means preparing (or stuck after 10 minutes); failed means failed; done with the zip present in storage means ready.
-async function zipState(eventId: string): Promise<ZipState> {
+async function zipState(eventId: string, photos: { status: string; created_at: string }[]): Promise<ZipState> {
   const { data: jobs } = await supabaseAdmin().from("jobs").select("id, status, updated_at, created_at, locked_at")
     .eq("type", "build_zip").eq("payload->>event_id", eventId).order("id", { ascending: false }).limit(1);
   const job = jobs?.[0];
   if (!job) return { state: "none" };
   if (job.status === "queued" || job.status === "running") return { state: pendingTooLong(job) ? "stuck" : "preparing" };
   if (job.status === "done" && (await headObject(`events/${eventId}/zips/${job.id}.zip`)) !== null) {
-    return { state: "ready", at: job.updated_at };
+    // No result field on the job, so "newer" = ready photos added after the zip job was requested (deleted photos
+    // remove zips, ADR-0018). Counted from the photos this page already read as the user, so no extra query.
+    // ISO timestamps from Postgres sort as strings, microseconds included, so this compares exactly.
+    const newer = photos.filter((p) => p.status === "ready" && p.created_at > job.created_at).length;
+    return { state: "ready", at: job.updated_at, newer };
   }
   if (job.status === "failed") return { state: "failed" };
   return { state: "none" };
@@ -249,7 +253,7 @@ async function Event({ params, searchParams }: {
       ? await presignThumb(p.thumb_key) : null,
   })));
 
-  const zip = await zipState(id);
+  const zip = await zipState(id, rows ?? []);
   const hasReady = photos.some((p) => p.status === "ready");
   const uploaderCount = new Set(photos.map((p) => p.uploaderId)).size;
   const count = photos.length === 0 ? "No photos yet"

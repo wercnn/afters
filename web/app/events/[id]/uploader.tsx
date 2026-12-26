@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { API_TIMEOUT_MS, classifyUploadError, PUT_IDLE_MS, UploadError } from "@/lib/upload-client";
-import { validateFile } from "@/lib/upload-rules";
+import { validateFile, STORAGE_BUSY } from "@/lib/upload-rules";
 
 type Status = "hashing" | "waiting" | "uploading" | "done" | "skipped" | "rejected" | "failed";
-type Item = { id: number; name: string; status: Status; pct: number; message?: string; signedOut?: boolean; preview?: string; broken?: boolean };
+type Item = { id: number; retryable?: boolean; name: string; status: Status; pct: number; message?: string; signedOut?: boolean; preview?: string; broken?: boolean };
 type Prepared =
   | { status: "upload"; key: string; url: string; contentType: string }
   | { status: "skipped" }
@@ -44,6 +44,9 @@ function put(url: string, file: File, contentType: string, onProgress: (pct: num
     let idle: ReturnType<typeof setTimeout> | undefined;
     const arm = () => { clearTimeout(idle); idle = setTimeout(() => { stalled = true; xhr.abort(); }, PUT_IDLE_MS); };
     const done = () => clearTimeout(idle);
+    // Once the whole file is sent, wait for storage's reply on its own timer: a reply that never comes is a
+    // timeout too (never "Uploading, 100%" forever).
+    xhr.upload.onload = () => { clearTimeout(idle); idle = setTimeout(() => { stalled = true; xhr.abort(); }, API_TIMEOUT_MS); };
     xhr.upload.onprogress = (e) => { arm(); if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
     xhr.onload = () => { done(); if (xhr.status >= 200 && xhr.status < 300) resolve(); else reject(new Error(`Upload failed (${xhr.status})`)); };
     xhr.onerror = () => { done(); reject(new Error("Network error")); };
@@ -80,6 +83,8 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
   const nextId = useRef(0);
   const urls = useRef(new Set<string>());
   const router = useRouter();
+  const itemsRef = useRef<Item[]>([]);
+  useEffect(() => { itemsRef.current = items; });
   const refreshTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     const live = urls.current;
@@ -125,12 +130,38 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
       patch(id, { status: done.status === "skipped" ? "skipped" : "done", pct: 100 });
       refreshSoon();
     } catch (e) {
+      const message = e instanceof Error ? e.message : "Upload failed";
       patch(id, {
-        status: "failed", message: e instanceof Error ? e.message : "Upload failed",
+        status: "failed", message,
         signedOut: e instanceof UploadError && e.kind === "signed-out",
+        // Worth trying again by itself once the connection is back (not signed out, not a server refusal).
+        retryable: message === "Network error" || message === "The upload timed out" || message === STORAGE_BUSY,
       });
     }
   }
+
+  // Runs the given rows, CONCURRENCY at a time. They show as waiting first, so a second tap can't start them twice.
+  // Rows already queued by an earlier tap or `online` event (state may not have re-rendered yet) are skipped,
+  // so nothing starts twice.
+  const queuedRef = useRef(new Set<number>());
+  async function drain(ids: number[]) {
+    const queue = ids.filter((id) => !queuedRef.current.has(id));
+    queue.forEach((id) => { queuedRef.current.add(id); patch(id, { status: "waiting", message: undefined }); });
+    await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
+      for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+        try { await run(id); } finally { queuedRef.current.delete(id); }
+      }
+    }));
+  }
+  // Only rows a retry can help: network errors, timeouts and busy servers (not 4xx refusals or signed-out ones).
+  const retryAll = () => void drain(itemsRef.current.filter((i) => i.status === "failed" && i.retryable && !i.signedOut).map((i) => i.id));
+
+  // The connection came back: retry rows that failed on the network or a timeout, with no taps.
+  useEffect(() => {
+    const online = () => void drain(itemsRef.current.filter((i) => i.status === "failed" && i.retryable && !i.signedOut).map((i) => i.id));
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+  });
 
   async function onPick(input: HTMLInputElement) {
     const picked = Array.from(input.files ?? []);
@@ -163,9 +194,7 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
         }
       }
     }
-    await Promise.all(Array.from({ length: CONCURRENCY }, async () => {
-      for (let id = queue.shift(); id !== undefined; id = queue.shift()) await run(id);
-    }));
+    await drain(queue);
   }
 
   // Closing only hides the list; uploads carry on. It also frees the previews.
@@ -179,9 +208,12 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
   const count = (...s: Status[]) => items.filter((i) => s.includes(i.status)).length;
   const sorted = count("done", "skipped"), going = count("hashing", "waiting", "uploading");
   const failed = count("failed"), notAddedN = count("rejected");
-  const overall = items.length
-    ? Math.round(items.reduce((n, i) => n + (i.status === "uploading" ? i.pct : ["hashing", "waiting"].includes(i.status) ? 0 : 100), 0) / items.length)
+  // Only finished rows count as full; failed rows are 0, and files that were never added are left out.
+  const counted = items.filter((i) => i.status !== "rejected");
+  const overall = counted.length
+    ? Math.round(counted.reduce((n, i) => n + (i.status === "uploading" ? i.pct : i.status === "done" || i.status === "skipped" ? 100 : 0), 0) / counted.length)
     : 0;
+  const retryable = items.filter((i) => i.status === "failed" && i.retryable && !i.signedOut).length;
   const summary = [
     sorted && `${sorted} sorted`, going && `${going} going up`,
     failed && (failed === 1 ? "1 needs a retry" : `${failed} need a retry`), notAddedN && `${notAddedN} not added`,
@@ -218,10 +250,10 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
         className="sr-only" tabIndex={-1}
         onChange={(e) => void onPick(e.currentTarget)}
       />
-      {n > 0 && hidden && failed > 0 && (
-        // After Close, a later failure must not stay invisible: this pill reopens the list.
+      {n > 0 && hidden && (failed > 0 || going > 0) && (
+        // After Close, a later failure or an upload still going must not stay invisible: this pill reopens the list.
         <button type="button" className="btn btn-secondary fixed right-4 bottom-4 z-30 bg-table lg:right-7 lg:bottom-7" onClick={() => setHidden(false)}>
-          {failed === 1 ? "1 needs a retry" : `${failed} need a retry`}
+          {failed === 0 ? `Uploading ${going}…` : failed === 1 ? "1 needs a retry" : `${failed} need a retry`}
         </button>
       )}
       {open && (
@@ -236,12 +268,13 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
               </button>
             </div>
             <h2 className="text-[46px] leading-none font-bold lg:text-[32px]">
-              {going ? `Uploading ${n} ${n === 1 ? "photo" : "photos"}` : "Upload finished"}
+              {going ? `Uploading ${n} ${n === 1 ? "photo" : "photos"}` : failed ? `${failed} didn’t upload` : "Upload finished"}
             </h2>
             <div role="progressbar" aria-label="Overall upload progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={overall} className="h-2 bg-rule">
               <div className="h-full bg-red" style={{ width: `${overall}%` }} />
             </div>
             <p aria-live="polite">{summary}{summary && "."}{going > 0 && " Keep this page open."}</p>
+            {retryable >= 2 && <button type="button" className="btn btn-secondary self-start" onClick={retryAll}>Retry all</button>}
           </div>
           <ul className="flex-1 overflow-y-auto border-t border-rule px-[14px] lg:px-4">
             {items.map((i) => (

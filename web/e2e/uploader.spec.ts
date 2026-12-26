@@ -145,3 +145,65 @@ test("a 503 from the server shows its message, and Retry works", withEvent(async
   await row.getByRole("button", { name: "Retry" }).click();
   await expect(row).toHaveAttribute("data-status", "done");
 }));
+
+test("after Close, an in-flight upload keeps a pill that reopens the panel", withEvent(async (page) => {
+  await page.route(PUTS, async (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    await new Promise((r) => setTimeout(r, 4000));
+    await route.continue();
+  });
+  await page.getByLabel("Choose photos").setInputFiles([pic("i1.png", 71), pic("i2.png", 72)]);
+  await expect(page.getByText(/Uploading, \d+%/).first()).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("region", { name: "Uploads" })).toHaveCount(0);
+  const pill = page.getByRole("button", { name: "Uploading 2…" });
+  await expect(pill).toBeVisible();
+  await pill.click();
+  await expect(page.getByRole("region", { name: "Uploads" })).toBeVisible();
+  await expect(page.locator('li[data-status="done"]')).toHaveCount(2, { timeout: 30_000 });
+}));
+
+test("rows that failed while offline retry by themselves when the connection returns", withEvent(async (page) => {
+  // Offline fails fast here; the route makes it deterministic (a pooled keep-alive request can otherwise hang).
+  const API = "**/api/uploads/**";
+  await expect(page.getByLabel("Choose photos")).toBeAttached(); // the page must be fully loaded before the network goes
+  await page.route(API, (route) => route.abort("internetdisconnected"));
+  await page.context().setOffline(true);
+  await page.getByLabel("Choose photos").setInputFiles([pic("o1.png", 81), pic("o2.png", 82)]);
+  await expect(page.locator('li[data-status="failed"]')).toHaveCount(2, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "2 didn’t upload" })).toBeVisible();
+  await page.unroute(API);
+  await page.context().setOffline(false);
+  await expect(page.locator('li[data-status="done"]')).toHaveCount(2, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Upload finished" })).toBeVisible();
+}));
+
+test("a signed-out row is not retried when the connection returns", withEvent(async (page) => {
+  await page.route("**/api/uploads/prepare", (route) => route.fulfill({ status: 401, json: { error: "Sign in first" } }));
+  await page.getByLabel("Choose photos").setInputFiles(pic("so.png", 83));
+  await expect(page.locator('li[data-status="failed"]')).toHaveCount(1);
+  await page.unroute("**/api/uploads/prepare");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.waitForTimeout(1500);
+  await expect(page.locator('li[data-status="failed"]')).toHaveCount(1);
+  await expect(page.getByText("Failed, signed out")).toBeVisible();
+}));
+
+test("Retry all retries every failed row, and the heading and bar don't claim success", withEvent(async (page) => {
+  await page.route(PUTS, (route) => route.request().method() === "PUT" ? route.abort("failed") : route.continue());
+  await page.getByLabel("Choose photos").setInputFiles([pic("r1.png", 91), pic("r2.png", 92), pic("r3.png", 93)]);
+  await expect(page.locator('li[data-status="failed"]')).toHaveCount(3);
+  await expect(page.getByRole("heading", { name: "3 didn’t upload" })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Overall upload progress" })).toHaveAttribute("aria-valuenow", "0");
+  await page.unroute(PUTS);
+  await page.getByRole("button", { name: "Retry all" }).click();
+  await expect(page.locator('li[data-status="done"]')).toHaveCount(3, { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Retry all" })).toHaveCount(0);
+}));
+
+test("one failed row has Retry but no Retry all", withEvent(async (page) => {
+  await page.route(PUTS, (route) => route.request().method() === "PUT" ? route.abort("failed") : route.continue());
+  await page.getByLabel("Choose photos").setInputFiles(pic("one.png", 94));
+  await expect(page.getByRole("heading", { name: "1 didn’t upload" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry all" })).toHaveCount(0);
+}));
