@@ -50,26 +50,17 @@ async function Group({ params, searchParams }: {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/signin?next=${encodeURIComponent(`/groups/${id}`)}`);
 
-  const group = readOrThrow(await supabase.from("groups").select("id, name").eq("id", id).maybeSingle(), "group");
+  // Members can read invite_code under RLS ("groups: members read"; only insert/update are column-limited).
+  const [groupRes, membersRes, eventsRes] = await Promise.all([
+    supabase.from("groups").select("id, name, invite_code").eq("id", id).maybeSingle(),
+    supabase.from("group_members").select("user_id, role, profiles(display_name)").eq("group_id", id).order("joined_at"),
+    supabase.from("events").select("id, title, date").eq("group_id", id)
+      .order("date", { ascending: false }).order("created_at", { ascending: false }),
+  ]);
+  const group = readOrThrow(groupRes, "group");
   if (!group) notFound();
-  const membersRes = await supabase
-    .from("group_members")
-    .select("user_id, role, profiles(display_name)")
-    .eq("group_id", id)
-    .order("joined_at");
-
-  const eventsRes = await supabase
-    .from("events")
-    .select("id, title, date")
-    .eq("group_id", id)
-    .order("date", { ascending: false })
-    .order("created_at", { ascending: false });
-
   const list = readListOrThrow(membersRes, "members") as unknown as Member[];
   const hasEvents = readListOrThrow(eventsRes, "events").length > 0;
-  // Members can read invite_code under RLS ("groups: members read"; only insert/update are column-limited).
-  const invite = readOrThrow(await supabase.from("groups").select("invite_code").eq("id", id).maybeSingle(), "invite code");
-  if (!invite) notFound();
   const field = "h-12 w-full border-2 border-ink bg-white px-3 text-[19px] font-medium";
   const form = (
     <form action={createEvent.bind(null, id)} id="new-event" className="flex scroll-mt-4 flex-col gap-3">
@@ -120,7 +111,7 @@ async function Group({ params, searchParams }: {
             );
           })}
         </ul>
-        {invite?.invite_code && <CopyInviteLink code={invite.invite_code} />}
+        {group.invite_code && <CopyInviteLink code={group.invite_code} />}
       </section>
     </main>
     </GroupShell>

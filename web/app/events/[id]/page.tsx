@@ -206,18 +206,25 @@ async function Event({ params, searchParams }: {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${id}`)}`);
 
-  const event = readOrThrow(await supabase
-    .from("events").select("id, title, date, group_id, groups(name)").eq("id", id).maybeSingle(), "event");
+  // The event, its attendees, its uploaders and its photos don't depend on each other: read them together. The
+  // event check still comes first, so an event the user can't see is a 404 whatever the other reads returned.
+  const [eventRes, attendeesRes, uploadersRes, rowsRes] = await Promise.all([
+    supabase.from("events").select("id, title, date, group_id, groups(name)").eq("id", id).maybeSingle(),
+    supabase.from("event_attendees").select("user_id, profiles(display_name)").eq("event_id", id).order("created_at"),
+    supabase.from("photos").select("uploader_id, profiles(display_name)").eq("event_id", id),
+    supabase
+      .from("photos")
+      .select("id, status, thumb_key, original_filename, width, height, created_at, taken_at_local, uploader_id, profiles(display_name)")
+      .eq("event_id", id)
+      .neq("status", "duplicate")
+      .order("created_at", { ascending: false }),
+  ]);
+  const event = readOrThrow(eventRes, "event");
   if (!event) notFound();
-  const attendeesRes = await supabase
-    .from("event_attendees")
-    .select("user_id, profiles(display_name)")
-    .eq("event_id", id)
-    .order("created_at");
   const list = readListOrThrow(attendeesRes, "attendees") as unknown as Attendee[];
   const marked = list.some((a) => a.user_id === user.id);
   // Everyone with a photo here, in any status (duplicates included), plus everyone who marked themselves (ADR-0019).
-  const uploaders = readListOrThrow(await supabase.from("photos").select("uploader_id, profiles(display_name)").eq("event_id", id), "uploaders");
+  const uploaders = readListOrThrow(uploadersRes, "uploaders");
   const people = new Map<string, Person>();
   for (const u of uploaders as unknown as { uploader_id: string; profiles: { display_name: string | null } | null }[]) {
     people.set(u.uploader_id, { id: u.uploader_id, name: u.profiles?.display_name || "Someone" });
@@ -226,12 +233,6 @@ async function Event({ params, searchParams }: {
   const hasPhotos = uploaders.some((u) => u.uploader_id === user.id);
   const who = [...people.values()];
 
-  const rowsRes = await supabase
-    .from("photos")
-    .select("id, status, thumb_key, original_filename, width, height, created_at, taken_at_local, uploader_id, profiles(display_name)")
-    .eq("event_id", id)
-    .neq("status", "duplicate")
-    .order("created_at", { ascending: false });
   const rows = readListOrThrow(rowsRes, "photos");
   // "Stuck?" is measured from when processing started: the latest process_photo job per processing photo.
   const processingIds = rows.filter((p) => p.status === "processing").map((p) => p.id as string);

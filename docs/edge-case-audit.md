@@ -68,7 +68,7 @@ Owner's order: 1, 2, 3, 4, 5, 6, then the bug bash (1.8i), then 7, 8, 9. A serio
 
 ## Fix PR 9: Speed
 
-- [ ] **40.** Signed-in pages · Speed (item 7): No median check in `make smoke`; event page ~6 sequential round trips (`events/[id]/page.tsx:172-221`), group page 4; `getUser` in proxy, page and shell **Fix:** Median-of-N check in smoke.ts; `Promise.all` for independent reads
+- [x] **40.** Signed-in pages · Speed (item 7): No median check in `make smoke`; event page ~6 sequential round trips (`events/[id]/page.tsx:172-221`), group page 4; `getUser` in proxy, page and shell **Fix:** Median-of-N check in smoke.ts; `Promise.all` for independent reads Fixed in fix PR 9: `make smoke` times `/`, the group page and the event page (6 loads, first ignored, median over `SMOKE_SPEED_LIMIT_MS` fails); the event and group pages read in parallel, and the invite code comes with the first group read. `getUser` in proxy, page and shell is left as is.
 
 ## Already fixed before the audit
 

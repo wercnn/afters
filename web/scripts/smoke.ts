@@ -7,6 +7,7 @@ import { deflateSync } from "node:zlib";
 import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
+import { medianIgnoringFirst } from "../lib/median.ts";
 
 process.loadEnvFile(process.env.ENV_FILE ?? new URL("../../.env.production", import.meta.url).pathname);
 const env = (k: string) => {
@@ -19,6 +20,9 @@ if (!process.env.ENV_FILE && /127\.0\.0\.1|localhost/.test(env("SUPABASE_URL")))
   console.error("SUPABASE_URL points at local Supabase; run this through `make smoke`.");
   process.exit(2);
 }
+// Speed check (CLAUDE.md edge case 7): median full-page load, first load ignored, must stay under this.
+const SPEED_LIMIT_MS = Number(process.env.SMOKE_SPEED_LIMIT_MS) || 1000;
+const SPEED_LOADS = 6;
 const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SERVICE_ROLE_KEY"), { auth: { persistSession: false } });
 
 function step(name: string, ok: boolean, detail = "") {
@@ -122,6 +126,27 @@ async function main() {
     step("download link issued", (dl.status === 302 || dl.status === 307) && !!location, `HTTP ${dl.status}`);
     const got = Buffer.from(await (await fetch(location!)).arrayBuffer());
     step("downloaded original matches the upload", createHash("sha256").update(got).digest("hex") === sha256);
+
+    // Signed-in page speed. Reads the whole body, because the pages stream. Redirects are not followed, so a
+    // page that bounces would show as a fast failure: require 200.
+    const slow: string[] = [];
+    for (const path of ["/", `/groups/${groupId}`, `/events/${eventId}`]) {
+      const times: number[] = [];
+      for (let i = 0; i < SPEED_LOADS; i++) {
+        const t0 = performance.now();
+        const res = await api(path);
+        await res.arrayBuffer();
+        times.push(performance.now() - t0);
+        // "/" redirects a one-group user to its landing page; that is a normal answer, timed to the redirect.
+        if (res.status !== 200 && !(path === "/" && res.status >= 300 && res.status < 400)) {
+          step(`speed ${path} loads`, false, `HTTP ${res.status}`);
+        }
+      }
+      const median = Math.round(medianIgnoringFirst(times));
+      console.log(`${median <= SPEED_LIMIT_MS ? "ok  " : "FAIL"} speed ${path} median ${median} ms (limit ${SPEED_LIMIT_MS})`);
+      if (median > SPEED_LIMIT_MS) slow.push(path);
+    }
+    if (slow.length) throw new Error(`smoke failed at: speed (${slow.join(", ")} over ${SPEED_LIMIT_MS} ms)`);
     console.log("smoke passed");
   } finally {
     // Remove everything the test made: storage objects, jobs, the event (photos cascade) and the group.
