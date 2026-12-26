@@ -73,7 +73,12 @@ test("an impossible event date shows an error instead of throwing", async ({ pag
   await page.getByLabel("Date").evaluate((el: HTMLInputElement) => { el.type = "text"; el.value = "2026-13-45"; });
   await page.getByRole("button", { name: "Create event" }).click();
   await expect(page.getByText("Pick a valid date.")).toBeVisible();
-  await expect(page).toHaveURL(/error=date/);
+  // A real failed action: the banner clears from the URL but stays on screen; a reload shows none (1.8h).
+  await expect(page).not.toHaveURL(/error=/);
+  await expect(page.getByText("Pick a valid date.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "New event" })).toBeVisible();
+  await expect(page.getByText("Pick a valid date.")).toHaveCount(0);
 });
 
 test("double-clicking Create event makes exactly one event", async ({ page }) => {
@@ -122,7 +127,24 @@ test("double-clicking + I was there too makes exactly one attendance row; ?error
     // The action's own failure can't be forced from outside, so this opens the URL it redirects to.
     await page.goto(`/events/${eventId}?error=attendance`);
     await expect(page.getByRole("alert").filter({ hasText: "Couldn't update that just now. Please try again." })).toBeVisible();
+    // The banner clears from the URL (other params and the path are kept); a reload shows none (1.8h).
+    await expect(page).toHaveURL(new RegExp(`/events/${eventId}$`));
+    await page.reload();
+    await expect(page.getByRole("heading", { name: /./ }).first()).toBeVisible();
+    await expect(page.getByText("Couldn't update that just now.")).toHaveCount(0);
   } finally {
     await admin.from("events").delete().eq("id", eventId);
+  }
+});
+
+// 1.8h: an invalid id is a 404 (not the error page, which is for real read failures); the event banner clears from the URL.
+test("a non-uuid event or group id is the 404 page, not the error page", async ({ page }) => {
+  await signIn(page, `e2e-notuuid-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await finishProfile(page, "Una");
+  await joinRegulars(page);
+  for (const path of ["/events/not-a-uuid", "/groups/not-a-uuid"]) {
+    await page.goto(path);
+    await expect(page.getByText("This page could not be found.")).toBeVisible();
+    await expect(page.getByText("Couldn’t load this page just now.")).toHaveCount(0);
   }
 });

@@ -51,7 +51,11 @@ test("a new user starts a group, and / then goes straight into it", async ({ pag
     await page.getByLabel("Group name").fill("g".repeat(61));
     await page.getByRole("button", { name: "Start the group" }).click();
     await expect(page.locator("main").getByRole("alert")).toHaveText("Give the group a name of 1 to 60 characters.");
-    await expect(page).toHaveURL(/\?error=name$/);
+    // The banner clears itself from the URL (it stays on screen), so a reload doesn't show it again (1.8h).
+    await expect(page).not.toHaveURL(/error=/);
+    await expect(page.locator("main").getByRole("alert")).toHaveCount(1);
+    await page.reload();
+    await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
     await page.goto("/");
     await page.getByLabel("Group name").fill(groupName);
     // A double tap must not start two groups (the button is disabled while the first request runs).

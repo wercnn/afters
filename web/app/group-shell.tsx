@@ -1,5 +1,6 @@
 // Group shell: sidebar on desktop, top bar + slide-in menu on phone (ADR-0019). Loads as the
 // signed-in user, so RLS decides what is visible. Must be rendered inside <Suspense> (it reads cookies).
+import { readListOrThrow, readOrThrow } from "@/lib/read";
 import { supabaseForUser } from "@/lib/supabase-server";
 import { FilmStrip } from "@/components/film-strip";
 import { MobileNav, Sidebar, type NavEvent } from "./nav-menu";
@@ -24,18 +25,23 @@ export async function GroupShell({ groupId, currentEventId, children }: {
       .neq("photos.status", "duplicate")
       .order("date", { ascending: false }).order("created_at", { ascending: false }),
     supabase.from("group_members").select("user_id", { count: "exact", head: true }).eq("group_id", groupId),
-    user ? supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle() : Promise.resolve({ data: null }),
+    user ? supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
-  const navEvents: NavEvent[] = (events.data ?? []).map((e) => {
+  // A failed read is an error page, not an empty menu or a "Group" placeholder.
+  const groupRow = readOrThrow(group, "group");
+  const eventRows = readListOrThrow(events, "events");
+  if (members.error) throw new Error("members read failed", { cause: members.error });
+  const meRow = readOrThrow(me as { data: { display_name: string | null } | null; error: { code?: string; message: string } | null }, "profile");
+  const navEvents: NavEvent[] = eventRows.map((e) => {
     const n = (e.photos as unknown as { count: number }[] | null)?.[0]?.count ?? 0;
     return { id: e.id, title: e.title, subtitle: `${shortDate(e.date)}, ${n === 0 ? "No photos yet" : n === 1 ? "1 photo" : `${n} photos`}` };
   });
   const count = members.count ?? 0;
   const side = {
-    groupId, groupName: group.data?.name ?? "Group", events: navEvents, currentEventId,
+    groupId, groupName: groupRow?.name ?? "Group", events: navEvents, currentEventId,
     memberLabel: `${count} ${count === 1 ? "member" : "members"}`,
   };
-  const initials = ((me.data as { display_name: string | null } | null)?.display_name ?? "").trim().slice(0, 2) || "?";
+  const initials = (meRow?.display_name ?? "").trim().slice(0, 2) || "?";
 
   return (
     <div className="flex min-h-full flex-1 flex-col lg:flex-row">

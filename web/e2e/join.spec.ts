@@ -71,9 +71,13 @@ test("a signed-in user who never picked a name is sent to the name step, on load
 test("?error=join shows a clear message and the Join button stays usable", async ({ page }) => {
   await signIn(page, `e2e-join-err-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01%3Ferror=join");
   await finishProfile(page, "Eli");
-  await expect(page).toHaveURL(/\/join\/seedinvite01\?error=join$/);
   await expect(page.getByText("Couldn’t join just now. Please try again.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Join The Regulars" })).toBeEnabled();
+  // The banner clears itself from the URL (path kept), so a reload doesn't show it again (1.8h).
+  await expect(page).toHaveURL(/\/join\/seedinvite01$/);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Join The Regulars" })).toBeEnabled();
+  await expect(page.getByText("Couldn’t join just now. Please try again.")).toHaveCount(0);
 });
 
 // 1.8i: after Join, the newest event with photos opens, else the group page.

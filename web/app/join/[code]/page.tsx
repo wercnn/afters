@@ -1,5 +1,6 @@
 // Invite link: /join/<invite_code>. Non-members can't read groups (RLS), so the invite code is checked
 // with the service role, and the membership row is inserted by the server action below (ADR-0013).
+import { ErrorBanner } from "@/components/error-banner";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -78,7 +79,7 @@ async function Join({ params, searchParams }: {
       <div className="flex flex-1 flex-col gap-3 px-4 pb-6">
         <h1 className="text-[46px] leading-[1.05] font-bold">Join {group.name}</h1>
         <p className="text-ink-2">See everyone’s photos from your nights out, and add your own.</p>
-        {error === "join" && <p role="alert" className="text-red-text">Couldn’t join just now. Please try again.</p>}
+        {error === "join" && <ErrorBanner>Couldn’t join just now. Please try again.</ErrorBanner>}
         <div className="mt-auto">
           {user ? (
             <form action={joinGroup.bind(null, code)}>

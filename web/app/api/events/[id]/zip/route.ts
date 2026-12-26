@@ -1,7 +1,7 @@
 // Download all: the newest zip the worker built for the event (ADR-0018). As the user (RLS) so non-members
 // get nothing, then the latest build_zip job (any status) via the service role, which must be done; redirects to a 60 s presigned GET.
 // People tap this as a link, so every failure is a redirect to a page, never JSON: signed out -> sign-in,
-// anything else -> the event with ?error=download (or home if the event isn't visible).
+// anything else -> the event with ?error=download (or home if the event isn't visible; a failed read is not that).
 import { NextResponse } from "next/server";
 import { DOWNLOAD_EXPIRES_SECONDS, headObject, presignGet } from "@/lib/storage";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
@@ -13,7 +13,10 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return go(`/signin?next=${encodeURIComponent(`/events/${id}`)}`);
-  const { data: event } = await supabase.from("events").select("title").eq("id", id).maybeSingle();
+  const { data: event, error: eventError } = await supabase.from("events").select("title").eq("id", id).maybeSingle();
+  // A failed read is not "no such event": send them to the event with the message, home only for a real null
+  // (or an invalid id, Postgres 22P02).
+  if (eventError && eventError.code !== "22P02") { console.error("zip event read failed", eventError.message); return go(back); }
   if (!event) return go("/");
   try {
     const { data: jobs } = await supabaseAdmin().from("jobs").select("id, status")
