@@ -212,3 +212,18 @@ Each task has an acceptance check. A task is done only when its check passes. Ev
 
 ## Later (not now)
 Delete unclaimed faces after an event (ADR-0009, before a second group joins), Supabase Pro when real groups use it, proper queue, GPU worker, commercially licensed face model, push notifications.
+
+## Ideas from the owner (not scheduled yet)
+Game-like features for the friend group. Each one becomes a task with its own acceptance check once it's scheduled.
+
+- **Face-off voting ("who mogged who").** On a photo, someone picks two friends who appear in it. The page shows the photo, with the two faces cropped side by side underneath as **A** and **B**. The other members of the group vote, and the two friends shown can't vote on their own face-off. Results feed a scoreboard and/or the awards (M3), for example an all-time leaderboard per group, or "Mogger of the Night" per event.
+  - **Needs first:** faces (M2: detection, grouping, "That's me", so we know who is in a photo and where their face is) and the consent rules (`face_matching_consent`: only people who have opted in can be put in a face-off).
+  - **To decide when it's scheduled:**
+    - who may start a face-off (anyone, or only people in the photo);
+    - one vote per member, and whether votes are anonymous;
+    - whether people can opt out of face-offs, or hide one they're in;
+    - how results are ranked (simple win counts, or Elo-style);
+    - the data model (`faceoffs`, `faceoff_votes` with RLS so voters only see their group);
+    - keeping it friendly: no face-offs on photos someone hid from awards, and an easy way to delete one.
+- More ideas like this will be added here as the owner thinks of them.
+

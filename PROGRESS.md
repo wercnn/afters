@@ -64,3 +64,4 @@ process — Implementer self-checks its diff before the PR; docs-only PRs get on
 1.8h fix PR 5 — Retry and zip actions redirect to sign-in when signed out, retry/delete errors shown (retry rolls back), Retry buttons named per photo, Stuck?/Make a new zip/attendance double-click/already-deleted tested — PR #57
 1.8h fix PR 6 — Download links redirect instead of raw JSON (sign-in, or back to the event with a message; signed-out link does no lookup), stuck zip shows Try again after 10 min, auto-refresh pauses in hidden tabs, safe retry rollback — PR #58 — fix round: ADR-0018 not amended for the new stuck-zip rule; signed-out lookup leaked photo existence
 1.8h fix PR 6 docs — ADR-0018 amended (stuck zip after 10 min may be retried), checklist ticks for gaps 23/36/37 — PR #59
+ideas — Owner's face-off voting idea recorded in PLAN.md (not scheduled; needs faces and consent first) — PR #60
