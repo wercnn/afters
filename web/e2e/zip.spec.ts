@@ -85,7 +85,7 @@ test("Download all builds a zip with exactly the uploaded originals", async ({ p
     for (const f of files) await expect(page.getByRole("img", { name: f.name })).toBeVisible({ timeout: 60_000 });
 
     await page.getByRole("button", { name: "Download all" }).click();
-    const link = page.getByRole("link", { name: "Download all (zip)" });
+    const link = page.getByRole("link", { name: /^Save \d+ photos? \(zip\)$/ });
     await expect(link).toBeVisible({ timeout: 90_000 });
 
     const [download] = await Promise.all([page.waitForEvent("download"), link.click()]);
@@ -160,7 +160,7 @@ test("zip states: not while pending, failed shows Try again", async ({ page }) =
     }).select("id").single();
     expect(error).toBeNull();
     await page.reload();
-    await expect(page.getByRole("button", { name: "Making zip" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: /^Zipping \d+ photos?…$/ })).toBeDisabled();
     await expect(page.getByText("You can leave this page")).toBeVisible();
     for (const name of ["Download all", "Make a new zip", "Try again"]) {
       await expect(page.getByRole("button", { name })).toHaveCount(0);
@@ -196,7 +196,7 @@ test("zip states: not while pending, failed shows Try again", async ({ page }) =
       await page.unroute(`**/events/${eventId}*`, handler);
     }
 
-    // Ready: a done job with its zip object in storage. "Make a new zip" enqueues one new job and shows Making zip.
+    // Ready: a done job with its zip object in storage. "Make a new zip" enqueues one new job and shows Zipping.
     await admin.from("jobs").delete().eq("type", "build_zip").eq("payload->>event_id", eventId);
     const { data: done } = await admin.from("jobs").insert({ type: "build_zip", status: "done", payload: { event_id: eventId } })
       .select("id").single();
@@ -206,12 +206,12 @@ test("zip states: not while pending, failed shows Try again", async ({ page }) =
     });
     await s3.send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: `events/${eventId}/zips/${done!.id}.zip`, Body: Buffer.from("zip") }));
     await page.reload();
-    await expect(page.getByRole("link", { name: "Download all (zip)" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Save \d+ photos? \(zip\)$/ })).toBeVisible();
     expect(await zipJobs()).toHaveLength(1);
     await page.getByRole("button", { name: "Make a new zip" }).click();
     await parkNewJob(2);
     // The redirect shows the new state straight away; the next refresh is 3 s later.
-    await expect(page.getByRole("button", { name: "Making zip" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: /^Zipping \d+ photos?…$/ })).toBeDisabled();
   } finally {
     await cleanup(admin, eventId);
   }
@@ -243,12 +243,12 @@ test("a zip stuck for over 10 minutes shows Taking a while and can be retried; r
     await page.reload();
     await expect(page.getByRole("img", { name: "only.png" })).toBeVisible({ timeout: 60_000 });
 
-    // Fresh pending job: Making zip, and the page refreshes by itself every 3 s.
+    // Fresh pending job: Zipping, and the page refreshes by itself every 3 s.
     const hourOut = new Date(Date.now() + 3600_000).toISOString();
     const { data: fresh } = await admin.from("jobs").insert({ type: "build_zip", payload: { event_id: eventId }, run_after: hourOut })
       .select("id").single();
     await page.reload();
-    await expect(page.getByRole("button", { name: "Making zip" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: /^Zipping \d+ photos?…$/ })).toBeDisabled();
     const refreshes: string[] = [];
     page.on("request", (r) => { if (r.method() === "GET" && r.url().includes("_rsc=")) refreshes.push(r.url()); });
     await expect.poll(() => refreshes.length, { timeout: 10_000 }).toBeGreaterThan(0);
@@ -277,20 +277,20 @@ test("a zip stuck for over 10 minutes shows Taking a while and can be retried; r
     expect(error).toBeNull();
     await page.reload();
     await expect(page.getByText("Taking a while")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Making zip" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Zipping \d+ photos?…$/ })).toHaveCount(0);
     expect(await zipJobs()).toHaveLength(1);
     await page.getByRole("button", { name: "Try again" }).click();
-    await expect(page.getByRole("button", { name: "Making zip" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: /^Zipping \d+ photos?…$/ })).toBeDisabled();
     await expect.poll(async () => (await zipJobs()).length).toBe(2);
     expect((await zipJobs())[1].id).toBeGreaterThan(old!.id);
     await pushOut();
 
     // The new job is fresh, so the page is no longer stuck and nothing more was enqueued. The real worker may
     // already have finished that job (it can claim it before pushOut parks it), so the page shows either
-    // "Making zip" or a ready zip; both mean the retry worked. (Loosened in 1.8i fixes B: see the PR.)
+    // "Zipping" or a ready zip; both mean the retry worked. (Loosened in 1.8i fixes B: see the PR.)
     await page.reload();
     await expect(page.getByText("Taking a while")).toBeHidden();
-    await expect(page.getByRole("button", { name: "Making zip" }).or(page.getByRole("button", { name: "Make a new zip" }))).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Zipping \d+ photos?…$/ }).or(page.getByRole("button", { name: "Make a new zip" }))).toBeVisible();
     expect(await zipJobs()).toHaveLength(2);
   } finally {
     await cleanup(admin, eventId);
@@ -324,7 +324,7 @@ test("a zip made before newer photos says how many are missing, and Make a new z
     await page.reload();
     await expect(page.getByRole("img", { name: "a.png" })).toBeVisible({ timeout: 60_000 });
     await page.getByRole("button", { name: "Download all" }).click();
-    await expect(page.getByRole("link", { name: "Download all (zip)" })).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByRole("link", { name: /^Save \d+ photos? \(zip\)$/ })).toBeVisible({ timeout: 90_000 });
     // Fresh zip: nothing is missing, and Upload stays the main button.
     await expect(page.getByText(/This zip is missing/)).toHaveCount(0);
 
@@ -338,13 +338,13 @@ test("a zip made before newer photos says how many are missing, and Make a new z
 
     await expect(page.getByText("This zip is missing 2 newer photos.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Make a new zip" })).toHaveClass(/btn-primary/);
-    await expect(page.getByRole("link", { name: "Download all (zip)" })).not.toHaveClass(/btn-primary/);
+    await expect(page.getByRole("link", { name: /^Save \d+ photos? \(zip\)$/ })).not.toHaveClass(/btn-primary/);
     expect(await zipJobs()).toHaveLength(1); // nothing was rebuilt on its own
 
     await page.getByRole("button", { name: "Make a new zip" }).click();
     await expect.poll(async () => (await zipJobs()).length).toBe(2);
     // The worker builds it; the page then shows nothing missing.
-    await expect(page.getByRole("link", { name: "Download all (zip)" })).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByRole("link", { name: /^Save \d+ photos? \(zip\)$/ })).toBeVisible({ timeout: 90_000 });
     await expect(page.getByText(/This zip is missing/)).toHaveCount(0);
   } finally {
     await cleanup(admin, eventId);
@@ -394,7 +394,7 @@ test("phone action bar: no button text wraps in any zip state", async ({ page })
     const { data: ready } = await admin.from("jobs").insert({ type: "build_zip", status: "done", payload: { event_id: eventId } }).select("id").single();
     await s3.send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: `events/${eventId}/zips/${ready!.id}.zip`, Body: Buffer.from("zip") }));
     await page.reload();
-    await expect(page.getByRole("link", { name: "Download all (zip)" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Save \d+ photos? \(zip\)$/ })).toBeVisible();
     await expect(page.getByText(/This zip is missing/)).toHaveCount(0);
     await fits();
 
@@ -462,8 +462,12 @@ test("Select 2 of 3 photos: the selection zip holds exactly those 2; Cancel and 
     await page.getByRole("button", { name: "Download 2 photos" }).click();
     await expect(page).toHaveURL(/\?selection=\d+$/);
     await expect(page.getByTestId("selection-bar")).toBeHidden(); // leaving Select mode after the request
-    const link = page.getByRole("link", { name: "Download 2 photos (zip)" });
+    // The state is in the one download button (1.8o), not in a grey box at the top.
+    const link = page.getByRole("link", { name: "Save 2 photos (zip)" });
     await expect(link).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByTestId("event-actions").getByText(/^Made \d\d:\d\d · original photos$/)).toBeVisible();
+    await expect(page.getByText(/Your 2 photos are ready/)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Download all/ })).toHaveCount(0); // the button now shows the selection
 
     const [download] = await Promise.all([page.waitForEvent("download"), link.click()]);
     expect(download.suggestedFilename()).toMatch(/\(2 photos\)\.zip$/);
@@ -477,8 +481,10 @@ test("Select 2 of 3 photos: the selection zip holds exactly those 2; Cancel and 
     }
 
     // "Download all" is untouched: no event zip was made, and the selection is never served as one.
-    await expect(page.getByRole("button", { name: "Download all" })).toBeVisible();
     const jobId = new URL(page.url()).searchParams.get("selection")!;
+    await page.getByRole("link", { name: "Choose again" }).click();
+    await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+    await expect(page.getByRole("button", { name: "Download all 3 photos" })).toBeVisible();
     // Another member can't fetch this person's selection zip, even with the job id.
     const other = await browser.newContext();
     const otherPage = await other.newPage();
@@ -490,14 +496,14 @@ test("Select 2 of 3 photos: the selection zip holds exactly those 2; Cancel and 
     expect(theirs.headers().location).toContain(`/events/${eventId}?error=download`);
     await otherPage.goto(`/events/${eventId}?selection=${jobId}`);
     await expect(otherPage.getByRole("heading", { name: /Select night/ })).toBeVisible(); // the page has rendered
-    await expect(otherPage.getByText(/Your 2 photos are ready/)).toHaveCount(0);
+    await expect(otherPage.getByRole("link", { name: /^Save \d+ photos? \(zip\)$/ })).toHaveCount(0); // not their zip
     await other.close();
   } finally {
     await cleanup(admin, eventId);
   }
 });
 
-test("person albums: filter by uploader, frame numbers stay, Download these, reload, invalid by", async ({ page, browser }) => {
+test("person albums: filter by uploader, frame numbers stay, one download button per person, reload, invalid by", async ({ page, browser }) => {
   test.setTimeout(240_000);
   const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
   await admin.storage.createBucket(process.env.S3_BUCKET!);
@@ -536,38 +542,40 @@ test("person albums: filter by uploader, frame numbers stay, Download these, rel
     const bobFrame = await frame("bob1.png").getAttribute("data-frame-number");
     expect(bobFrame).toBe("3"); // uploaded last, so frame 3 of the event
 
-    const filter = page.getByRole("navigation", { name: "Whose photos" });
-    await expect(filter.getByRole("link", { name: "Everyone" })).toHaveAttribute("aria-current", "true");
-    await expect(page.getByRole("button", { name: /Download these/ })).toHaveCount(0); // not for Everyone
+    const filter = page.getByRole("group", { name: "Photos by" });
+    await expect(filter.getByRole("link", { name: "Everyone, 3 photos" })).toHaveAttribute("aria-current", "true");
+    await expect(page.getByRole("button", { name: "Download all 3 photos" })).toBeVisible(); // Everyone: the event zip
 
     // Bob's album: only Bob's photo, still frame 3. Survives a reload.
-    await filter.getByRole("link", { name: "Bob" }).click();
+    await filter.getByRole("link", { name: "Bob, 1 photo" }).click();
+    await expect(page.getByRole("button", { name: "Download Bob’s 1 photo" })).toBeVisible();
     await expect(page).toHaveURL(/\?by=[0-9a-f-]{36}$/);
     await expect(page.getByRole("img")).toHaveCount(1);
     await expect(page.getByRole("img", { name: /bob1\.png/ })).toBeVisible();
     await expect(frame("bob1.png")).toHaveAttribute("data-frame-number", "3");
     await page.reload();
     await expect(page.getByRole("img")).toHaveCount(1);
-    await expect(filter.getByRole("link", { name: "Bob" })).toHaveAttribute("aria-current", "true");
+    await expect(filter.getByRole("link", { name: "Bob, 1 photo" })).toHaveAttribute("aria-current", "true");
 
     // Mine: only Ann's two, frames 1 and 2.
-    await filter.getByRole("link", { name: "Mine" }).click();
+    await filter.getByRole("link", { name: "Ann (you), 2 photos" }).click();
     await expect(page).toHaveURL(/\?by=me$/);
     await expect(page.getByRole("img", { name: /ann/ })).toHaveCount(2);
     await expect(page.getByRole("img", { name: /bob1/ })).toHaveCount(0);
-    await expect(filter.getByRole("link", { name: "Mine" })).toHaveAttribute("aria-current", "true");
+    await expect(filter.getByRole("link", { name: "Ann (you), 2 photos" })).toHaveAttribute("aria-current", "true");
     expect([await frame("ann1.png").getAttribute("data-frame-number"), await frame("ann2.png").getAttribute("data-frame-number")].sort()).toEqual(["1", "2"]);
     await page.goBack();
     await expect(page).toHaveURL(/\?by=[0-9a-f-]{36}$/);
     await expect(page.getByRole("img", { name: /bob1\.png/ })).toBeVisible();
     await page.goForward();
 
-    // Download these: exactly Ann's two, and the filter stays on the redirect.
-    await page.getByRole("button", { name: "Download these (2)" }).click();
+    // The one download button reads "Download your 2 photos": exactly Ann's two, and the filter stays on the redirect.
+    await page.getByRole("button", { name: "Download your 2 photos" }).click();
     await expect(page).toHaveURL(/\?by=me&selection=\d+$/);
     await expect(page.getByRole("img", { name: /ann/ })).toHaveCount(2);
-    const link = page.getByRole("link", { name: "Download 2 photos (zip)" });
+    const link = page.getByRole("link", { name: "Save 2 photos (zip)" });
     await expect(link).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByTestId("event-actions").getByText(/^Made \d\d:\d\d · original photos$/)).toBeVisible();
     const [download] = await Promise.all([page.waitForEvent("download"), link.click()]);
     const dir = await mkdtemp(join(tmpdir(), "afters-album-"));
     const zipPath = join(dir, "album.zip");
@@ -579,7 +587,7 @@ test("person albums: filter by uploader, frame numbers stay, Download these, rel
     for (const by of ["nonsense", "33333333-3333-3333-3333-333333333333"]) {
       await page.goto(`/events/${eventId}?by=${by}`);
       await expect(page.getByRole("img")).toHaveCount(3);
-      await expect(filter.getByRole("link", { name: "Everyone" })).toHaveAttribute("aria-current", "true");
+      await expect(filter.getByRole("link", { name: "Everyone, 3 photos" })).toHaveAttribute("aria-current", "true");
     }
   } finally {
     await other.close();

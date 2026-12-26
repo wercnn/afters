@@ -17,17 +17,22 @@ test("create an event, mark attendance, unmark, and see the event on the group p
 
   await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
-  const attendees = page.getByRole("region", { name: "Who was there" });
-  await expect(attendees).toHaveCount(0); // nobody yet: no region
+  // The camera-date stamp spells the month (1.8od); the long date stays for screen readers.
+  await expect(page.locator("time span[aria-hidden]").first()).toHaveText("20 DEC ’26");
+  await expect(page.locator("time .sr-only")).toHaveText("20 December 2026");
+  // "Photos by" (1.8o) is the one row of people: nobody yet, so only Everyone.
+  const attendees = page.getByRole("group", { name: "Photos by" });
+  const nobody = attendees.getByRole("button", { name: /was there, no photos/ });
+  await expect(nobody).toHaveCount(0);
 
   await expect(page.getByRole("button", { name: "+ I was there too" })).toBeVisible();
   await page.getByRole("button", { name: "+ I was there too" }).click();
   await expect(page.getByRole("button", { name: "I wasn't there" })).toBeVisible();
-  await expect(attendees).toContainText("Sam");
+  await expect(nobody).toHaveAccessibleName("Sam was there, no photos"); // marked, no photos: a dashed square
 
   await page.getByRole("button", { name: "I wasn't there" }).click();
   await expect(page.getByRole("button", { name: "+ I was there too" })).toBeVisible();
-  await expect(attendees).toHaveCount(0);
+  await expect(nobody).toHaveCount(0);
 
   // The shell has no group link; "New event" lands on the group page, whose sidebar lists the group's events.
   await page.getByRole("link", { name: "New event" }).click();

@@ -78,7 +78,7 @@ test("uploader deletes a photo: row, original, thumbnail and zips go; its duplic
     await expect(page.getByRole("img", { name: "second.png" })).toBeHidden();
 
     await page.getByRole("button", { name: "Download all" }).click();
-    await expect(page.getByRole("link", { name: "Download all (zip)" })).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByRole("link", { name: /^Save \d+ photos? \(zip\)$/ })).toBeVisible({ timeout: 90_000 });
     expect((await zipKeys(eventId)).length).toBeGreaterThan(0);
 
     // A second member sees the photo but no Delete button, and RLS refuses their delete (0 rows).

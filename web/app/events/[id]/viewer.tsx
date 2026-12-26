@@ -71,13 +71,13 @@ export function Viewer({ photos, index, eventTitle, currentUserId, isOwner, dele
   const whose = mine ? "" : `${photo.uploaderName}’s `;
   return (
     <div ref={box} role="dialog" aria-modal="true" aria-label={`Photo viewer, ${eventTitle}`} className="pt-safe px-safe fixed inset-0 z-10 flex flex-col bg-ink text-white">
-      <div className="flex items-center justify-between px-3 py-2">
+      <div className="flex items-center justify-between px-3 py-2 short:absolute short:inset-x-0 short:top-0 short:z-[1] short:bg-ink/60 short:px-[calc(12px+env(safe-area-inset-left,0px))]">
         <p className="text-frame-no">{index + 1} of {photos.length}</p>
         <button data-autofocus type="button" aria-label="Close" onClick={close} className={iconBtn}>
           <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 5l14 14M19 5L5 19" /></svg>
         </button>
       </div>
-      <SprocketRow />
+      <div className="short:hidden"><SprocketRow /></div>
       <div
         className="relative flex min-h-0 flex-1 touch-pan-y items-center justify-center px-3"
         onPointerDown={(e) => { start.current = { x: e.clientX, y: e.clientY }; }}
@@ -96,8 +96,8 @@ export function Viewer({ photos, index, eventTitle, currentUserId, isOwner, dele
           </button>
         )}
       </div>
-      <SprocketRow />
-      <div className="flex flex-col gap-3 px-3 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] lg:flex-row lg:items-center lg:justify-between">
+      <div className="short:hidden"><SprocketRow /></div>
+      <div className="flex flex-col gap-3 px-3 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))] lg:flex-row lg:items-center lg:justify-between short:absolute short:inset-x-0 short:bottom-0 short:z-[1] short:flex-row short:items-center short:justify-between short:bg-ink/60 short:py-2 short:px-[calc(12px+env(safe-area-inset-left,0px))]">
         <p className="text-[19px] font-semibold">
           Uploaded by {mine ? "you" : photo.uploaderName}
           {time && <span className="hidden lg:inline">, {eventTitle}, taken at {time}</span>}

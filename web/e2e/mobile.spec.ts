@@ -73,14 +73,14 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
 
   try {
     await expect(page.locator("header").getByText("No photos yet")).toBeVisible();
-    const who = page.getByRole("region", { name: "Who was there" });
+    const who = page.getByRole("group", { name: "Photos by" });
     await expect(page.getByRole("button", { name: "+ I was there too" })).toBeVisible();
-    await expect(who).toHaveCount(0);
+    await expect(who.getByRole("button", { name: /was there, no photos/ })).toHaveCount(0);
 
-    // One upload: Mia is in Who was there without marking, and neither attendance link is offered.
+    // One upload: Mia is in the Photos by row without marking, and neither attendance link is offered.
     await page.getByLabel("Choose photos").setInputFiles([{ name: "one.png", mimeType: "image/png", buffer: png(240, 40, 80) }]);
     await expect(page.locator("header").getByText("1 photo from 1 person")).toBeVisible({ timeout: 60_000 });
-    await expect(who).toContainText("Mia");
+    await expect(who.getByRole("link", { name: "Mia (you), 1 photo" })).toBeVisible();
     await expect(page.getByRole("button", { name: "+ I was there too" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "I wasn't there" })).toHaveCount(0);
 

@@ -41,7 +41,7 @@ test("a signed-out reload of an event with ?by= keeps the filter through sign-in
   expect(new URL(page.url()).searchParams.get("next")).toBe(`/events/${eventId}?by=${longId}`);
   await signIn(page, email, `/signin?next=${encodeURIComponent(`/events/${eventId}?by=${longId}`)}`);
   await expect(page).toHaveURL(new RegExp(`/events/${eventId}\\?by=${longId}$`));
-  await expect(page.getByRole("navigation", { name: "Whose photos" }).getByRole("link", { name: LONG })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("group", { name: "Photos by" }).getByRole("link", { name: new RegExp(`^${LONG}`) })).toHaveAttribute("aria-current", "true");
 });
 
 test("a long name with no spaces never scrolls the page sideways at 390 px", async ({ page }) => {
@@ -49,12 +49,18 @@ test("a long name with no spaces never scrolls the page sideways at 390 px", asy
   const { eventId, longId } = await setup(page);
   for (const path of [`/events/${eventId}`, `/events/${eventId}?by=${longId}`]) {
     await page.goto(path);
-    await expect(page.getByRole("navigation", { name: "Whose photos" })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Photos by" })).toBeVisible();
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(over, path).toBeLessThanOrEqual(0);
-    // The page may hide sideways overflow, so also check the name itself stays inside the window.
-    const box = (await page.getByRole("navigation", { name: "Whose photos" }).getByRole("link", { name: /^WWW/ }).boundingBox())!;
-    expect(box.x + box.width, path).toBeLessThanOrEqual(390);
+    // The page may hide sideways overflow, so also check the row and the download button stay inside the window.
+    const row = (await page.getByRole("group", { name: "Photos by" }).boundingBox())!;
+    expect(row.x + row.width, path).toBeLessThanOrEqual(390);
+    if (path.includes("by=")) {
+      const button = page.getByRole("button", { name: new RegExp(`^Download ${LONG}’s 1 photo$`) });
+      await expect(button).toBeVisible();
+      const box = (await button.boundingBox())!;
+      expect(box.x + box.width, path).toBeLessThanOrEqual(390);
+    }
   }
 });
 
@@ -64,6 +70,6 @@ test("someone whose photos are all duplicates gets a line, not a blank album", a
   await expect(page.getByText("All of Dana’s photos here are duplicates of others.")).toBeVisible();
   await expect(page.getByText("Nobody’s developed this one")).toHaveCount(0);
   // Everyone still shows the other photo, and the line is gone.
-  await page.getByRole("navigation", { name: "Whose photos" }).getByRole("link", { name: "Everyone" }).click();
+  await page.getByRole("group", { name: "Photos by" }).getByRole("link", { name: /^Everyone/ }).click();
   await expect(page.getByText(/duplicates of others/)).toHaveCount(0);
 });
