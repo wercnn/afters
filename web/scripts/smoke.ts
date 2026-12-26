@@ -138,7 +138,10 @@ async function main() {
         await res.arrayBuffer();
         times.push(performance.now() - t0);
         // "/" redirects a one-group user to its landing page; that is a normal answer, timed to the redirect.
-        if (res.status !== 200 && !(path === "/" && res.status >= 300 && res.status < 400)) {
+        // A redirect to /signin means the session was not accepted, so it does not count as a fast load.
+        const redirectsToSignin = (res.headers.get("location") ?? "").includes("/signin");
+        const okRedirect = path === "/" && res.status >= 300 && res.status < 400 && !redirectsToSignin;
+        if (res.status !== 200 && !okRedirect) {
           step(`speed ${path} loads`, false, `HTTP ${res.status}`);
         }
       }

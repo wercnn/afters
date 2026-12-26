@@ -103,7 +103,7 @@ Stage 1 (ADR-0020): the site is on `https://afters-beta.vercel.app` (Vercel, roo
 - `make signin-code` prints a 6-digit code for the owner in stage 1. On the sign-in page, tap "I already have a code" (no email is sent), then run it and type the code.
 
 ## CI
-`.github/workflows/ci.yml` runs one job, `test`, on every PR and on every push to main. It starts Supabase (local S3 included), writes `.env` with `scripts/make-env.sh`, then runs `make install` and `make test`.
+`.github/workflows/ci.yml` runs one job, `test`, on every PR and on every push to main. It starts Supabase (local S3 included), writes `.env` with `scripts/make-env.sh`, then runs `make install` and `make test`. To keep it fast (task 1.8j): in CI (`CI` set) Playwright runs the app as a production build (`npm run build && npm run start`) instead of the dev server, which compiles each route on first hit; locally it still uses `npm run dev`. The Playwright browsers in `~/.cache/ms-playwright` are cached on the hash of `web/package-lock.json`. A `supabase stop --no-backup` runs before the start, because the start twice failed with port 54322 in use. Not done: caching the Supabase images (no simple, reliable way on hosted runners), and raising Playwright workers (several specs share the seed group).
 
 ## Development workflow
 Each task gets one PR. Sonnet implements most tasks, and Opus orchestrates and implements `{opus}` tasks (ADR-0005). Opus reviews risky PRs and Sonnet reviews the rest (ADR-0010). See CLAUDE.md.
