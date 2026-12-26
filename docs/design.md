@@ -75,18 +75,18 @@ Used in the photo grid, the empty event, invite and sign-in pages, and the viewe
 
 **Phone and tablet:** a 56 px top bar (menu button, group name, your initials), and nothing else. The event chips row was removed by owner choice, so the menu is the only event list on phone (New event, events, members, Invite friends). The menu button slides in the same sidebar, 312 px wide, over a dark overlay. It closes with its button, Escape or a tap outside, and focus returns to the menu button.
 
-**Pinned bar (phone):** "Upload photos" and "Download all" side by side at the bottom, above the safe area (`env(safe-area-inset-bottom)`). The page needs enough bottom padding that the last photos aren't hidden behind it.
+**Pinned bar (phone):** "Upload photos" and the one download button (see "Download button") side by side at the bottom, above the safe area (`env(safe-area-inset-bottom)`). The page needs enough bottom padding that the last photos aren't hidden behind it.
 
 ### Loading (1.8l)
-While a page loads, its Suspense fallback is a placeholder that sits exactly where the loaded page will: the same sidebar (group name, New event, event rows, footer) or 56 px top bar, and in the content area the same title size, meta rows, action bar, Select row, `FilmStrip` blank frames, form fields or member rows. It is built from the real components and from the class strings in `web/lib/layout.ts` (shared with the real pages), with every bar one line high (`1lh`) in the text it stands in for, so the two can't drift apart. It has no text, is `aria-hidden`, and the content area has `aria-busy="true"`. It is static (no animation). It guesses the common case (several uploaders, so the "Whose photos" row is shown; an event that already has photos); a page that differs shifts a little when it loads. `web/e2e/loading.spec.ts` compares the placeholder with the loaded page (sidebar or top bar, title, first frame) to within 8 px.
+While a page loads, its Suspense fallback is a placeholder that sits exactly where the loaded page will: the same sidebar (group name, New event, event rows, footer) or 56 px top bar, and in the content area the same title size, meta rows, action bar, Select row, `FilmStrip` blank frames, form fields or member rows. It is built from the real components and from the class strings in `web/lib/layout.ts` (shared with the real pages), with every bar one line high (`1lh`) in the text it stands in for, so the two can't drift apart. It has no text, is `aria-hidden`, and the content area has `aria-busy="true"`. It is static (no animation). It guesses the common case (several uploaders, so the "Photos by" row is shown; an event that already has photos); a page that differs shifts a little when it loads. `web/e2e/loading.spec.ts` compares the placeholder with the loaded page (sidebar or top bar, title, first frame) to within 8 px.
 
 ## Event page
 1. Title.
 2. Date stamp (`26 11 ’26`) in `stamp` on `ink`, then "48 photos from 5 people". Give the stamp a readable date for screen readers.
-3. Who was there: square initials, first two letters, full name as the accessible label. Show at most 5 on phone, then "+3". People appear here if they uploaded a photo **or** marked themselves as there.
-4. A quiet text link, "+ I was there too", only for someone who has no photos here and hasn't marked themselves. If they marked themselves, offer "I wasn't there" in the same quiet style. There is no big attendance button.
-5. "Upload photos" and "Download all".
-6. The grid.
+3. "Photos by" (1.8o): one row of 44 px squares, the people and the filter in one (see "Person albums"). There is no separate "Who was there" row.
+4. At the end of that row, a quiet text link, "+ I was there too", only for someone who has no photos here and hasn't marked themselves. If they marked themselves, "I wasn't there" in the same quiet style. There is no big attendance button.
+5. "Upload photos" and the one download button.
+6. The grid. The page's one flex gap is the only space between the header and the "Select" row.
 
 ### Photo states
 | State | What to show |
@@ -103,14 +103,18 @@ Full screen on phone, a 400 px panel at the bottom right on desktop. Overall pro
 ### Photo viewer
 Black page, photo as large as fits without cropping, sprocket holes above and below. Shows its position ("9 of 48"), who uploaded it and the time taken if known. "Download original" is the white button. "Delete photo" appears only on your own photos and becomes "Really delete?" with "Keep it" beside it. Left and right arrow keys work, and on a phone a horizontal swipe of 50 px or more moves between photos. Back and Escape close it. Focus moves to "Really delete?" when it appears and back to "Delete photo" after Keep it.
 
-### Download all
-Ready → "Making zip" (disabled, "You can leave this page") → "Download all (zip)" → on failure, "The zip didn’t finish. Your photos are fine." with "Try again".
+### Download button (1.8o)
+One button, always in the same place (phone bottom bar, desktop header), that says what you will get and follows what is shown:
+- Everyone: "Download all N photos" → "Zipping N photos…" (disabled, "You can leave this page.") → "Save N photos (zip)" with the line "Made 14:05 · original photos" (the user's own local time) and a quiet "Make a new zip". Stale: "This zip is missing N newer photos." with "Make a new zip" as the main button. Failed: "The zip didn’t finish. Your photos are fine." with "Try again".
+- A person selected: "Download Mia’s N photos" / "Download your N photos". Over 500: a disabled "Too many to zip at once (500 max). Use Select."
+- After a person or Select download the same area shows that zip: "Zipping N photos…", "Save N photos (zip)" + "Made HH:MM", or "Couldn’t zip those photos." / "Those photos aren’t available any more." / "That download has expired.", each with "Choose again" (back to the button for what is shown). A zip made for Everyone isn't shown while looking at a person; switch back and it is there.
+- There is no grey note box at the top and no separate "Download these" link. In Select mode the bottom selection bar keeps its own "Download N photos".
 
 ### Select photos
 "Select" sits above the grid as a quiet text button. In Select mode a ticked photo gets a pen-red frame and a filled tick in its top-right corner; an unticked one shows an empty ring. The bar at the bottom covers the action bar while selecting: "N selected", **Download N photos** (primary) and Cancel.
 
 ### Person albums
-Under the header, a row of quiet text links: Everyone, Mine, then each other uploader by name. The current one is bold and underlined; the rest are `ink-2`. Each is a 44 px tap target and the row wraps on a phone. Only shown when someone else has photos. In a person's album, "Download these (N)" sits on the left of the row that holds "Select", in the same quiet bold underlined style.
+"Photos by" (1.8o, owner's pick 3A): a label, then 44 px square buttons with a 2 px ink border: "Everyone N", then one per person (their initials and photo count, the full name as `title` and accessible label, "(you)" for the signed-in user, who comes first). The selected one is filled ink with its count in the `stamp` colour (`aria-current`). Each is a link to `?by=…`. Someone who marked "I was there" but has no photos gets a dashed square with 0 that does nothing (`aria-disabled`, "<name> was there, no photos"). The row wraps on a phone, and "+ I was there too" ends it.
 
 ## Words
 - Plain, short and a bit dry. Sentence case. Say what happened and what to do next.

@@ -65,7 +65,11 @@ export function EventSkeleton() {
                 <div className="h-9 w-28 bg-table-2" />
                 <div className="h-6 w-40 bg-table-2" />
               </div>
-              <div className="h-11 w-48 bg-table-2" />
+              {/* The "Photos by" row: on a phone it usually wraps to two lines (3+ people and "I was there"). */}
+              <div className="flex flex-col gap-2 lg:block">
+                <div className="h-11 w-48 bg-table-2" />
+                <div className="h-11 w-32 bg-table-2 lg:hidden" />
+              </div>
             </div>
             <div className={EVENT_ACTIONS_BAR}>
               <div className="btn min-w-0 flex-1 bg-table-2 lg:w-44 lg:flex-none" />
@@ -73,10 +77,6 @@ export function EventSkeleton() {
             </div>
           </div>
         </header>
-        {/* Most events have several uploaders, so the "Whose photos" row is there; it is one 44 px row. */}
-        <div aria-hidden="true" className="flex min-h-11 items-center"><div className="h-5 w-56 bg-table-2" /></div>
-        {/* The real page has the (empty) upload panel here, which takes one flex gap. */}
-        <div />
         <div aria-hidden="true">
           <div className={SELECT_ROW} />
           <FilmStrip blank={12} />

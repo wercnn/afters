@@ -37,6 +37,8 @@ describe("selectionState", () => {
     expect(selectionState(job("running"), false, now).state).toBe("preparing");
     expect(selectionState(job("failed"), false, now).state).toBe("failed");
     expect(selectionState(job("done"), true, now).state).toBe("ready");
+    // A ready zip says when it was made (the job's last update), for the "Made 14:05" line.
+    expect(selectionState({ ...job("done"), updated_at: "2026-12-26T11:59:00Z" }, true, now)).toMatchObject({ state: "ready", at: "2026-12-26T11:59:00Z" });
     expect(selectionState(job("done"), false, now).state).toBe("empty");
   });
   it("expires after the keep time, whatever the status", () => {

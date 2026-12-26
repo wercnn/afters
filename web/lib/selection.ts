@@ -24,11 +24,11 @@ export const selectionKey = (eventId: string, jobId: number) => `events/${eventI
 
 export type SelectionState =
   | { state: "preparing" | "failed" | "empty" | "expired"; jobId: number; count: number }
-  | { state: "ready"; jobId: number; count: number };
+  | { state: "ready"; jobId: number; count: number; at: string };
 
 /** What the page says about a selection job. `stored` is whether its zip exists in storage. */
 export function selectionState(
-  job: { id: number; status: string; created_at: string; payload: unknown },
+  job: { id: number; status: string; created_at: string; updated_at?: string; payload: unknown },
   stored: boolean,
   now: number,
 ): SelectionState {
@@ -38,7 +38,7 @@ export function selectionState(
   if (job.status === "queued" || job.status === "running") return { ...base, state: "preparing" };
   if (job.status === "failed") return { ...base, state: "failed" };
   // Done but nothing stored: none of the photos qualified, or one was deleted since (that clears zips/).
-  return { ...base, state: stored ? "ready" : "empty" };
+  return stored ? { ...base, state: "ready", at: job.updated_at ?? job.created_at } : { ...base, state: "empty" };
 }
 
 /** Read ids in slices this size: a GET with 500 uuids in `.in()` is a ~18 KB URL, over the gateway limit. */
