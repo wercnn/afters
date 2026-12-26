@@ -9,7 +9,7 @@ Links go both ways: each record lists the tasks and PRs it affected, and each PR
 | ADR-0002 | Background jobs via a Postgres `jobs` table, not a queue service | accepted | 0.5a, 1.4 | #5, #13 | worker.md, data-model.md |
 | ADR-0003 | InsightFace (buffalo_l, CPU) behind `faces.py`; non-commercial licence accepted for now | accepted | 2.1 | | worker.md, auth-and-privacy.md |
 | ADR-0004 | Per-person crops for vision-model attributes | accepted | 3.2 | | worker.md, awards.md |
-| ADR-0005 | Workflow: one task per PR, Sonnet implements, Opus orchestrates, auto-merge | accepted; review part amended by ADR-0010 | all | | CLAUDE.md |
+| ADR-0005 | Workflow: one task per PR, Sonnet implements, Opus orchestrates, auto-merge | accepted; review part amended by ADR-0010; size limit and small fixes amended 2026-12-26 (#89) | all | #89 | CLAUDE.md |
 | ADR-0006 | Photos in Cloudflare R2; database and auth on Supabase free | accepted | 0.1, 1.3, 1.5, 1.8 | #1 | architecture.md, worker.md |
 | ADR-0007 | Email + 6-digit code sign-in via custom SMTP | accepted | 1.1, 1.7, 1.8 | #8, #9 | auth-and-privacy.md |
 | ADR-0008 | Worker on Railway Hobby with lazy model loading | accepted | 1.4, 1.8, 2.1 | | worker.md |
