@@ -2,8 +2,8 @@
 
 - Status: accepted
 - Date: 2026-12-25
-- Tasks: 1.5c1, 1.5c2, 1.6d1
-- PRs: #19, #20, #21, #28
+- Tasks: 1.5c1, 1.5c2, 1.6d1, 1.8h
+- PRs: #19, #20, #21, #28, #58
 - Docs affected: docs/worker.md, docs/architecture.md
 
 ## Context
@@ -11,6 +11,7 @@ Friends want every original from an event in one go. An event can be hundreds of
 
 ## Decision
 - The "Download all" button enqueues a `build_zip` job with payload `{event_id}`. A member requests it; the RLS check happens on the web side (1.5c2). The web side doesn't enqueue another one while a `build_zip` job for that event is queued or running.
+- **Stuck zips (1.8h, PR #58):** a `build_zip` job that has been queued or running for more than 10 minutes counts as stuck. Its age comes from `created_at`, or from `locked_at` once running, the same 10 minutes after which the worker requeues a stuck job (ADR-0015). The page then shows "Taking a while. Your photos are fine." with Try again, and `requestZip` may enqueue a new job even though the old one is still pending. The older job then skips publishing when it finishes, because a newer job exists (see below), so only the newest zip is ever served. A job the worker requeues keeps its old `created_at`, so it can show "Taking a while" straight away; Try again then adds a redundant job, which is harmless.
 - The worker builds `events/<event_id>/zips/<job_id>.zip` from the event's **`ready`** photos only. Duplicates (hidden in the grid, ADR-0016), failed and still-processing photos are left out.
 - Entries are the originals, untouched, stored without compression (`ZIP_STORED`), because JPEG and HEIC are already compressed. Entry names are `original_filename`; clashes get " (2)", " (3)" and so on before the extension. Path separators and control characters are stripped.
 - The zip is written to a temporary file on disk, not held in memory, then uploaded with a multipart upload. Peak memory stays roughly flat whatever the event's size (ADR-0008).
