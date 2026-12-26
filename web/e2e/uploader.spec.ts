@@ -4,7 +4,7 @@ import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/c
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 import { deflateSync } from "node:zlib";
-import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 test.beforeAll(async () => {
@@ -38,7 +38,7 @@ const PUTS = "**/originals/**"; // the presigned PUT to storage
 async function newEvent(page: Page) {
   await signIn(page, `e2e-uploader-${Date.now()}-${Math.floor(Math.random() * 1e4)}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, "Una");
-  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await joinRegulars(page);
   await page.getByLabel("Title").fill(`Uploader night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-22");
   await page.getByRole("button", { name: "Create event" }).click();

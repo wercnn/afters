@@ -68,7 +68,8 @@ async function Join({ params, searchParams }: {
     const { data: member, error: memberError } = await supabase
       .from("group_members").select("group_id").eq("group_id", group.id).eq("user_id", user.id).maybeSingle();
     if (memberError) return <p role="alert" className="p-4">{CHECK_ERROR}</p>;
-    if (member) redirect(await landingPath(supabase, group.id));
+    // Already a member: the invite points at the group, so go there (the landing rule is only for a fresh join).
+    if (member) redirect(`/groups/${group.id}`);
   }
 
   return (
