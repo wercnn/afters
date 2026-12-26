@@ -6,6 +6,9 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useFullScreen } from "@/components/use-full-screen";
 import { InviteStatus, useInviteLink } from "@/components/invite-link";
+import {
+  NAV_ROW, NAV_ROW_SUBTITLE, NAV_ROW_TITLE, SIDEBAR_BODY, SIDEBAR_FOOTER, SIDEBAR_NAME, TOPBAR, TOPBAR_NAME,
+} from "@/lib/layout";
 
 export type NavEvent = { id: string; title: string; subtitle: string };
 
@@ -27,9 +30,9 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
   };
   const invite = useInviteLink(inviteCode);
   return (
-    <div className="flex h-full flex-col gap-4 p-3.5">
+    <div className={SIDEBAR_BODY}>
       <div className="flex items-center justify-between gap-2">
-        <p id={nameId} className="min-w-0 truncate text-3xl font-bold leading-tight">
+        <p id={nameId} className={`min-w-0 truncate ${SIDEBAR_NAME}`}>
           <Link href={`/groups/${groupId}`} onClick={go(`/groups/${groupId}`)} className="hover:underline">{groupName}</Link>
         </p>
         {onClose && (
@@ -47,16 +50,16 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
             return (
               <li key={e.id}>
                 <Link href={`/events/${e.id}`} onClick={go(`/events/${e.id}`)} aria-current={current ? "page" : undefined}
-                  className={`flex min-h-11 flex-col justify-center px-3 py-2 leading-tight ${current ? "bg-ink text-white" : ""}`}>
-                  <span className="truncate text-xl font-semibold">{e.title}</span>
-                  <span className={`truncate text-[17px] ${current ? "text-stamp" : "text-ink-2"}`}>{e.subtitle}</span>
+                  className={`${NAV_ROW} ${current ? "bg-ink text-white" : ""}`}>
+                  <span className={`truncate ${NAV_ROW_TITLE}`}>{e.title}</span>
+                  <span className={`truncate ${NAV_ROW_SUBTITLE} ${current ? "text-stamp" : "text-ink-2"}`}>{e.subtitle}</span>
                 </Link>
               </li>
             );
           })}
         </ul>
       </nav>
-      <div className="flex flex-col gap-2 border-t border-rule pt-3 text-[17px]">
+      <div className={SIDEBAR_FOOTER}>
         <div className="flex items-center justify-between gap-2">
           <span className="text-ink-2">{memberLabel}</span>
           {/* A button, not a link: sharing or copying never leaves the page (menu stays open). */}
@@ -83,12 +86,12 @@ export function MobileNav({ initials, ...side }: {
 
   return (
     <div className="lg:hidden">
-      <div data-testid="topbar" className="flex h-14 items-center gap-2 px-1.5 pr-3.5">
+      <div data-testid="topbar" className={TOPBAR}>
         <button ref={menuBtn} type="button" aria-label="All events" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}
           className="flex size-11 shrink-0 items-center justify-center">
           <svg {...icon}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
-        <p className="min-w-0 flex-1 truncate text-xl font-semibold">
+        <p className={`min-w-0 flex-1 truncate ${TOPBAR_NAME}`}>
           <Link href={`/groups/${side.groupId}`} className="hover:underline">{side.groupName}</Link>
         </p>
         <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center bg-ink text-sm font-bold text-white">{initials}</span>

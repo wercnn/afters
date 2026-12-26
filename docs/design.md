@@ -76,6 +76,9 @@ Used in the photo grid, the empty event, invite and sign-in pages, and the viewe
 
 **Pinned bar (phone):** "Upload photos" and "Download all" side by side at the bottom, above the safe area (`env(safe-area-inset-bottom)`). The page needs enough bottom padding that the last photos aren't hidden behind it.
 
+### Loading (1.8l)
+While a page loads, its Suspense fallback is a placeholder that sits exactly where the loaded page will: the same sidebar (group name, New event, event rows, footer) or 56 px top bar, and in the content area the same title size, meta rows, action bar, Select row, `FilmStrip` blank frames, form fields or member rows. It is built from the real components and from the class strings in `web/lib/layout.ts` (shared with the real pages), with every bar one line high (`1lh`) in the text it stands in for, so the two can't drift apart. It has no text, is `aria-hidden`, and the content area has `aria-busy="true"`. It is static (no animation). It guesses the common case (several uploaders, so the "Whose photos" row is shown; an event that already has photos); a page that differs shifts a little when it loads. `web/e2e/loading.spec.ts` compares the placeholder with the loaded page (sidebar or top bar, title, first frame) to within 8 px.
+
 ## Event page
 1. Title.
 2. Date stamp (`26 11 ’26`) in `stamp` on `ink`, then "48 photos from 5 people". Give the stamp a readable date for screen readers.
