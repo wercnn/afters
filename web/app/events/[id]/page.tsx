@@ -56,6 +56,8 @@ async function setAttendance(eventId: string, present: boolean) {
 async function retryPhoto(eventId: string, photoId: string) {
   "use server";
   const supabase = await supabaseForUser();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${eventId}`)}`);
   const { data: seen } = await supabase.from("photos").select("id").eq("id", photoId).eq("event_id", eventId).maybeSingle();
   if (!seen) notFound();
   const admin = supabaseAdmin();
@@ -66,12 +68,23 @@ async function retryPhoto(eventId: string, photoId: string) {
       .in("status", ["queued", "running"]).eq("payload->>photo_id", photoId).limit(1);
     retry = (live ?? []).length === 0;
   }
+  let failed = false;
   if (retry) {
-    const { data: moved } = await admin.from("photos").update({ status: "processing" })
+    const { data: moved, error: moveError } = await admin.from("photos").update({ status: "processing" })
       .eq("id", photoId).in("status", ["failed", "processing"]).select("id");
-    if (moved?.length) await admin.from("jobs").insert({ type: "process_photo", payload: { photo_id: photoId } });
+    if (moveError) { console.error("retry status reset failed", moveError.message); failed = true; }
+    else if (moved?.length) {
+      const { error: jobError } = await admin.from("jobs").insert({ type: "process_photo", payload: { photo_id: photoId } });
+      if (jobError) {
+        // No job would ever pick it up: put the photo back to failed so Retry shows again.
+        console.error("retry enqueue failed", jobError.message);
+        const { error: undo } = await admin.from("photos").update({ status: "failed" }).eq("id", photoId);
+        if (undo) console.error("retry rollback failed", undo.message);
+        failed = true;
+      }
+    }
   }
-  redirect(`/events/${eventId}`);
+  redirect(`/events/${eventId}${failed ? "?error=retry" : ""}`);
 }
 
 // Any group member may ask for a zip. Visibility is checked as the user (RLS); the job insert needs the
@@ -79,6 +92,8 @@ async function retryPhoto(eventId: string, photoId: string) {
 async function requestZip(eventId: string) {
   "use server";
   const supabase = await supabaseForUser();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${eventId}`)}`);
   const { data: seen } = await supabase.from("events").select("id").eq("id", eventId).maybeSingle();
   if (!seen) notFound();
   const admin = supabaseAdmin();
@@ -110,7 +125,9 @@ async function deletePhoto(eventId: string, photoId: string) {
   if (photo.uploader_id !== user.id) redirect(`/events/${eventId}`);
 
   const admin = supabaseAdmin();
-  const { data: gone } = await supabase.from("photos").delete().eq("id", photoId).select("id");
+  const { data: gone, error: deleteError } = await supabase.from("photos").delete().eq("id", photoId).select("id");
+  if (deleteError) { console.error("photo delete failed", deleteError.message); redirect(`/events/${eventId}?error=delete`); }
+  // No error but no row: already gone, or RLS refused. Back to the event quietly.
   if (!gone?.length) redirect(`/events/${eventId}`);
 
   // The FK has just nulled duplicate_of on photos that pointed here. Reading after the delete means a duplicate
@@ -279,6 +296,12 @@ async function Event({ params, searchParams }: {
       )}
       {error === "zip" && (
         <p role="alert" className="text-red-text">Couldn&apos;t start the zip. Please try again.</p>
+      )}
+      {error === "retry" && (
+        <p role="alert" className="text-red-text">Couldn’t retry that photo. Please try again.</p>
+      )}
+      {error === "delete" && (
+        <p role="alert" className="text-red-text">Couldn’t delete that photo. Please try again.</p>
       )}
       <Uploader eventId={id} title={event.title} />
       <Grid photos={photos} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}

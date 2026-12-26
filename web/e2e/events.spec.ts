@@ -75,3 +75,36 @@ test("double-clicking Create event makes exactly one event", async ({ page }) =>
     await admin.from("events").delete().eq("title", title);
   }
 });
+
+test("double-clicking + I was there too makes exactly one attendance row; ?error=attendance shows a message", async ({ page }) => {
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await signIn(page, `e2e-events-att-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await finishProfile(page, "Abe");
+  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await page.getByLabel("Title").fill(`Attend night ${Date.now()}`);
+  await page.getByLabel("Date").fill("2026-12-20");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  const eventId = page.url().split("/").pop()!;
+  try {
+    // Slow the server action down so the pending state can be seen: the button must be disabled meanwhile.
+    await page.route(/\/events\//, async (route) => {
+      if (route.request().method() === "POST") await new Promise((r) => setTimeout(r, 1500));
+      await route.continue().catch(() => {});
+    });
+    const here = page.getByRole("button", { name: "+ I was there too" });
+    await here.click();
+    await expect(here).toBeDisabled();
+    await here.dblclick({ force: true, noWaitAfter: true }).catch(() => {});
+    await expect(page.getByRole("button", { name: "I wasn't there" })).toBeVisible();
+    await page.unroute(/\/events\//);
+    const { data } = await admin.from("event_attendees").select("user_id").eq("event_id", eventId);
+    expect(data).toHaveLength(1);
+
+    // The action's own failure can't be forced from outside, so this opens the URL it redirects to.
+    await page.goto(`/events/${eventId}?error=attendance`);
+    await expect(page.getByRole("alert").filter({ hasText: "Couldn't update that just now. Please try again." })).toBeVisible();
+  } finally {
+    await admin.from("events").delete().eq("id", eventId);
+  }
+});

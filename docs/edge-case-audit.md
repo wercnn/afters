@@ -38,14 +38,14 @@ Owner's order: 1, 2, 3, 4, 5, 6, then the bug bash (1.8i), then 7, 8, 9. A serio
 
 ## Fix PR 5: Event actions
 
-- [ ] **18.** `/events/[id]` · Retry, Stuck? (item 4): `retryPhoto` has no `getUser` check → expired session gives 404 (`events/[id]/page.tsx:58-60`) **Fix:** `getUser` + redirect to `/signin?next=`
-- [ ] **19.** `/events/[id]` · Retry, Stuck? (item 5): Admin update and job insert errors ignored (L62, L70-72); a failed insert leaves the photo processing with no job, no message **Fix:** Check errors; undo or `?error=retry`
-- [ ] **20.** `/events/[id]` · Retry, Stuck? (item 6): Every failed tile’s button is just "Retry" (`grid.tsx:78`, L86) **Fix:** sr-only filename in the name
-- [ ] **21.** `/events/[id]` · Stuck? (item test): Only shown visible (grid.spec L94), never clicked **Fix:** Click it; assert one new job
-- [ ] **22.** `/events/[id]` · Download all, Try again, Make a new zip (item 4): `requestZip` has no `getUser` check → 404 on an expired session (L81-83) **Fix:** As row 18
-- [ ] **24.** `/events/[id]` · Make a new zip (item test): Never clicked in any spec **Fix:** Click; assert new job and preparing state
-- [ ] **25.** `/events/[id]` · + I was there too / I wasn’t there (item 1, 5): Code fine, but no dblclick test and `?error=attendance` untested **Fix:** dblclick test + error-banner test
-- [ ] **27.** viewer · Really delete? (item 5): Delete error swallowed (L112-113): photo stays, no message **Fix:** `?error=delete` + alert
+- [x] **18.** `/events/[id]` · Retry, Stuck? (item 4): `retryPhoto` has no `getUser` check → expired session gives 404 (`events/[id]/page.tsx:58-60`) **Fix:** `getUser` + redirect to `/signin?next=` Fixed in fix PR 5.
+- [x] **19.** `/events/[id]` · Retry, Stuck? (item 5): Admin update and job insert errors ignored (L62, L70-72); a failed insert leaves the photo processing with no job, no message **Fix:** Check errors; undo or `?error=retry` Fixed in fix PR 5.
+- [x] **20.** `/events/[id]` · Retry, Stuck? (item 6): Every failed tile’s button is just "Retry" (`grid.tsx:78`, L86) **Fix:** sr-only filename in the name Fixed in fix PR 5.
+- [x] **21.** `/events/[id]` · Stuck? (item test): Only shown visible (grid.spec L94), never clicked **Fix:** Click it; assert one new job Fixed in fix PR 5.
+- [x] **22.** `/events/[id]` · Download all, Try again, Make a new zip (item 4): `requestZip` has no `getUser` check → 404 on an expired session (L81-83) **Fix:** As row 18 Fixed in fix PR 5.
+- [x] **24.** `/events/[id]` · Make a new zip (item test): Never clicked in any spec **Fix:** Click; assert new job and preparing state Fixed in fix PR 5.
+- [x] **25.** `/events/[id]` · + I was there too / I wasn’t there (item 1, 5): Code fine, but no dblclick test and `?error=attendance` untested **Fix:** dblclick test + error-banner test Fixed in fix PR 5.
+- [x] **27.** viewer · Really delete? (item 5): Delete error swallowed (L112-113): photo stays, no message **Fix:** `?error=delete` + alert Fixed in fix PR 5.
 
 ## Fix PR 6: Downloads + stuck zip
 
