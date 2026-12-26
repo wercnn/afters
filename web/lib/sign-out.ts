@@ -5,7 +5,7 @@ export type SignOutClient = { auth: { signOut: (o?: { scope: "global" | "local" 
 
 export async function signOutTarget(supabase: SignOutClient): Promise<string> {
   const first = await supabase.auth.signOut().catch((error: unknown) => ({ error }));
-  if (!first.error) return "/signin?done=signed-out";
+  if (!first.error) return "/signin";
   const local = await supabase.auth.signOut({ scope: "local" }).catch((error: unknown) => ({ error }));
-  return local.error ? "/signin?error=signout" : "/signin?done=signed-out";
+  return local.error ? "/signin?error=signout" : "/signin";
 }

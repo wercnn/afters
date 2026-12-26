@@ -5,7 +5,7 @@
 import { createBrowserClient } from "@supabase/ssr";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { DoneBanner, ErrorBanner } from "@/components/error-banner";
+import { ErrorBanner } from "@/components/error-banner";
 import { FilmStrip } from "@/components/film-strip";
 import { AUTH_ERRORS, friendlyAuthError } from "@/lib/auth-errors";
 import { hasName } from "@/lib/page-state";
@@ -31,9 +31,8 @@ function SignIn() {
   const router = useRouter();
   const params = useSearchParams();
   const nextParam = params.get("next");
-  // Read once at mount: DoneBanner removes ?done= from the address bar, and the message stays until the next navigation.
+  // Read once at mount: ErrorBanner removes ?error= from the address bar, and the message stays until the next navigation.
   const [signOutFailed] = useState(() => params.get("error") === "signout");
-  const [signedOut] = useState(() => params.get("done") === "signed-out");
   const [step, setStep] = useState<Step>("email");
   // True when the code step was opened with "I already have a code", so no email was sent this time.
   const [ownCode, setOwnCode] = useState(false);
@@ -164,7 +163,6 @@ function SignIn() {
     <main className="mx-auto flex w-full max-w-md flex-1 flex-col gap-4 pb-6">
       <FilmStrip variant="tilted" blank={3} />
       <div className="flex flex-1 flex-col gap-4 px-4">
-        {signedOut && <DoneBanner>You’re signed out.</DoneBanner>}
         {signOutFailed && <ErrorBanner>Couldn’t sign you out. Please try again.</ErrorBanner>}
         {step === "email" && (
           <form ref={emailForm} onSubmit={sendCode} className="flex flex-1 flex-col gap-3">

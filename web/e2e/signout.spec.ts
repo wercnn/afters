@@ -18,14 +18,20 @@ async function eventUrl(page: Page) {
 }
 
 async function expectSignedOut(page: Page, event: string) {
+  // Landing on the sign-in page is the confirmation (owner, 2026-12-26: no "signed out" message).
   await expect(page).toHaveURL(/\/signin$/);
-  await expect(page.getByText("You’re signed out.")).toBeVisible();
-  // The message is shown once: the address bar no longer has ?done=.
-  expect(page.url()).not.toContain("done=");
-  // The session is really gone: a private page sends you to sign in again.
+  await expect(page.getByRole("heading", { name: /email/i })).toBeVisible();
+  // The session is really gone: a private page sends you to sign in again ...
   await page.goto(event);
   await expect(page).toHaveURL(/\/signin\?next=/);
-  await expect(page.getByText("You’re signed out.")).toHaveCount(0);
+  // ... and neither Back nor a reload brings any group content back.
+  await page.goBack();
+  await expect(page).toHaveURL(/\/signin/);
+  await expect(page.getByTestId("sidebar")).toHaveCount(0);
+  await page.reload();
+  await expect(page).toHaveURL(/\/signin/);
+  await expect(page.getByTestId("sidebar")).toHaveCount(0);
+  await expect(page.getByText("Signed in as")).toHaveCount(0);
 }
 
 // Count the server-action requests (POSTs to the page), so a double click can be shown to send one.
@@ -71,18 +77,9 @@ test("a name with emoji, quotes and non-Latin letters is shown as typed", async 
   await expect(page.getByTestId("sidebar").getByText(`Signed in as Zoë "Ž" 山田 🎉`)).toBeVisible();
 });
 
-test("signed out already: the sign-in page with ?done=signed-out and ?next= keeps both working", async ({ page }) => {
-  await page.goto("/signin?done=signed-out&next=/join/seedinvite01");
-  await expect(page.getByText("You’re signed out.")).toBeVisible();
-  await expect(page).toHaveURL(/\/signin\?next=\/join\/seedinvite01$|\/signin\?next=%2Fjoin%2Fseedinvite01$/);
-  await page.reload();
-  await expect(page.getByText("You’re signed out.")).toHaveCount(0);
-});
-
-test("?error=signout shows the failure message, not the signed-out notice, once", async ({ page }) => {
+test("?error=signout shows the failure message once", async ({ page }) => {
   await page.goto("/signin?error=signout");
   await expect(page.getByText("Couldn’t sign you out. Please try again.")).toBeVisible();
-  await expect(page.getByText("You’re signed out.")).toHaveCount(0);
   await expect(page).toHaveURL(/\/signin$/);
   await page.reload();
   await expect(page.getByText("Couldn’t sign you out.")).toHaveCount(0);
