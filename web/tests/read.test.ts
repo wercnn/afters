@@ -25,7 +25,7 @@ describe("readListOrThrow", () => {
 describe("readOutcome (zip route: error -> back, null or 22P02 -> home)", () => {
   it("found", () => expect(readOutcome({ data: { title: "t" }, error: null }, "event")).toEqual({ kind: "found", data: { title: "t" } }));
   it("a real error is failed, not missing", () =>
-    expect(readOutcome({ data: null, error: { code: "57014", message: "timeout" } }, "event")).toEqual({ kind: "failed", message: "event read failed" }));
+    expect(readOutcome({ data: null, error: { code: "57014", message: "timeout" } }, "event")).toEqual({ kind: "failed", message: "event read failed", cause: { code: "57014", message: "timeout" } }));
   it("22P02 is missing", () => expect(readOutcome({ data: null, error: { code: "22P02", message: "m" } }, "event")).toEqual({ kind: "missing" }));
   it("null is missing", () => expect(readOutcome({ data: null, error: null }, "event")).toEqual({ kind: "missing" }));
 });

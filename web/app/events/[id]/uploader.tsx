@@ -16,6 +16,7 @@ type Prepared =
   | { status: "rejected"; reason: string };
 
 const CONCURRENCY = 3;
+const PANEL_MARGIN = 28, PANEL_WIDTH = 400, MIN_PANEL = 300; // px, the desktop panel's lg:right-7 / lg:bottom-7 / lg:w-[400px]
 const HEIC = /\.hei[cf]$/i;
 
 const lower = (m: string) => m.replace(/\.$/, "").replace(/^([A-Z])([a-z])/, (_, a: string, b: string) => a.toLowerCase() + b);
@@ -221,6 +222,27 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
   const n = items.length;
   const open = n > 0 && !hidden;
 
+  // Desktop: the corner panel is anchored bottom right and grows up to 80vh, which can reach the Upload photos and
+  // Download all buttons beside the title. While they are in view and in the panel's column, cap the panel's height so
+  // it stops just below them (bug-bash bug 10). Never below MIN_PANEL, so the list stays usable. Phone: full screen.
+  const [maxH, setMaxH] = useState<number | null>(null);
+  useEffect(() => {
+    const actions = document.querySelector<HTMLElement>('[data-testid="event-actions"]');
+    if (!open || phone || !actions) return;   // (maxH is only used while open on desktop)
+    const measure = () => {
+      const r = actions.getBoundingClientRect();
+      const panelLeft = window.innerWidth - PANEL_MARGIN - PANEL_WIDTH;
+      const below = r.bottom + 12;
+      setMaxH(r.right > panelLeft - 12 && below > 0 ? Math.max(MIN_PANEL, window.innerHeight - PANEL_MARGIN - below) : null);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    window.addEventListener("scroll", measure, { passive: true });
+    const watch = new ResizeObserver(measure);
+    watch.observe(actions);
+    return () => { window.removeEventListener("resize", measure); window.removeEventListener("scroll", measure); watch.disconnect(); };
+  }, [open, phone]);
+
   // Warn before a reload or leaving while files are still hashing, waiting or uploading.
   useEffect(() => {
     if (!going) return;
@@ -231,7 +253,8 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
 
   // On phone the panel is a modal dialog: Back, Escape, focus and the Tab trap come from the shared helper.
   // Closing only hides the list, so uploads carry on. Desktop's corner panel stays non-modal (not active).
-  const fullScreen = useFullScreen({ active: open && phone, onClose: close, container: panel });
+  const fullScreen = useFullScreen({ active: open && phone, onClose: close, container: panel,
+    fallback: () => document.querySelector<HTMLElement>('[data-testid="event-actions"] button') });
 
   return (
     <div>
@@ -248,7 +271,7 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
         </button>
       )}
       {open && (
-        <section ref={panel} aria-label="Uploads"
+        <section ref={panel} aria-label="Uploads" style={!phone && maxH ? { maxHeight: maxH } : undefined}
           role={phone ? "dialog" : undefined} aria-modal={phone ? true : undefined}
           className="fixed inset-0 z-30 flex flex-col bg-table lg:inset-auto lg:right-7 lg:bottom-7 lg:max-h-[80vh] lg:w-[400px] lg:border lg:border-rule lg:shadow-lg">
           <div className="flex flex-col gap-2 p-[14px] lg:p-4">

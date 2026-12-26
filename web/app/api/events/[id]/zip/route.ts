@@ -17,7 +17,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const read = readOutcome(await supabase.from("events").select("title").eq("id", id).maybeSingle(), "event");
   // A failed read is not "no such event": send them to the event with the message, home only for a real null
   // (or an invalid id, Postgres 22P02).
-  if (read.kind === "failed") { console.error("zip", read.message); return go(back); }
+  // The cause (the database error) goes to the server log only, never into the redirect.
+  if (read.kind === "failed") { console.error("zip", read.message, read.cause); return go(back); }
   if (read.kind === "missing") return go("/");
   const event = read.data;
   try {

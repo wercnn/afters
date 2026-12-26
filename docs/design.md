@@ -97,7 +97,7 @@ Used in the photo grid, the empty event, invite and sign-in pages, and the viewe
 Full screen on phone, a 400 px panel at the bottom right on desktop. Overall progress bar on top, then one row per file: small preview, file name, and its state: progress, "Done", "Skipped, already uploaded", or "Failed" with "Retry". Videos are listed as "Not added, photos only". HEIC previews may not work in every browser, so fall back to a grey square.
 
 ### Photo viewer
-Black page, photo as large as fits without cropping, sprocket holes above and below. Shows its position ("9 of 48"), who uploaded it and the time taken if known. "Download original" is the white button. "Delete photo" appears only on your own photos and becomes "Really delete?" with "Keep it" beside it. Left and right arrow keys and Escape work.
+Black page, photo as large as fits without cropping, sprocket holes above and below. Shows its position ("9 of 48"), who uploaded it and the time taken if known. "Download original" is the white button. "Delete photo" appears only on your own photos and becomes "Really delete?" with "Keep it" beside it. Left and right arrow keys work, and on a phone a horizontal swipe of 50 px or more moves between photos. Back and Escape close it. Focus moves to "Really delete?" when it appears and back to "Delete photo" after Keep it.
 
 ### Download all
 Ready → "Making zip" (disabled, "You can leave this page") → "Download all (zip)" → on failure, "The zip didn’t finish. Your photos are fine." with "Try again".
@@ -126,6 +126,9 @@ Rounded cards, pill buttons, gradients, soft shadows, cream backgrounds, purple,
 - Never show a state by colour alone; the circle always comes with the word "Failed".
 - Turn off the spinner and slide-in animation for `prefers-reduced-motion`.
 - No sideways page scroll at 360 px.
+- Status messages ("New code sent to …", "Invite link copied") are `role="status"` regions next to the control, never inside a button. If copying fails, the link is shown in a selected read-only field.
+- Menu buttons say whether they are open (`aria-expanded`); decorative initials badges are hidden from screen readers.
+- On desktop the upload panel never covers the Upload photos and Download all buttons.
 
 ## Related decisions
 - ADR-0001 (stack: Next.js and Tailwind)

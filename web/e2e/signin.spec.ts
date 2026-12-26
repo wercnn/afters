@@ -26,7 +26,7 @@ test("new user signs in with an emailed code, picks a name, and keeps the same p
   await second.close();
 });
 
-test("invite link: sign in with a code, join, land on the group page; joining again is harmless", async ({ page }) => {
+test("invite link: sign in with a code, come back to the invite, join; joining again is harmless", async ({ page }) => {
   const email = `e2e-join-${Date.now()}@example.com`;
   await page.goto("/join/seedinvite01");
   await expect(page.getByRole("heading", { name: "Join The Regulars" })).toBeVisible();
@@ -175,4 +175,45 @@ test("a sign-in that expired at the name step goes back to the email step and sa
   await page.getByRole("button", { name: "That’s me" }).click();
   await expect(page.locator("main").getByRole("alert")).toHaveText("Your sign-in expired. Enter your email again.");
   await expect(page.getByLabel("Email")).toBeVisible();
+});
+
+// Audit row 10: "Send a new code" says it worked. The send-code endpoint is stubbed, so no email goes out.
+test("Send a new code says so, with the email, and the message goes away on the next action", async ({ page }) => {
+  const email = `e2e-resend-${Date.now()}@example.com`;
+  let sends = 0;
+  await page.route("**/auth/v1/otp**", (route) => { sends++; return route.fulfill({ status: 200, contentType: "application/json", body: "{}" }); });
+  await page.goto("/signin");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Send me a code" }).click();
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("");   // nothing claimed after the first send
+
+  await page.getByRole("button", { name: "Send a new code" }).click();
+  await expect(page.getByRole("status")).toHaveText(`New code sent to ${email}`);
+  expect(sends).toBe(2);
+
+  // A failed resend replaces it with the error (no "sent" message next to "too many codes").
+  await page.unroute("**/auth/v1/otp**");
+  await page.route("**/auth/v1/otp**", (route) => route.fulfill({
+    status: 429, contentType: "application/json",
+    body: JSON.stringify({ code: 429, error_code: "over_email_send_rate_limit", msg: "email rate limit exceeded" }),
+  }));
+  await page.getByRole("button", { name: "Send a new code" }).click();
+  await expect(page.locator("main").getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("status")).toHaveText("");
+});
+
+// Bug-bash bug 7: after "I already have a code" (and after "Send me a code"), the code box has focus.
+test("the code box is focused when the code step opens, so typed digits go in", async ({ page }) => {
+  await page.route("**/auth/v1/otp**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
+  await page.goto("/signin");
+  await page.getByLabel("Email").fill(`e2e-focus-${Date.now()}@example.com`);
+  await page.getByRole("button", { name: "I already have a code" }).click();
+  await expect(page.getByLabel(/6-digit code/)).toBeFocused();
+  await page.keyboard.type("123456");
+  await expect(page.getByLabel(/6-digit code/)).toHaveValue("123456");
+
+  await page.getByRole("button", { name: "Use a different email" }).click();
+  await page.getByRole("button", { name: "Send me a code" }).click();
+  await expect(page.getByLabel(/6-digit code/)).toBeFocused();
 });

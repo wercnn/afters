@@ -18,11 +18,11 @@ export function readListOrThrow<T>(res: { data: T[] | null; error: Err }, what: 
 
 /** For routes that redirect instead of rendering: a real error is "failed" (go back with a message), null or 22P02 is "missing". */
 export function readOutcome<D>(res: { data: D; error: Err }, what: string):
-  | { kind: "found"; data: NonNullable<D> } | { kind: "missing" } | { kind: "failed"; message: string } {
+  | { kind: "found"; data: NonNullable<D> } | { kind: "missing" } | { kind: "failed"; message: string; cause?: unknown } {
   try {
     const data = readOrThrow(res, what);
     return data === null ? { kind: "missing" } : { kind: "found", data };
   } catch (e) {
-    return { kind: "failed", message: (e as Error).message };
+    return { kind: "failed", message: (e as Error).message, cause: (e as Error).cause };
   }
 }

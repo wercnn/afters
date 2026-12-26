@@ -60,11 +60,11 @@ Owner's order: 1, 2, 3, 4, 5, 6, then the bug bash (1.8i), then 7, 8, 9. A serio
 
 ## Fix PR 8: Accessibility
 
-- [ ] **10.** `/signin` · Send a new code (item 6): No feedback on success (L118-124) **Fix:** `role="status"`: "New code sent to {email}"
-- [ ] **16.** `/groups/[id]` · Copy invite link (item 5): Clipboard failure swallowed (`copy-invite-link.tsx:13-15`); the fallback link only goes to `#members` **Fix:** On failure, show the URL in a read-only field
-- [ ] **17.** `/groups/[id]` · Copy invite link (item 6): `role="status"` nested inside the button (L18-20) **Fix:** Status region next to the button; e2e
-- [ ] **28.** viewer · Arrows, Close, Delete, Keep it (item 6): No focus trap (`viewer.tsx:29-43`); Delete/Keep it unmount the focused button, focus falls to body **Fix:** Tab trap; focus "Really delete?" on confirm, "Delete photo" on Keep it Tab trap done in 1.8i (shared `useFullScreen` helper, bug-bash bug 8, e2e in viewer.spec); the focus after Delete/Keep it is still to do.
-- [ ] **38.** Shell / nav-menu · Menu (item 6): Menu button has no `aria-expanded` (`nav-menu.tsx:87`); initials badge read as letters (L92) **Fix:** `aria-expanded`; badge `aria-hidden` or labelled
+- [x] **10.** `/signin` · Send a new code (item 6): No feedback on success (L118-124) **Fix:** `role="status"`: "New code sent to {email}" Fixed in fix PR 8: `role="status"` "New code sent to {email}", cleared by the next action. Also bug 7: the code box is focused when the code step opens.
+- [x] **16.** `/groups/[id]` · Copy invite link (item 5): Clipboard failure swallowed (`copy-invite-link.tsx:13-15`); the fallback link only goes to `#members` **Fix:** On failure, show the URL in a read-only field Fixed in fix PR 8: on clipboard failure the invite URL shows in a read-only, selected field.
+- [x] **17.** `/groups/[id]` · Copy invite link (item 6): `role="status"` nested inside the button (L18-20) **Fix:** Status region next to the button; e2e Fixed in fix PR 8: the status region sits next to the button (sr-only on success, visible with the field on failure); e2e stubs the clipboard.
+- [x] **28.** viewer · Arrows, Close, Delete, Keep it (item 6): No focus trap (`viewer.tsx:29-43`); Delete/Keep it unmount the focused button, focus falls to body **Fix:** Tab trap; focus "Really delete?" on confirm, "Delete photo" on Keep it Tab trap done in 1.8i (shared `useFullScreen` helper, bug-bash bug 8, e2e in viewer.spec); the focus after Delete/Keep it is still to do. Fixed in fix PR 8: "Really delete?" takes focus, Keep it returns to "Delete photo", and after a confirmed delete focus goes to the first remaining tile (else Upload photos).
+- [x] **38.** Shell / nav-menu · Menu (item 6): Menu button has no `aria-expanded` (`nav-menu.tsx:87`); initials badge read as letters (L92) **Fix:** `aria-expanded`; badge `aria-hidden` or labelled Fixed in fix PR 8: `aria-expanded` on the menu button; the initials badge is `aria-hidden`.
 
 ## Fix PR 9: Speed
 

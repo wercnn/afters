@@ -28,7 +28,21 @@ export function Viewer({ photos, index, eventTitle, currentUserId, deletePhoto, 
   const move = (to: number) => { if (to >= 0 && to < photos.length) onMove(to); };
   const box = useRef<HTMLDivElement>(null);
   // Back, Escape, focus in and out, and the Tab trap come from the shared helper (components/use-full-screen.ts).
-  const { close } = useFullScreen({ active: true, onClose, container: box, opener });
+  // If the photo was deleted, its tile is gone: focus the first remaining tile, or "Upload photos", never the page.
+  const { close } = useFullScreen({
+    active: true, onClose, container: box, opener,
+    fallback: () => document.querySelector<HTMLElement>('section[aria-label="Photos"] button:has(img)')
+      ?? document.querySelector<HTMLElement>('[data-testid="event-actions"] button'),
+  });
+
+  // Focus follows the two-step delete. "Really delete?" takes focus when it appears (autoFocus). After Keep it,
+  // "Delete photo" does, since the pressed button unmounts (only after that tap, not when stepping to another photo).
+  const keptIt = useRef(false);
+  useEffect(() => {
+    if (!keptIt.current || confirming) return;
+    keptIt.current = false;
+    box.current?.querySelector<HTMLElement>("[data-delete]")?.focus();
+  }, [confirming]);
 
   // A mostly horizontal drag of 50px or more on the photo moves to the next (left) or previous (right) one.
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -90,12 +104,12 @@ export function Viewer({ photos, index, eventTitle, currentUserId, deletePhoto, 
           {mine && (confirming ? (
             <>
               <form action={deletePhoto.bind(null, photo.id)}>
-                <SubmitButton className="btn btn-primary">Really delete?</SubmitButton>
+                <SubmitButton className="btn btn-primary" autoFocus>Really delete?</SubmitButton>
               </form>
-              <button type="button" className={outlineBtn} onClick={() => setConfirmId(null)}>Keep it</button>
+              <button type="button" className={outlineBtn} onClick={() => { keptIt.current = true; setConfirmId(null); }}>Keep it</button>
             </>
           ) : (
-            <button type="button" className={outlineBtn} onClick={() => setConfirmId(photo.id)}>Delete photo</button>
+            <button type="button" data-delete className={outlineBtn} onClick={() => setConfirmId(photo.id)}>Delete photo</button>
           ))}
         </div>
       </div>

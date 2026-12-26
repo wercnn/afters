@@ -83,14 +83,25 @@ test("viewer: position, arrows and keys, Escape returns focus, Keep it cancels a
     // Keep it: back to "Delete photo", nothing deleted.
     await dialog.getByRole("button", { name: "Delete photo" }).click();
     await expect(dialog.getByRole("button", { name: "Really delete?" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Really delete?" })).toBeFocused();   // focus follows the tap
     await dialog.getByRole("button", { name: "Keep it" }).click();
     await expect(dialog.getByRole("button", { name: "Delete photo" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Delete photo" })).toBeFocused();
     await expect(dialog.getByRole("button", { name: "Really delete?" })).toBeHidden();
     expect((await admin.from("photos").select("id").eq("event_id", eventId)).data).toHaveLength(3);
 
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
     await expect(firstTile).toBeFocused();
+
+    // A confirmed delete removes the photo's own tile, so focus can't go back to it: it lands on the first
+    // remaining tile, never on the page.
+    await firstTile.click();
+    await dialog.getByRole("button", { name: "Delete photo" }).click();
+    await dialog.getByRole("button", { name: "Really delete?" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(tiles).toHaveCount(2);
+    await expect(tiles.first()).toBeFocused();
   } finally {
     const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
     const ids = (left ?? []).map((p) => p.id);
