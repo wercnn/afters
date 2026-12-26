@@ -17,6 +17,9 @@ test("create an event, mark attendance, unmark, and see the event on the group p
 
   await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
+  // The camera-date stamp spells the month (1.8od); the long date stays for screen readers.
+  await expect(page.locator("time span[aria-hidden]").first()).toHaveText("20 DEC ’26");
+  await expect(page.locator("time .sr-only")).toHaveText("20 December 2026");
   // "Photos by" (1.8o) is the one row of people: nobody yet, so only Everyone.
   const attendees = page.getByRole("group", { name: "Photos by" });
   const nobody = attendees.getByRole("button", { name: /was there, no photos/ });

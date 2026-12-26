@@ -82,7 +82,7 @@ While a page loads, its Suspense fallback is a placeholder that sits exactly whe
 
 ## Event page
 1. Title.
-2. Date stamp (`26 11 ’26`) in `stamp` on `ink`, then "48 photos from 5 people". Give the stamp a readable date for screen readers.
+2. Date stamp (`26 NOV ’26`: day, month as three capitals, two-digit year; owner pick 5A) in `stamp` on `ink`, then "48 photos from 5 people". Give the stamp a readable date for screen readers.
 3. "Photos by" (1.8o): one row of 44 px squares, the people and the filter in one (see "Person albums"). There is no separate "Who was there" row.
 4. At the end of that row, a quiet text link, "+ I was there too", only for someone who has no photos here and hasn't marked themselves. If they marked themselves, "I wasn't there" in the same quiet style. There is no big attendance button.
 5. "Upload photos" and the one download button.
