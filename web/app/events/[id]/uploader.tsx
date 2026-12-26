@@ -233,7 +233,7 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
       const r = actions.getBoundingClientRect();
       const panelLeft = window.innerWidth - PANEL_MARGIN - PANEL_WIDTH;
       const below = r.bottom + 12;
-      setMaxH(r.right > panelLeft - 12 && below > 0 ? Math.max(MIN_PANEL, window.innerHeight - PANEL_MARGIN - below) : null);
+      setMaxH(r.right > panelLeft - 12 && below > 0 ? Math.min(0.8 * window.innerHeight, Math.max(MIN_PANEL, window.innerHeight - PANEL_MARGIN - below)) : null);
     };
     measure();
     window.addEventListener("resize", measure);

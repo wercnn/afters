@@ -128,7 +128,7 @@ Rounded cards, pill buttons, gradients, soft shadows, cream backgrounds, purple,
 - No sideways page scroll at 360 px.
 - Status messages ("New code sent to …", "Invite link copied") are `role="status"` regions next to the control, never inside a button. If copying fails, the link is shown in a selected read-only field.
 - Menu buttons say whether they are open (`aria-expanded`); decorative initials badges are hidden from screen readers.
-- On desktop the upload panel never covers the Upload photos and Download all buttons.
+- On desktop the upload panel does not cover the Upload photos and Download all buttons, except on very short windows (under about 500 px), where its 300 px minimum height can still overlap them.
 
 ## Related decisions
 - ADR-0001 (stack: Next.js and Tailwind)
