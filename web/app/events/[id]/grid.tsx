@@ -48,10 +48,10 @@ function SelectionNote({ selection, eventId }: { selection: SelectionState; even
   );
 }
 
-export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, currentUserId, deletePhoto, selection, requestSelectionZip, eventId }: {
+export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, currentUserId, isOwner, deletePhoto, selection, requestSelectionZip, eventId }: {
   photos: GridPhoto[]; filterId: string | null; groupName: string; eventTitle: string; retry: (photoId: string) => Promise<void>;
   zip: ZipState;
-  currentUserId: string; deletePhoto: (photoId: string) => Promise<void>;
+  currentUserId: string; isOwner: boolean; deletePhoto: (photoId: string) => Promise<void>;
   selection: SelectionState | null; requestSelectionZip: (form: FormData) => Promise<void>; eventId: string;
 }) {
   const router = useRouter();
@@ -197,7 +197,7 @@ export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, curr
       {/* The fixed bar would cover the last row of photos. */}
       {selecting && <div aria-hidden="true" className="h-28" />}
       {open && (
-        <Viewer photos={viewable} index={openIndex} eventTitle={eventTitle} currentUserId={currentUserId} deletePhoto={deletePhoto}
+        <Viewer photos={viewable} index={openIndex} eventTitle={eventTitle} currentUserId={currentUserId} isOwner={isOwner} deletePhoto={deletePhoto}
           opener={openerRef} onMove={(i) => setOpenId(viewable[i].id)} onClose={() => setOpenId(null)} />
       )}
     </section>

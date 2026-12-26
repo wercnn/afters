@@ -16,8 +16,8 @@ export function clockTime(local: string | null): string | null {
   return m ? `${m[1]}:${m[2]}` : null;
 }
 
-export function Viewer({ photos, index, eventTitle, currentUserId, deletePhoto, onMove, onClose, opener }: {
-  photos: GridPhoto[]; index: number; eventTitle: string; currentUserId: string;
+export function Viewer({ photos, index, eventTitle, currentUserId, isOwner, deletePhoto, onMove, onClose, opener }: {
+  photos: GridPhoto[]; index: number; eventTitle: string; currentUserId: string; isOwner: boolean;
   deletePhoto: (photoId: string) => Promise<void>;
   onMove: (index: number) => void; onClose: () => void;
   opener: React.RefObject<HTMLElement | null>;
@@ -65,6 +65,10 @@ export function Viewer({ photos, index, eventTitle, currentUserId, deletePhoto, 
 
   const time = clockTime(photo.takenAt);
   const mine = photo.uploaderId === currentUserId;
+  // The uploader or a group owner may delete (RLS decides; this only decides whether to show the button).
+  // An owner deleting someone else's photo is told whose it is.
+  const canDelete = mine || isOwner;
+  const whose = mine ? "" : `${photo.uploaderName}’s `;
   return (
     <div ref={box} role="dialog" aria-modal="true" aria-label={`Photo viewer, ${eventTitle}`} className="fixed inset-0 z-10 flex flex-col bg-ink text-white">
       <div className="flex items-center justify-between px-3 py-2">
@@ -101,15 +105,15 @@ export function Viewer({ photos, index, eventTitle, currentUserId, deletePhoto, 
         </p>
         <div className="flex flex-wrap gap-3">
           <a href={`/api/photos/${photo.id}/download`} className="btn bg-white text-ink">Download original</a>
-          {mine && (confirming ? (
+          {canDelete && (confirming ? (
             <>
               <form action={deletePhoto.bind(null, photo.id)}>
-                <SubmitButton className="btn btn-primary" autoFocus>Really delete?</SubmitButton>
+                <SubmitButton className="btn btn-primary" autoFocus>{mine ? "Really delete?" : `Really delete ${whose}photo?`}</SubmitButton>
               </form>
               <button type="button" className={outlineBtn} onClick={() => { keptIt.current = true; setConfirmId(null); }}>Keep it</button>
             </>
           ) : (
-            <button type="button" data-delete className={outlineBtn} onClick={() => setConfirmId(photo.id)}>Delete photo</button>
+            <button type="button" data-delete className={outlineBtn} onClick={() => setConfirmId(photo.id)}>{mine ? "Delete photo" : `Delete ${whose}photo`}</button>
           ))}
         </div>
       </div>
