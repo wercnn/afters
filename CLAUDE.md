@@ -19,21 +19,21 @@ It's used by one friend group first. The data model must still support many grou
 
 ## Settings
 - `AUTO_MERGE=true` — merge a PR yourself when CI is green and the reviewer verdict is APPROVE. If `false`, stop after opening each PR and list it in NEEDS_YOU.md.
-- PR size limit: **≤ 10 files and ≤ 400 changed lines**, not counting lockfiles, generated types and snapshots. Task 0.1 (scaffold) is exempt. If a task would go over, split it into `x.ya`, `x.yb` in PLAN.md first.
+- PR size limit: **≤ 10 files and ≤ 400 changed lines**. Test files (`web/e2e/`, `web/tests/`, `worker/tests/`, `supabase/tests/`) and docs files (`docs/`, PLAN.md, PROGRESS.md, and similar) don't count toward the 10 files; the 400 lines count everything except lockfiles, generated types and snapshots. Task 0.1 (scaffold) is exempt. If a task would go over, split it into `x.ya`, `x.yb` in PLAN.md first.
 
 ## Roles
 - **Orchestrator (you, Opus):** picks tasks, writes decision records and docs, opens PRs, merges. Implements tasks tagged `{opus}` yourself.
 - **implementer subagent (Sonnet):** implements all untagged tasks. Give it the task text, acceptance check, file budget, and relevant docs/decision records. It does not open PRs or merge.
 - **Reviewers (fresh context, see ADR-0010):**
-  - `reviewer` (Opus) for PRs of `{opus}` tasks, and for any PR touching migrations, RLS, auth, storage access or deletion.
-  - `reviewer-light` (Sonnet) for all other PRs.
+  - `reviewer` (Opus) for PRs of `{opus}` tasks; any PR touching the database (migrations, RLS), sign-in/auth, storage access or deletion; CLAUDE.md or config; and **any PR that deletes, skips or loosens an existing test** (removed or weaker checks, longer timeouts, added retries), even if it's UI only. Such a PR's description must list each loosened test and say why.
+  - `reviewer-light` (Sonnet) for all other PRs, including UI-and-test-only ones and docs-only ones. For a bug fix it must check that each new test really fails without the fix (from the PR's evidence, or by reasoning it through on the old code).
   Pass only the PR number, never your own reasoning.
 
 ## Workflow per task (one task = one branch = one PR)
 1. `git switch main && git pull`. Pick the first unchecked task in PLAN.md. If it's **[YOU]**, stop (see Stop conditions).
 2. `git switch -c task/<id>-<short-name>` (e.g. `task/1.4-worker-loop`).
 3. Implement: delegate to `implementer`, or do it yourself if tagged `{opus}`.
-4. Run the acceptance check and `make test` locally. **Self-check before the PR:** go through your own diff against the "Edge cases" list, the acceptance check and the docs rules (steps 5–7), and fix what you find.
+4. Run the acceptance check and `make test` locally. **Self-check before opening the PR (missing docs caused most fix rounds):** go through your own diff against the "Edge cases" list, the acceptance check and the docs rules (steps 5–7), and fix what you find.
 5. **Decisions:** if a real choice was made (a library picked, a schema shape, a threshold, a trade-off, a deviation from the plan), write `docs/decisions/NNNN-<slug>.md` from the template and add a row to `docs/DECISIONS.md`. If no real choice was made, write no decision record.
 6. **Docs:** update the topic doc(s) the change affects (`docs/architecture.md`, `docs/data-model.md`, `docs/worker.md`, `docs/auth-and-privacy.md`, `docs/awards.md`, `docs/eval.md`), referencing decisions by ID. Any migration change must update `docs/data-model.md` in the same PR.
 7. Tick the task in PLAN.md and add one line to PROGRESS.md (`<id> — <what> — PR #n`).
@@ -46,7 +46,8 @@ It's used by one friend group first. The data model must still support many grou
    Docs: docs/worker.md
    ```
    (`Decisions: none` if none.) Several commits per branch are fine; PRs are squash-merged.
-9. `git push -u origin HEAD`, then `gh pr create` using `.github/pull_request_template.md`, title `[<id>] <short description>`.
+9. **Overlap:** the next PR may be started while the previous one waits for review or CI, if they touch different files. At most two open, one local test run at a time, merged one by one; after each merge that changes the app, wait for the deploy and run `make smoke`.
+   `git push -u origin HEAD`, then `gh pr create` using `.github/pull_request_template.md`, title `[<id>] <short description>`.
 10. Delegate to the right reviewer with the PR number. **Docs-only PRs** (only `docs/`, PLAN.md, PROGRESS.md, NEEDS_YOU.md or YOUR_CHECKLIST.md) get one `reviewer-light` pass, even for an `{opus}` task; a verdict that has only non-blocking points needs no second round (ADR-0010). Anything touching code, config, auth, the database or CLAUDE.md keeps the normal review.
 11. If the verdict is **CHANGES**: send the comments to the implementer (or fix them yourself for `{opus}` tasks), push, re-review. Max 2 fix rounds, then stop (NEEDS_YOU.md). Note each round's reason in a few words in the task's PROGRESS.md line (`fix round: <reason>`), so repeated causes show up.
 12. If the verdict is **APPROVE** and `gh pr checks` is all green: with `AUTO_MERGE=true`, `gh pr merge --squash --delete-branch`. With `false`, stop and list the PR in NEEDS_YOU.md.

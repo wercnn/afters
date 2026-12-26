@@ -65,3 +65,4 @@ process — Implementer self-checks its diff before the PR; docs-only PRs get on
 1.8h fix PR 6 — Download links redirect instead of raw JSON (sign-in, or back to the event with a message; signed-out link does no lookup), stuck zip shows Try again after 10 min, auto-refresh pauses in hidden tabs, safe retry rollback — PR #58 — fix round: ADR-0018 not amended for the new stuck-zip rule; signed-out lookup leaked photo existence
 1.8h fix PR 6 docs — ADR-0018 amended (stuck zip after 10 min may be retried), checklist ticks for gaps 23/36/37 — PR #59
 ideas — Owner's face-off voting idea recorded in PLAN.md (not scheduled; needs faces and consent first) — PR #60
+rules 2 — Test and docs files don't count toward the 10-file limit; two PRs may overlap (different files); reviewer-light for UI/test-only PRs and it checks failing-first; loosening any test needs the full reviewer (ADR-0010 amended) — PR #62
