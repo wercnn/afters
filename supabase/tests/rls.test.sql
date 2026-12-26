@@ -97,7 +97,7 @@ select throws_ok('select * from public.user_face_profiles', '42501', null, 'cent
 
 delete from public.photos where id = '99999999-0000-0000-0000-000000000001';
 select is((select count(*) from public.photos where id = '99999999-0000-0000-0000-000000000001')::int, 1,
-          'only the uploader can delete a photo');
+          'a member cannot delete another member''s photo');
 
 update public.events set title = 'Renamed' where id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
 select is((select title from public.events where id = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'), 'Friendsgiving', 'member cannot change events');
