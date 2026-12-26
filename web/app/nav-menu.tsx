@@ -3,11 +3,10 @@
 // plus the phone top bar and the menu itself, the only event list on phone (ADR-0019).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useFullScreen } from "@/components/use-full-screen";
 import { InviteStatus, useInviteLink } from "@/components/invite-link";
 import { SubmitButton } from "@/components/submit-button";
-import { playCue, unlockAudio } from "@/lib/sound";
 import { signOut } from "./sign-out";
 import {
   NAV_ROW, NAV_ROW_SUBTITLE, NAV_ROW_TITLE, SIDEBAR_BODY, SIDEBAR_FOOTER, SIDEBAR_NAME, TOPBAR, TOPBAR_NAME,
@@ -32,21 +31,9 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
     e.preventDefault();
     onNavigate(href);
   };
-  // Sound and a white flash over the sidebar/menu when the link is copied (not when the share sheet opens). The flash is skipped
-  // for reduced motion; each copy bumps the key, so the animation restarts. 90 ms in, so it lands with the shutter click.
-  const [flash, setFlash] = useState(0);
-  const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(flashTimer.current), []);
-  const invite = useInviteLink(inviteCode, () => {
-    playCue("copy");
-    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      clearTimeout(flashTimer.current);
-      flashTimer.current = setTimeout(() => setFlash((n) => n + 1), 90);
-    }
-  }, unlockAudio);
+  const invite = useInviteLink(inviteCode);
   return (
-    <div className={`relative ${SIDEBAR_BODY}`}>
-      {flash > 0 && <div key={flash} data-testid="flash" aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 animate-[flash_450ms_ease-out_forwards] bg-white opacity-0" />}
+    <div className={SIDEBAR_BODY}>
       <div className="flex items-center justify-between gap-2">
         <p id={nameId} className={`min-w-0 truncate ${SIDEBAR_NAME}`}>
           <Link href={`/groups/${groupId}`} onClick={go(`/groups/${groupId}`)} className="hover:underline">{groupName}</Link>
