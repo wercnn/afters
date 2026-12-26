@@ -103,7 +103,7 @@ Deleting the `auth.users` row cascades to the profile, and from there to `group_
 ## Policies
 Migration `20261225010000_rls_policies.sql` (ADR-0013). Every policy applies to the `authenticated` role. `anon` has no policies, so it sees nothing. The service role, which the worker and trusted server routes use, bypasses RLS.
 
-Membership is checked by `SECURITY DEFINER` helpers in the `private` schema, which the API doesn't expose: `is_group_member`, `is_group_owner`, `is_event_member`, `is_photo_member`, `is_face_member`, `shares_group_with` and `group_has_members`. "Owner" means the group owner (`group_members.role = 'owner'`).
+Membership is checked by `SECURITY DEFINER` helpers in the `private` schema, which the API doesn't expose: `is_group_member`, `is_group_owner`, `is_event_member`, `is_event_owner` (1.6ia), `is_photo_member`, `is_face_member`, `shares_group_with` and `group_has_members`. "Owner" means the group owner (`group_members.role = 'owner'`).
 
 | Table | select | insert | update | delete |
 |---|---|---|---|---|
@@ -112,7 +112,7 @@ Membership is checked by `SECURITY DEFINER` helpers in the `private` schema, whi
 | group_members | members | creator adds self as owner of a group with no members yet | owner; only `role` | self (leave) or owner |
 | events | members | members; only `group_id, title, date, created_by = self` | owner; only `title`, `date` | owner |
 | event_attendees | members | self, if a member | — | self |
-| photos | members | members, `uploader_id = self`, key matches `events/<event_id>/originals/<name>[.ext]`; only the upload columns | — (worker) | uploader |
+| photos | members | members, `uploader_id = self`, key matches `events/<event_id>/originals/<name>[.ext]`; only the upload columns | — (worker) | uploader or group owner (1.6ia, ADR-0013) |
 | face_clusters | members | — (worker) | — (server routes, 2.3) | — |
 | faces | members | — | — | — |
 | person_attributes | members | — | — | — |

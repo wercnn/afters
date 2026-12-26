@@ -17,7 +17,7 @@ Links go both ways: each record lists the tasks and PRs it affected, and each PR
 | ADR-0010 | Opus reviews risky PRs, Sonnet reviews small ones; docs-only and UI/test-only PRs get the light review; loosening a test needs the full review | accepted (amended twice) | all | #50, #61 | CLAUDE.md |
 | ADR-0011 | Local dev S3 = Supabase local storage S3 endpoint (not MinIO) | accepted | 0.1 | #1 | architecture.md, worker.md |
 | ADR-0012 | Schema conventions: uuid keys, text+CHECK statuses, cascade/null delete rules, RLS on from the start | accepted | 0.5a, 2.5 | #5 | data-model.md |
-| ADR-0013 | RLS design: SECURITY DEFINER membership helpers in `private`, column grants hide emails/embeddings, group owner controls events | accepted | 0.5b, 0.5c, 1.1 | #6, #7, #9 | data-model.md, auth-and-privacy.md |
+| ADR-0013 | RLS design: SECURITY DEFINER membership helpers in `private`, column grants hide emails/embeddings, group owner controls events; photos deleted by uploader or group owner (1.6ia) | accepted | 0.5b, 0.5c, 1.1, 1.6ia | #6, #7, #9, #76 | data-model.md, auth-and-privacy.md |
 | ADR-0014 | Upload limits (50 MB; JPEG/PNG/WebP/GIF/HEIC/AVIF/TIFF only, no SVG/video), presigned PUT + HEAD check, client hash untrusted, orphaned objects left for a later cleanup | accepted | 1.3a, 1.3b, 1.6 | #11, #12 | architecture.md |
 | ADR-0015 | Worker uses psycopg + plain SQL for the job queue (SKIP LOCKED); 3 attempts, 30s/60s backoff, 10-min stuck requeue | accepted | 1.4a, 1.4c, 1.8 | #13 | worker.md |
 | ADR-0016 | Image pipeline: Pillow + pillow-heif + numpy; own pHash (near-dup ≤ 6 bits) and Laplacian blur; 1000px WebP thumbs | accepted | 1.4b, 1.4c, 3.3, 1.6d1 | #14, #15, #28 | worker.md |
