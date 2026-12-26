@@ -1,4 +1,4 @@
-import { DeleteObjectsCommand, ListObjectsV2Command, HeadObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectsCommand, ListObjectsV2Command, HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 import { deflateSync } from "node:zlib";
@@ -210,5 +210,71 @@ test("deleting a photo that is already gone lands on the event page; ?error=dele
     const listed = await s3c.send(new ListObjectsV2Command({ Bucket, Prefix: `events/${eventId}/` }));
     const Objects = (listed.Contents ?? []).map((o) => ({ Key: o.Key! }));
     if (Objects.length) await s3c.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }));
+  }
+});
+
+// 1.6k: a delete queues ONE delayed rebuild only if a zip existed; more deletes push it back (ADR-0018).
+test("deleting after a zip existed removes it at once and queues one rebuild about 60 s ahead; later deletes push it back", async ({ page }) => {
+  test.setTimeout(300_000);
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await admin.storage.createBucket(process.env.S3_BUCKET!);
+  await signIn(page, `e2e-delzip-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await finishProfile(page, "Dee");
+  await joinRegulars(page);
+  await page.getByLabel("Title").fill(`Delete zip night ${Date.now()}`);
+  await page.getByLabel("Date").fill("2026-12-23");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  const eventId = page.url().split("/").pop()!;
+  const names = ["a.png", "b.png", "c.png"];
+  const zipJobs = async () => (await admin.from("jobs").select("id, status, run_after, payload")
+    .eq("type", "build_zip").eq("payload->>event_id", eventId).order("id")).data ?? [];
+  const del = async (name: string) => {
+    await page.getByRole("img", { name }).click();
+    await page.getByRole("button", { name: "Delete photo" }).click();
+    await page.getByRole("button", { name: "Really delete?" }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page.getByRole("img", { name })).toBeHidden();
+  };
+
+  try {
+    await page.getByLabel("Choose photos").setInputFiles(names.map((name, i) => ({ name, mimeType: "image/png", buffer: png(60 * i + 20, 200 - 60 * i, 90) })));
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(3);
+    await page.reload();
+    // CI has one worker for two Playwright workers, so thumbnails can take a while.
+    for (const n of names) await expect(page.getByRole("img", { name: n })).toBeVisible({ timeout: 150_000 });
+
+    // No zip before: the delete queues no build.
+    await del("a.png");
+    expect(await zipJobs()).toHaveLength(0);
+
+    // A zip existed (a done job and its object).
+    const { data: done } = await admin.from("jobs").insert({ type: "build_zip", status: "done", payload: { event_id: eventId } }).select("id").single();
+    await s3().send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: `events/${eventId}/zips/${done!.id}.zip`, Body: Buffer.from("zip") }));
+    await del("b.png");
+    expect(await zipKeys(eventId)).toEqual([]);
+    const afterFirst = (await zipJobs()).filter((j) => j.id !== done!.id);
+    expect(afterFirst).toHaveLength(1);
+    expect(afterFirst[0].status).toBe("queued");
+    const first = Date.parse(afterFirst[0].run_after);
+    expect(first).toBeGreaterThan(Date.now() + 30_000);
+    expect(first).toBeLessThan(Date.now() + 70_000);
+    await expect(page.getByText("Updating the zip after a photo was removed…")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Download all" })).toHaveCount(0);
+
+    // A second delete pushes the same job back; no second build.
+    await page.waitForTimeout(1_500);
+    await del("c.png");
+    const afterSecond = (await zipJobs()).filter((j) => j.id !== done!.id);
+    expect(afterSecond).toHaveLength(1);
+    expect(afterSecond[0].id).toBe(afterFirst[0].id);
+    expect(Date.parse(afterSecond[0].run_after)).toBeGreaterThan(first);
+  } finally {
+    await admin.from("jobs").delete().eq("payload->>event_id", eventId);
+    await admin.from("events").delete().eq("id", eventId);
+    const Bucket = process.env.S3_BUCKET!;
+    const listed = await s3().send(new ListObjectsV2Command({ Bucket, Prefix: `events/${eventId}/` }));
+    const Objects = (listed.Contents ?? []).map((o) => ({ Key: o.Key! }));
+    if (Objects.length) await s3().send(new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }));
   }
 });

@@ -32,12 +32,12 @@ Handlers must be safe to run twice: if `complete()` fails after a handler succee
 There is one worker, so near-duplicate marking runs one photo at a time. If two workers ever ran, two near-identical photos processed at the same moment could both end up `ready` (ADR-0016). Tests: `worker/tests/test_process_photo.py` runs against local Postgres and S3.
 
 ## build_zip
-`worker/app/build_zip.py`, registered in `HANDLERS` (task 1.5c1, ADR-0018). Payload `{event_id}`:
+`worker/app/build_zip.py`, registered in `HANDLERS` (task 1.5c1, ADR-0018). Payload `{event_id}`, plus `after_delete: true` when the web queues it 60 s after a photo delete (1.6k):
 1. Selects the event's `ready` photos, ordered by `created_at, id`. Duplicate, failed and processing photos are left out. No ready photos means no zip and a normal return.
 2. Writes the originals, untouched, into a temp file on disk with `ZIP_STORED`, then removes the temp file whatever happens. An original missing from storage (`NoSuchKey`/404) is skipped and logged, not fatal; any other storage error raises so the job retries. Each entry is dated `taken_at_local`, else `created_at`.
 3. Entry names are `original_filename`, or `photo-<id>.<ext>` if missing. `/`, `\`, control characters and leading dots are stripped, so nothing extracts as a hidden file. Case-insensitive clashes get " (2)", " (3)" before the extension. Names are capped at 255 UTF-8 bytes (stem truncated, extension kept, re-capped after the " (n)" suffix).
 4. Uploads to `events/<event_id>/zips/<job_id>.zip` (multipart through `storage.put_file`), then deletes the event's other zips, except selection zips under `zips/selections/`, which have their own expiry. Re-running a job rewrites the same key, so it is safe to run twice. If a newer `build_zip` job (queued, running or done) exists for the event, the job skips publishing and pruning, checked before building and again before upload, so a retried older job never deletes a newer zip.
-5. Zips are full copies of originals, so deleting a photo or an account must also delete the event's zips under `events/<event_id>/zips/` (ADR-0018). The next Download all rebuilds.
+5. Zips are full copies of originals, so deleting a photo or an account must also delete the event's zips under `events/<event_id>/zips/` (ADR-0018). After a photo delete the web queues a delayed rebuild itself if a zip existed (1.6k).
 
 ## build_selection_zip
 `build_zip.handle_selection`, registered in `HANDLERS` (task 1.6g, ADR-0018). Payload `{event_id, photo_ids, requested_by}`: a zip of the photos someone ticked in Select mode.
