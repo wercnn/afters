@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { FilmStrip } from "@/components/film-strip";
+import { SubmitButton } from "@/components/submit-button";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
 
 async function findGroup(code: string) {
@@ -54,7 +55,7 @@ async function Join({ params, searchParams }: {
         <div className="mt-auto">
           {user ? (
             <form action={joinGroup.bind(null, code)}>
-              <button className="btn btn-primary w-full">Join {group.name}</button>
+              <SubmitButton className="btn btn-primary w-full">Join {group.name}</SubmitButton>
             </form>
           ) : (
             <Link className="btn btn-primary w-full" href={`/signin?next=${encodeURIComponent(`/join/${code}`)}`}>

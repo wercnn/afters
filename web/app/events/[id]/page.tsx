@@ -105,7 +105,8 @@ async function deletePhoto(eventId: string, photoId: string) {
   if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${eventId}`)}`);
   const { data: photo } = await supabase.from("photos").select("id, uploader_id, storage_key, thumb_key, event_id")
     .eq("id", photoId).eq("event_id", eventId).maybeSingle();
-  if (!photo) notFound();
+  // Already gone (a second submit, or someone else deleted it): back to the event, never a 404.
+  if (!photo) redirect(`/events/${eventId}`);
   if (photo.uploader_id !== user.id) redirect(`/events/${eventId}`);
 
   const admin = supabaseAdmin();

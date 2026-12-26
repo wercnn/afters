@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { GridPhoto } from "./grid";
 import { SprocketRow } from "@/components/film-strip";
+import { SubmitButton } from "@/components/submit-button";
 
 const iconBtn = "flex size-11 items-center justify-center border border-white/40 bg-ink/70 text-white";
 const outlineBtn = "btn border-2 border-white text-white";
@@ -79,7 +80,7 @@ export function Viewer({ photos, index, eventTitle, currentUserId, deletePhoto, 
           {mine && (confirming ? (
             <>
               <form action={deletePhoto.bind(null, photo.id)}>
-                <button className="btn btn-primary">Really delete?</button>
+                <SubmitButton className="btn btn-primary">Really delete?</SubmitButton>
               </form>
               <button type="button" className={outlineBtn} onClick={() => setConfirmId(null)}>Keep it</button>
             </>
