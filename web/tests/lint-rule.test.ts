@@ -15,11 +15,12 @@ tester.run("no-plain-button-in-action-form", rule, {
     { code: "const a = <form><button>Go</button></form>;" },
     { code: "const a = <div><button>Go</button></div>;" },
     { code: "const a = <button>Go</button>;" },
+    { code: "const a = <form method=\"post\" action=\"/api/x\"><button type=\"submit\">Go</button></form>;" },
   ],
   invalid: [
     { code: "const a = <form action={f}><button>Go</button></form>;", errors: [{ messageId: "plain" }] },
     { code: "const a = <form action={f}><button type=\"submit\">Go</button></form>;", errors: [{ messageId: "plain" }] },
     { code: "const a = <form action={f}><div><p><button className='x'>Go</button></p></div></form>;", errors: [{ messageId: "plain" }] },
-    { code: "const a = <form action=\"/x\">{ok && <button>Go</button>}</form>;", errors: [{ messageId: "plain" }] },
+    { code: "const a = <form action={f}>{ok && <button>Go</button>}</form>;", errors: [{ messageId: "plain" }] },
   ],
 });

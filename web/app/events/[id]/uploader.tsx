@@ -4,6 +4,7 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { setUploadsInProgress } from "@/lib/upload-activity";
 import { API_TIMEOUT_MS, classifyUploadError, PUT_IDLE_MS, UploadError } from "@/lib/upload-client";
 import { useFullScreen } from "@/components/use-full-screen";
 import { validateFile, STORAGE_BUSY } from "@/lib/upload-rules";
@@ -255,6 +256,12 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
     watch.observe(bar);
     return () => watch.disconnect();
   }, [phone, hidden, n > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Tell Sign out how many files are still going, so it can warn first (lib/upload-activity.ts).
+  useEffect(() => {
+    setUploadsInProgress(going);
+    return () => setUploadsInProgress(0);
+  }, [going]);
 
   // Warn before a reload or leaving while files are still hashing, waiting or uploading.
   useEffect(() => {
