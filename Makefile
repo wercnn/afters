@@ -1,4 +1,4 @@
-.PHONY: install env dev stop test test-db test-web test-e2e test-e2e-ui test-worker db-reset eval s3-check deploy-db r2-cors signin-code smoke allow-group-creator
+.PHONY: install env dev stop test test-db test-web test-e2e test-e2e-ui test-worker db-reset eval s3-check deploy-db r2-cors signin-code smoke allow-group-creator bugbash-setup bugbash-code bugbash-cleanup
 
 # Export .env (if present) to child processes
 ifneq (,$(wildcard .env))
@@ -82,3 +82,16 @@ smoke:
 # Let the owner (SMOKE_TEST_EMAIL) start groups in production (ADR-0021). Sign in once on the site first.
 allow-group-creator:
 	@$(PROD) node --experimental-strip-types --no-warnings web/scripts/allow-group-creator.ts
+
+# Bug bash on the live site (docs/bug-bash.md). Acts only on bugbash-a/b@example.com and their throwaway group; sends no email.
+bugbash-setup:
+	@$(PROD) node --experimental-strip-types --no-warnings web/scripts/bugbash.ts setup
+
+# make bugbash-code WHO=a   (or b): prints a fresh 6-digit sign-in code.
+bugbash-code:
+	@test -n "$(WHO)" || { echo "usage: make bugbash-code WHO=a|b"; exit 2; }
+	@$(PROD) node --experimental-strip-types --no-warnings web/scripts/bugbash.ts code $(WHO)
+
+# Deletes the throwaway group, its photos and storage objects, and both accounts.
+bugbash-cleanup:
+	@$(PROD) node --experimental-strip-types --no-warnings web/scripts/bugbash.ts cleanup
