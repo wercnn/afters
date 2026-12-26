@@ -19,13 +19,13 @@ It's used by one friend group first. The data model must still support many grou
 
 ## Settings
 - `AUTO_MERGE=true` — merge a PR yourself when CI is green and the reviewer verdict is APPROVE. If `false`, stop after opening each PR and list it in NEEDS_YOU.md.
-- PR size limit: **≤ 10 files and ≤ 400 changed lines**. Test files (`web/e2e/`, `web/tests/`, `worker/tests/`, `supabase/tests/`) and docs files (`docs/`, PLAN.md, PROGRESS.md, and similar) don't count toward the 10 files; the 400 lines count everything except lockfiles, generated types and snapshots. Task 0.1 (scaffold) is exempt. If a task would go over, split it into `x.ya`, `x.yb` in PLAN.md first.
+- PR size limit: **≤ 10 files and ≤ 400 changed lines**. Test files (`web/e2e/`, `web/tests/`, `worker/tests/`, `supabase/tests/`) and docs files (`docs/`, PLAN.md, PROGRESS.md, NEEDS_YOU.md, YOUR_CHECKLIST.md) don't count toward the 10 files. CLAUDE.md and `.claude/` are config, not docs, and do count; the 400 lines count everything except lockfiles, generated types and snapshots. Task 0.1 (scaffold) is exempt. If a task would go over, split it into `x.ya`, `x.yb` in PLAN.md first.
 
 ## Roles
 - **Orchestrator (you, Opus):** picks tasks, writes decision records and docs, opens PRs, merges. Implements tasks tagged `{opus}` yourself.
 - **implementer subagent (Sonnet):** implements all untagged tasks. Give it the task text, acceptance check, file budget, and relevant docs/decision records. It does not open PRs or merge.
 - **Reviewers (fresh context, see ADR-0010):**
-  - `reviewer` (Opus) for PRs of `{opus}` tasks; any PR touching the database (migrations, RLS), sign-in/auth, storage access or deletion; CLAUDE.md or config; and **any PR that deletes, skips or loosens an existing test** (removed or weaker checks, longer timeouts, added retries), even if it's UI only. Such a PR's description must list each loosened test and say why.
+  - `reviewer` (Opus) for PRs of `{opus}` tasks; any PR touching the database (migrations, RLS), sign-in/auth, storage access or deletion; CLAUDE.md or config (`.claude/`, `.github/`, `Makefile`, `scripts/`, `web/next.config.ts`, `web/vercel.json`, `web/eslint.config.mjs`, `web/eslint-rules/`, `supabase/config*`, `worker/Dockerfile`); and **any PR that deletes, skips or loosens an existing test** (removed or weaker checks, longer timeouts, added retries), even if it's UI only. Such a PR's description must list each loosened test and say why.
   - `reviewer-light` (Sonnet) for all other PRs, including UI-and-test-only ones and docs-only ones. For a bug fix it must check that each new test really fails without the fix (from the PR's evidence, or by reasoning it through on the old code).
   Pass only the PR number, never your own reasoning.
 
@@ -46,7 +46,7 @@ It's used by one friend group first. The data model must still support many grou
    Docs: docs/worker.md
    ```
    (`Decisions: none` if none.) Several commits per branch are fine; PRs are squash-merged.
-9. **Overlap:** the next PR may be started while the previous one waits for review or CI, if they touch different files. At most two open, one local test run at a time, merged one by one; after each merge that changes the app, wait for the deploy and run `make smoke`.
+9. **Overlap:** the next PR may be started while the previous one waits for review or CI, if they touch different files apart from the shared lists (PLAN.md, PROGRESS.md, docs/edge-case-audit.md). At most two open, one local test run at a time, merged one by one. Before merging the second, merge `main` into its branch (no force-push, so no rebase), resolve those list conflicts, and let its checks re-run. After each merge that changes the app, wait for the deploy and run `make smoke`.
    `git push -u origin HEAD`, then `gh pr create` using `.github/pull_request_template.md`, title `[<id>] <short description>`.
 10. Delegate to the right reviewer with the PR number. **Docs-only PRs** (only `docs/`, PLAN.md, PROGRESS.md, NEEDS_YOU.md or YOUR_CHECKLIST.md) get one `reviewer-light` pass, even for an `{opus}` task; a verdict that has only non-blocking points needs no second round (ADR-0010). Anything touching code, config, auth, the database or CLAUDE.md keeps the normal review.
 11. If the verdict is **CHANGES**: send the comments to the implementer (or fix them yourself for `{opus}` tasks), push, re-review. Max 2 fix rounds, then stop (NEEDS_YOU.md). Note each round's reason in a few words in the task's PROGRESS.md line (`fix round: <reason>`), so repeated causes show up.
