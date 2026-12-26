@@ -34,7 +34,7 @@ async function createEvent(groupId: string, formData: FormData) {
 
 const ERRORS: Record<string, string> = {
   title: "Give the event a title of 1 to 80 characters.",
-  date: "Pick a valid date.",
+  date: "Pick a real date between 2000 and a year from today.",
   create: "Couldn't create the event just now. Please try again.",
 };
 

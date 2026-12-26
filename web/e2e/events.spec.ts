@@ -72,7 +72,7 @@ test("an impossible event date shows an error instead of throwing", async ({ pag
   await page.getByLabel("Title").fill("Bad date night");
   await page.getByLabel("Date").evaluate((el: HTMLInputElement) => { el.type = "text"; el.value = "2026-13-45"; });
   await page.getByRole("button", { name: "Create event" }).click();
-  await expect(page.getByText("Pick a valid date.")).toBeVisible();
+  await expect(page.getByText("Pick a real date between 2000 and a year from today.")).toBeVisible();
   await expect(page).toHaveURL(/error=date/);
 });
 

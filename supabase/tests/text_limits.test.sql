@@ -1,7 +1,7 @@
 -- Fix PR 4 tests: name, title and display_name limits are enforced by the database (23514 = check violation).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(16);
 
 create function pg_temp.login(uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
@@ -16,6 +16,12 @@ select throws_ok($$update public.profiles set display_name = repeat('a', 41) whe
   '23514', null, '41-character display name is refused');
 select throws_ok($$update public.profiles set display_name = '   ' where id = '11111111-1111-1111-1111-111111111111'$$,
   '23514', null, 'blank display name is refused');
+select throws_ok($$update public.profiles set display_name = E'\t\n' where id = '11111111-1111-1111-1111-111111111111'$$,
+  '23514', null, 'a display name of only tabs and newlines is refused');
+select throws_ok($$update public.profiles set display_name = chr(160) || chr(8203) where id = '11111111-1111-1111-1111-111111111111'$$,
+  '23514', null, 'a display name of only non-breaking and zero-width spaces is refused');
+select throws_ok($$insert into public.groups (name, created_by) values (E'\t', '11111111-1111-1111-1111-111111111111')$$,
+  '23514', null, 'a group name of only a tab is refused');
 select lives_ok($$update public.profiles set display_name = repeat('a', 40) where id = '11111111-1111-1111-1111-111111111111'$$,
   '40-character display name is accepted');
 select lives_ok($$update public.profiles set display_name = repeat('😀', 40) where id = '11111111-1111-1111-1111-111111111111'$$,
