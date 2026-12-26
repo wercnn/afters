@@ -20,7 +20,8 @@ async function setup(page: import("@playwright/test").Page) {
     const id = data.user.id;
     await db.from("profiles").update({ display_name: name }).eq("id", id);
     await db.from("group_members").insert({ group_id: g.id, user_id: id, role: "member" });
-    await db.from("photos").insert({ event_id: eventId, uploader_id: id, storage_key: `x/${eventId}/${id}`, sha256: `${eventId}-${id}`, status });
+    // A thumb key, so a ready row shows as a photo (a ready row without one shows as failed, 1.8o).
+    await db.from("photos").insert({ event_id: eventId, uploader_id: id, storage_key: `x/${eventId}/${id}`, sha256: `${eventId}-${id}`, status, thumb_key: `x/${eventId}/${id}-thumb` });
     return id;
   };
   const longId = await person(LONG, "ready");
