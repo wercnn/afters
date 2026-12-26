@@ -114,7 +114,7 @@ export function EventActions({ zip, hasReady, readyCount, eventId, requestZip, f
       ) : zip.state === "updating" ? (
         <>
           <p role="status" className={`${note} order-first text-ink-2 lg:order-none`}>Updating the zip after a photo was removed…</p>
-          <button type="button" disabled className={`btn btn-secondary ${grow} disabled:opacity-50`}><Spinner />Making zip</button>
+          <button type="button" disabled className={`btn btn-secondary ${grow} disabled:opacity-50`}><Spinner />Zipping {all}…</button>
         </>
       ) : zip.state === "stuck" ? (
         <>
