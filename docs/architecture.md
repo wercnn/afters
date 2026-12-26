@@ -119,6 +119,9 @@ Stage 1 (ADR-0020): the site is on `https://afters-beta.vercel.app` (Vercel, roo
 - `make allow-group-creator` puts SMOKE_TEST_EMAIL's existing account on the group-creator allow-list (ADR-0021).
 - `make signin-code` prints a 6-digit code for the owner in stage 1. On the sign-in page, tap "I already have a code" (no email is sent), then run it and type the code.
 
+## Deploys from git
+`web/vercel.json` sets `git.deploymentEnabled` so only `main` deploys (`"**": false` matches branch names with a slash, such as `task/…`; `"main": true`). PR pushes no longer create Vercel deployments, which counted toward the free plan's daily limit even when the build was skipped (owner, 2026-12-26). The worker deploys separately on Railway from `main`.
+
 ## CI
 `.github/workflows/ci.yml` runs three parts in parallel on every PR and push to main (task 1.8j2): `checks` (pgTAP, Vitest, pytest via `make test-checks`, after `npm ci`) and the Playwright tests in two shards (`make test-e2e SHARD=1/2` and `2/2`, Playwright's `--shard`, `fail-fast: false`), each starting its own Supabase and running `make install`. A final job named `test`, the required check, passes only if every part succeeded (a failed, cancelled or skipped part fails it). Every test runs exactly once; there are no retries; all jobs use free standard runners. In CI (`CI` set) Playwright runs the app as a production build. The Playwright browsers are cached on the hash of `web/package-lock.json`, and a `supabase stop --no-backup` runs before each start (the start twice failed with port 54322 in use). Timing: one job took a median of about 6.4 min; the split takes about 4.6 min (see PROGRESS.md), roughly 3× the runner minutes on free runners.
 

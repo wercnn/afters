@@ -15,6 +15,7 @@ import { DeleteEvent } from "./delete-event";
 import { deleteEvent } from "./delete-event-action";
 import { ErrorBanner } from "@/components/error-banner";
 import { EVENT_MAIN, EVENT_TITLE } from "@/lib/layout";
+import { stampDate } from "@/lib/stamp";
 import {
   byParam, chunk, eventPath, parseBy, parseSelection, SELECTION_MAX, SELECTION_READ_CHUNK, selectionJobId, selectionKey,
   selectionState, type SelectionState,
@@ -22,7 +23,6 @@ import {
 
 type Attendee = { user_id: string; profiles: { display_name: string | null } | null };
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 // A build_zip job pending longer than this is treated as stuck (worker down or crashed): shown as "Taking a while"
 // with Try again, and a new job may be enqueued.
 const ZIP_STUCK_MS = 10 * 60 * 1000;
@@ -33,11 +33,6 @@ function pendingTooLong(job: { status: string; created_at: string; locked_at: st
   return Date.now() - Date.parse(since) > ZIP_STUCK_MS;
 }
 
-// From the YYYY-MM-DD string, so no timezone can shift the day.
-function stampDate(date: string) {
-  const [y, m, d] = date.split("-");
-  return { stamp: `${d} ${m} ’${y.slice(2)}`, long: `${Number(d)} ${MONTHS[Number(m) - 1]} ${y}` };
-}
 
 async function setAttendance(eventId: string, present: boolean) {
   "use server";
