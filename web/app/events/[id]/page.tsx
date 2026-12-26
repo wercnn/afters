@@ -16,6 +16,15 @@ type Person = { id: string; name: string };
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const PHONE_PEOPLE = 5;
 const DESKTOP_PEOPLE = 10;
+// A build_zip job pending longer than this is treated as stuck (worker down or crashed): shown as "Taking a while"
+// with Try again, and a new job may be enqueued.
+const ZIP_STUCK_MS = 10 * 60 * 1000;
+
+// Age of a pending job: from when it started running if it is running, else from when it was created.
+function pendingTooLong(job: { status: string; created_at: string; locked_at: string | null }) {
+  const since = job.status === "running" && job.locked_at ? job.locked_at : job.created_at;
+  return Date.now() - Date.parse(since) > ZIP_STUCK_MS;
+}
 
 // From the YYYY-MM-DD string, so no timezone can shift the day.
 function stampDate(date: string) {
@@ -58,7 +67,8 @@ async function retryPhoto(eventId: string, photoId: string) {
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${eventId}`)}`);
-  const { data: seen } = await supabase.from("photos").select("id").eq("id", photoId).eq("event_id", eventId).maybeSingle();
+  const { data: seen, error: seenError } = await supabase.from("photos").select("id").eq("id", photoId).eq("event_id", eventId).maybeSingle();
+  if (seenError) { console.error("retry visibility read failed", seenError.message); redirect(`/events/${eventId}?error=retry`); }
   if (!seen) notFound();
   const admin = supabaseAdmin();
   const { data: photo } = await admin.from("photos").select("status").eq("id", photoId).maybeSingle();
@@ -78,7 +88,8 @@ async function retryPhoto(eventId: string, photoId: string) {
       if (jobError) {
         // No job would ever pick it up: put the photo back to failed so Retry shows again.
         console.error("retry enqueue failed", jobError.message);
-        const { error: undo } = await admin.from("photos").update({ status: "failed" }).eq("id", photoId);
+        // Conditional, so it can't overwrite the state a concurrent retry has already moved the photo to.
+        const { error: undo } = await admin.from("photos").update({ status: "failed" }).eq("id", photoId).eq("status", "processing");
         if (undo) console.error("retry rollback failed", undo.message);
         failed = true;
       }
@@ -88,19 +99,21 @@ async function retryPhoto(eventId: string, photoId: string) {
 }
 
 // Any group member may ask for a zip. Visibility is checked as the user (RLS); the job insert needs the
-// service role. Nothing is enqueued while a build_zip job for this event is queued or running (ADR-0018).
+// service role. Nothing is enqueued while a build_zip job for this event is queued or running, unless that job
+// has been pending for over 10 minutes (stuck), when a new one is allowed (ADR-0018).
 async function requestZip(eventId: string) {
   "use server";
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${eventId}`)}`);
-  const { data: seen } = await supabase.from("events").select("id").eq("id", eventId).maybeSingle();
+  const { data: seen, error: seenError } = await supabase.from("events").select("id").eq("id", eventId).maybeSingle();
+  if (seenError) { console.error("zip visibility read failed", seenError.message); redirect(`/events/${eventId}?error=zip`); }
   if (!seen) notFound();
   const admin = supabaseAdmin();
-  const { data: live } = await admin.from("jobs").select("id").eq("type", "build_zip")
-    .in("status", ["queued", "running"]).eq("payload->>event_id", eventId).limit(1);
+  const { data: live } = await admin.from("jobs").select("id, status, created_at, locked_at").eq("type", "build_zip")
+    .in("status", ["queued", "running"]).eq("payload->>event_id", eventId);
   let failed = false;
-  if ((live ?? []).length === 0) {
+  if ((live ?? []).every(pendingTooLong)) {
     const { error } = await admin.from("jobs").insert({ type: "build_zip", payload: { event_id: eventId } });
     if (error) { console.error("zip enqueue failed", error.message); failed = true; }
   }
@@ -163,13 +176,13 @@ async function deletePhoto(eventId: string, photoId: string) {
   redirect(`/events/${eventId}`);
 }
 
-// Latest build_zip job decides: pending means preparing; failed means failed; done with the zip present in storage means ready.
+// Latest build_zip job decides: pending means preparing (or stuck after 10 minutes); failed means failed; done with the zip present in storage means ready.
 async function zipState(eventId: string): Promise<ZipState> {
-  const { data: jobs } = await supabaseAdmin().from("jobs").select("id, status, updated_at")
+  const { data: jobs } = await supabaseAdmin().from("jobs").select("id, status, updated_at, created_at, locked_at")
     .eq("type", "build_zip").eq("payload->>event_id", eventId).order("id", { ascending: false }).limit(1);
   const job = jobs?.[0];
   if (!job) return { state: "none" };
-  if (job.status === "queued" || job.status === "running") return { state: "preparing" };
+  if (job.status === "queued" || job.status === "running") return { state: pendingTooLong(job) ? "stuck" : "preparing" };
   if (job.status === "done" && (await headObject(`events/${eventId}/zips/${job.id}.zip`)) !== null) {
     return { state: "ready", at: job.updated_at };
   }
@@ -299,6 +312,9 @@ async function Event({ params, searchParams }: {
       )}
       {error === "retry" && (
         <p role="alert" className="text-red-text">Couldn’t retry that photo. Please try again.</p>
+      )}
+      {error === "download" && (
+        <p role="alert" className="text-red-text">That download isn’t available any more. Try again, or reload the page.</p>
       )}
       {error === "delete" && (
         <p role="alert" className="text-red-text">Couldn’t delete that photo. Please try again.</p>

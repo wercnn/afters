@@ -109,14 +109,29 @@ test("grid shows the thumbnail, downloads the exact original, retries a failed p
     await admin.from("jobs").delete().eq("payload->>photo_id", photoId);
     await admin.from("photos").update({ status: "failed" }).eq("id", photoId);
 
-    // Access: signed out gets 401, a signed-in non-member gets 404.
+    // Access: signed out goes to sign-in, a signed-in non-member to the event (which is a 404 page for them).
+    // Never JSON, and never a redirect to a storage URL.
     const anon = await browser.newContext();
-    expect((await anon.request.get(`/api/photos/${photoId}/download`, { maxRedirects: 0 })).status()).toBe(401);
+    const signedOut = await anon.request.get(`/api/photos/${photoId}/download`, { maxRedirects: 0 });
+    expect(signedOut.status()).toBe(302);
+    expect(new URL(signedOut.headers().location).pathname + new URL(signedOut.headers().location).search)
+      .toBe(`/signin?next=${encodeURIComponent(`/events/${eventId}`)}`);
     const otherPage = await anon.newPage();
     await signIn(otherPage, `e2e-grid-other-${Date.now()}@example.com`);
     await finishProfile(otherPage, "Nobody");
     await expect(otherPage.getByRole("button", { name: "That’s me" })).toBeHidden();
-    expect((await anon.request.get(`/api/photos/${photoId}/download`, { maxRedirects: 0 })).status()).toBe(404);
+    const hidden = await anon.request.get(`/api/photos/${photoId}/download`, { maxRedirects: 0 });
+    expect(hidden.status()).toBe(302);
+    const loc = new URL(hidden.headers().location);
+    expect(loc.pathname + loc.search).toBe(`/events/${eventId}?error=download`);
+    // Following it, the non-member gets the not-found page: no event, no banner.
+    await otherPage.goto(`/events/${eventId}?error=download`);
+    await expect(otherPage.getByText("This page could not be found")).toBeVisible();
+    await expect(otherPage.getByRole("alert").filter({ hasText: "download" })).toHaveCount(0);
+    // A photo that no longer exists has no event to go to: home.
+    const gone = await anon.request.get("/api/photos/00000000-0000-0000-0000-000000000000/download", { maxRedirects: 0 });
+    expect(gone.status()).toBe(302);
+    expect(new URL(gone.headers().location).pathname).toBe("/");
     await anon.close();
   } finally {
     const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
