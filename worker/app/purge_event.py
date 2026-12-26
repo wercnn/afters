@@ -12,6 +12,9 @@ from psycopg.types.json import Jsonb
 from app import jobs, storage
 
 PURGE_DELAY = "15 minutes"
+# A job that never finishes (a type no worker handles, say) must not put the purge off forever: after this many
+# postpones (about 2 hours) it purges anyway. Rows are gone by then, so nothing can serve what a late job writes.
+MAX_POSTPONES = 8
 
 
 def event_prefix(event_id: str) -> str:
@@ -19,6 +22,7 @@ def event_prefix(event_id: str) -> str:
 
 
 def _valid_event_id(raw: object) -> str | None:
+    """A uuid in canonical form, or None (used for the event id and each photo id)."""
     try:
         return str(uuid.UUID(str(raw)))
     except ValueError:
@@ -35,7 +39,8 @@ def handle(job: jobs.Job) -> None:
             print(f"purge_event: event {event_id} still exists, refusing to purge", flush=True)
             return
         # Zip jobs name the event; photo jobs name only the photo, so the web passes the event's photo ids.
-        photo_ids = [str(p) for p in (job.payload.get("photo_ids") or [])]
+        raw_ids = job.payload.get("photo_ids")
+        photo_ids = [i for i in (_valid_event_id(p) for p in raw_ids) if i] if isinstance(raw_ids, list) else []
         busy = conn.execute(
             """select 1 from public.jobs
                where type <> 'purge_event' and status in ('queued', 'running')
@@ -43,10 +48,12 @@ def handle(job: jobs.Job) -> None:
                limit 1""",
             (event_id, photo_ids),
         ).fetchone()
-        if busy:
+        postponed = job.payload.get("postponed", 0)
+        postponed = postponed if isinstance(postponed, int) and postponed >= 0 else MAX_POSTPONES
+        if busy and postponed < MAX_POSTPONES:
             conn.execute(
                 f"insert into public.jobs (type, payload, run_after) values ('purge_event', %s, now() + interval '{PURGE_DELAY}')",
-                (Jsonb(job.payload),),
+                (Jsonb({**job.payload, "postponed": postponed + 1}),),
             )
             print(f"purge_event: event {event_id} still has jobs running, trying again later", flush=True)
             return

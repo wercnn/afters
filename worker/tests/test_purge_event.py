@@ -48,7 +48,7 @@ def _event(conn, cleanup, keep_row: bool) -> str:
 
 
 def _run(eid, photo_ids=None):
-    payload = {"event_id": eid, "photo_ids": photo_ids or []}
+    payload = {"event_id": eid, "photo_ids": [] if photo_ids is None else photo_ids}
     purge_event.handle(jobs.Job(id=0, type="purge_event", payload=payload, attempts=1))
 
 
@@ -109,7 +109,32 @@ def test_finished_jobs_dont_hold_it_up(conn, cleanup):
 
 
 @pytest.mark.parametrize("bad", [None, "", "not-a-uuid", "../", 42])
-def test_ignores_a_job_without_a_valid_event_id(conn, bad):
-    before = len(storage.list_keys("events/"))
+def test_ignores_a_job_without_a_valid_event_id(conn, cleanup, bad):
+    other = _event(conn, cleanup, keep_row=False)
     purge_event.handle(jobs.Job(id=0, type="purge_event", payload={"event_id": bad}, attempts=1))
-    assert len(storage.list_keys("events/")) == before
+    assert len(storage.list_keys(f"events/{other}/")) == 4
+
+
+def test_gives_up_waiting_after_max_postpones(conn, cleanup):
+    eid = _event(conn, cleanup, keep_row=False)
+    conn.execute("insert into public.jobs (type, payload, status) values ('some_future_job', %s, 'queued')",
+                 (Jsonb({"event_id": eid}),))
+    purge_event.handle(jobs.Job(id=0, type="purge_event", payload={"event_id": eid, "postponed": 7}, attempts=1))
+    later = conn.execute("""select payload from public.jobs where type = 'purge_event' and status = 'queued'
+                            and payload->>'event_id' = %s""", (eid,)).fetchall()
+    assert [r["payload"]["postponed"] for r in later] == [8]
+    assert len(storage.list_keys(f"events/{eid}/")) == 4
+    purge_event.handle(jobs.Job(id=0, type="purge_event", payload={"event_id": eid, "postponed": 8}, attempts=1))
+    assert storage.list_keys(f"events/{eid}/") == []
+
+
+@pytest.mark.parametrize("ids", ["abc", [None, 3, "x"], {"a": 1}])
+def test_bad_photo_ids_are_ignored_not_split(conn, cleanup, ids):
+    eid = _event(conn, cleanup, keep_row=False)
+    conn.execute("insert into public.jobs (type, payload, status) values ('process_photo', %s, 'running')",
+                 (Jsonb({"photo_id": "a"}),))
+    try:
+        _run(eid, ids)
+        assert storage.list_keys(f"events/{eid}/") == []  # "abc" must not match the running job for photo "a"
+    finally:
+        conn.execute("delete from public.jobs where type = 'process_photo' and payload->>'photo_id' = 'a'")
