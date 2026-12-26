@@ -91,9 +91,9 @@ test("grid shows the thumbnail, downloads the exact original, retries a failed p
     await admin.from("jobs").update({ created_at: new Date(Date.now() - 3 * 60_000).toISOString() }).eq("id", job!.id);
     await page.reload();
     await expect(page.getByText("Taking a while")).toBeVisible();
-    const stuck = page.getByRole("button", { name: /^Stuck\? Retry Gus's night\.png$/ });
+    const stuck = page.getByRole("button", { name: /^Try again Gus's night\.png$/ });
     await expect(stuck).toBeVisible();
-    // Stuck? with a live job does nothing; once that job is finished, it enqueues exactly one new job.
+    // Try again with a live job does nothing; once that job is finished, it enqueues exactly one new job.
     const photoJobs = async () => {
       const { data } = await admin.from("jobs").select("id").eq("type", "process_photo").eq("payload->>photo_id", photoId);
       return data ?? [];
@@ -127,7 +127,7 @@ test("grid shows the thumbnail, downloads the exact original, retries a failed p
     expect(loc.pathname + loc.search).toBe(`/events/${eventId}?error=download`);
     // Following it, the non-member gets the not-found page: no event, no banner.
     await otherPage.goto(`/events/${eventId}?error=download`);
-    await expect(otherPage.getByText("This page could not be found")).toBeVisible();
+    await expect(otherPage.getByRole("heading", { name: "This page isn’t here" })).toBeVisible();
     await expect(otherPage.getByRole("alert").filter({ hasText: "download" })).toHaveCount(0);
     // A photo that no longer exists has no event to go to: home.
     const gone = await anon.request.get("/api/photos/00000000-0000-0000-0000-000000000000/download", { maxRedirects: 0 });

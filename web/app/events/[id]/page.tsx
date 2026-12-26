@@ -71,7 +71,7 @@ async function setAttendance(eventId: string, present: boolean) {
 
 // Any group member may retry. Visibility is checked as the user (RLS); the status reset and the job insert
 // need the service role (clients can't update photos or touch jobs). Does nothing unless the photo is failed,
-// or processing with no queued/running process_photo job. A double click can enqueue two jobs; the second is
+// or ready with no thumbnail (the grid shows that as failed), or processing with no queued/running process_photo job. A double click can enqueue two jobs; the second is
 // a no-op in the worker, which skips a photo that isn't processing (ADR-0017).
 async function retryPhoto(eventId: string, photoId: string) {
   "use server";
@@ -82,8 +82,9 @@ async function retryPhoto(eventId: string, photoId: string) {
   if (seenError) { console.error("retry visibility read failed", seenError.message); redirect(`/events/${eventId}?error=retry`); }
   if (!seen) notFound();
   const admin = supabaseAdmin();
-  const { data: photo } = await admin.from("photos").select("status").eq("id", photoId).maybeSingle();
-  let retry = photo?.status === "failed";
+  const { data: photo } = await admin.from("photos").select("status, thumb_key").eq("id", photoId).maybeSingle();
+  const noThumb = photo?.status === "ready" && !photo.thumb_key;
+  let retry = photo?.status === "failed" || noThumb;
   if (photo?.status === "processing") {
     const { data: live } = await admin.from("jobs").select("id").eq("type", "process_photo")
       .in("status", ["queued", "running"]).eq("payload->>photo_id", photoId).limit(1);
@@ -91,8 +92,9 @@ async function retryPhoto(eventId: string, photoId: string) {
   }
   let failed = false;
   if (retry) {
-    const { data: moved, error: moveError } = await admin.from("photos").update({ status: "processing" })
-      .eq("id", photoId).in("status", ["failed", "processing"]).select("id");
+    const move = admin.from("photos").update({ status: "processing" }).eq("id", photoId);
+    // A ready photo only moves while it still has no thumbnail.
+    const { data: moved, error: moveError } = await (noThumb ? move.eq("status", "ready").is("thumb_key", null) : move.in("status", ["failed", "processing"])).select("id");
     if (moveError) { console.error("retry status reset failed", moveError.message); failed = true; }
     else if (moved?.length) {
       const { error: jobError } = await admin.from("jobs").insert({ type: "process_photo", payload: { photo_id: photoId } });

@@ -12,9 +12,9 @@ function useClearParam(name: string) {
   });
 }
 
-export function ErrorBanner({ children }: { children: React.ReactNode }) {
+export function ErrorBanner({ children, id }: { children: React.ReactNode; id?: string }) {
   useClearParam("error");
-  return <p role="alert" className="text-red-text">{children}</p>;
+  return <p id={id} role="alert" className="text-red-text">{children}</p>;
 }
 
 /** A success message from `?done=…`, shown once in the same way (e.g. "Event deleted" after 1.6j). */

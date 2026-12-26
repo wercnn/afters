@@ -60,7 +60,7 @@ test("a non-member can't open a group page", async ({ page }) => {
   await expect(page.getByText("Signed in as Outsider", { exact: true })).toBeVisible();
   await page.goto("/groups/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
   await expect(page.getByRole("heading", { name: "The Regulars" })).toHaveCount(0);
-  await expect(page.getByText("404")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "This page isn’t here" })).toBeVisible();
 });
 
 // "I already have a code": straight to the boxes without sending an email (stage 1 of the deploy has a

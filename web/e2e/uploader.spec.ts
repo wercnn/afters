@@ -225,3 +225,23 @@ test("on a phone, Back closes the upload panel and the uploads keep running", wi
   await page.getByRole("button", { name: "Uploading 1…" }).click();
   await expect(page.locator('li[data-status="done"]')).toHaveCount(1, { timeout: 30_000 });
 }));
+
+// 1.8o: on a phone the reopen pill sits above the fixed Upload photos bar, not on top of it.
+test("on a phone, the upload pill sits above the bottom bar", withEvent(async (page) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(PUTS, async (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    await new Promise((r) => setTimeout(r, 4000));
+    await route.continue();
+  });
+  await page.getByLabel("Choose photos").setInputFiles(pic("pill.png", 91));
+  await expect(page.getByRole("dialog", { name: "Uploads" })).toBeVisible();
+  await page.getByRole("button", { name: "Close" }).click();
+  const pill = page.getByRole("button", { name: "Uploading 1…" });
+  await expect(pill).toBeVisible();
+  const p = (await pill.boundingBox())!, bar = (await page.getByTestId("event-actions").boundingBox())!;
+  expect(p.y + p.height).toBeLessThanOrEqual(bar.y);
+  await expect(page.locator('li[data-status="done"]')).toHaveCount(0); // still going when measured
+  await pill.click();
+  await expect(page.locator('li[data-status="done"]')).toHaveCount(1, { timeout: 30_000 });
+}));

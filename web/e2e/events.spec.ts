@@ -144,7 +144,7 @@ test("a non-uuid event or group id is the 404 page, not the error page", async (
   await joinRegulars(page);
   for (const path of ["/events/not-a-uuid", "/groups/not-a-uuid"]) {
     await page.goto(path);
-    await expect(page.getByText("This page could not be found.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "This page isn’t here" })).toBeVisible();
     await expect(page.getByText("Couldn’t load this page just now.")).toHaveCount(0);
   }
 });

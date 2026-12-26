@@ -22,7 +22,7 @@ const FIRST_ROW = 5;
 const imgLoading = (i: number) => (i < FIRST_ROW
   ? { loading: "eager" as const, fetchPriority: "high" as const }
   : { loading: "lazy" as const, fetchPriority: "auto" as const });
-const STUCK_AFTER_MS = 2 * 60 * 1000; // show "Stuck?" only after this long in processing (ADR-0017)
+const STUCK_AFTER_MS = 2 * 60 * 1000; // show "Try again" only after this long in processing (ADR-0017)
 
 
 const tile = "relative flex h-full w-full flex-col items-center justify-center gap-1 p-1 text-center";
@@ -71,7 +71,7 @@ export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, curr
   // If the open photo was deleted (the page re-rendered without it), the viewer closes by itself.
   const openIndex = viewable.findIndex((p) => p.id === openId);
   const open = openIndex >= 0;
-  // null until mounted, so the server render and the first client render agree (no "Stuck?" yet).
+  // null until mounted, so the server render and the first client render agree (no "Try again" yet).
   const [now, setNow] = useState<number | null>(null);
   const busy = photos.some((p) => p.status === "processing") || zip.state === "preparing" || selection?.state === "preparing";
   // Select mode (1.6g): tapping a ready photo ticks it instead of opening it. Leaving the mode clears the ticks.
@@ -154,7 +154,8 @@ export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, curr
                   {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL; no image optimizer for it */}
                   <img src={p.thumbUrl} alt={`${p.name ?? "Photo"}, by ${p.uploaderName}`} {...imgLoading(i)} className="h-full w-full object-cover" />
                 </button>
-              ) : p.status === "failed" ? (
+              ) : p.status === "failed" || p.status === "ready" ? (
+                // A ready photo with no thumbnail never gets an image, so it is shown (and retried) as failed.
                 <form action={retry.bind(null, p.id)} className={tile}>
                   <svg aria-hidden="true" viewBox="0 0 100 60" className="pointer-events-none absolute inset-1 h-[calc(100%-8px)] w-[calc(100%-8px)] text-pen" preserveAspectRatio="none" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round">
                     <path d="M52 5C25 3 6 14 6 30c0 17 22 26 46 25 26-1 43-12 41-28C91 13 70 4 40 8" vectorEffect="non-scaling-stroke" />
@@ -168,7 +169,7 @@ export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, curr
                     <>
                       <p className="text-sm text-white">Taking a while</p>
                       <form action={retry.bind(null, p.id)}>
-                        <SubmitButton className={whiteBtn}>Stuck?<span className="sr-only"> Retry {p.name ?? "photo"}</span></SubmitButton>
+                        <SubmitButton className={whiteBtn}>Try again<span className="sr-only"> {p.name ?? "photo"}</span></SubmitButton>
                       </form>
                     </>
                   ) : (
@@ -185,7 +186,7 @@ export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, curr
       )}
       {selecting && (
         <div data-testid="selection-bar"
-          className="fixed inset-x-0 bottom-0 z-[6] border-t border-rule bg-table px-[14px] pt-[14px] pb-[calc(14px+env(safe-area-inset-bottom))]">
+          className="fixed inset-x-0 bottom-0 z-[6] border-t border-rule bg-table lg:left-64 px-[14px] pt-[14px] pb-[calc(14px+env(safe-area-inset-bottom))]">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2">
             <p role="status" className="basis-full text-center text-sm lg:basis-auto lg:text-base">
               {chosen.length === 0 ? "Tap photos to select them" : `${chosen.length} selected${chosen.length >= SELECTION_MAX ? ` (${SELECTION_MAX} at most)` : ""}`}

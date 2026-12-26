@@ -243,6 +243,19 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
     return () => { window.removeEventListener("resize", measure); window.removeEventListener("scroll", measure); watch.disconnect(); };
   }, [open, phone]);
 
+  // Phone: the Upload photos bar is fixed to the bottom and 1 to 3 rows tall, so the pill sits just above it
+  // (its height plus the safe area, which the bar's own padding includes). Desktop: the bar is inline; no lift.
+  const [barH, setBarH] = useState(0);
+  useEffect(() => {
+    const bar = document.querySelector<HTMLElement>('[data-testid="event-actions"]');
+    if (!phone || !bar) return;
+    const measure = () => setBarH(Math.ceil(bar.getBoundingClientRect().height));
+    measure();
+    const watch = new ResizeObserver(measure);
+    watch.observe(bar);
+    return () => watch.disconnect();
+  }, [phone, hidden, n > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Warn before a reload or leaving while files are still hashing, waiting or uploading.
   useEffect(() => {
     if (!going) return;
@@ -266,7 +279,8 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
       />
       {n > 0 && hidden && (failed > 0 || going > 0) && (
         // After Close, a later failure or an upload still going must not stay invisible: this pill reopens the list.
-        <button type="button" className="btn btn-secondary fixed right-4 bottom-4 z-30 bg-table lg:right-7 lg:bottom-7" onClick={() => setHidden(false)}>
+        <button type="button" className="btn btn-secondary fixed right-4 bottom-4 z-30 bg-table lg:right-7 lg:bottom-7"
+          style={phone && barH ? { bottom: barH + 12 } : undefined} onClick={() => setHidden(false)}>
           {failed === 0 ? `Uploading ${going}…` : failed === 1 ? "1 needs a retry" : `${failed} need a retry`}
         </button>
       )}

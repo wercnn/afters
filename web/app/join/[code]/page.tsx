@@ -4,6 +4,7 @@ import { ErrorBanner } from "@/components/error-banner";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { NotHere } from "@/components/not-here";
 import { FilmStrip } from "@/components/film-strip";
 import { SubmitButton } from "@/components/submit-button";
 import { landingPath } from "@/lib/landing";
@@ -56,7 +57,7 @@ async function Join({ params, searchParams }: {
   const found = await findGroup(code);
   if (found.kind === "error") return <p role="alert" className="p-4">{CHECK_ERROR}</p>;
   if (found.kind === "missing") {
-    return <p role="alert" className="p-4">This invite link doesn’t work. Ask a friend for a new one.</p>;
+    return <NotHere title="This invite link doesn’t work">Ask a friend for a new one.</NotHere>;
   }
 
   const group = found.group;
