@@ -46,7 +46,7 @@ function countPosts(page: Page) {
 test("desktop: the sidebar says who you are and Sign out ends the session (double click sends one request)", async ({ page }) => {
   await setup(page, "desk");
   const event = await eventUrl(page);
-  const side = page.getByTestId("sidebar");
+  const side = page.getByTestId("sidebar").first();
   await expect(side.getByText("Signed in as Nina")).toBeVisible();
   const posts = countPosts(page);
   await side.getByRole("button", { name: "Sign out" }).dblclick();
@@ -74,7 +74,7 @@ test.describe("phone", () => {
 
 test("a name with emoji, quotes and non-Latin letters is shown as typed", async ({ page }) => {
   await setup(page, "odd", `Zoë "Ž" 山田 🎉`);
-  await expect(page.getByTestId("sidebar").getByText(`Signed in as Zoë "Ž" 山田 🎉`)).toBeVisible();
+  await expect(page.getByTestId("sidebar").first().getByText(`Signed in as Zoë "Ž" 山田 🎉`)).toBeVisible();
 });
 
 test("a cross-site POST is refused (403) and the user stays signed in; GET is 405", async ({ page }) => {
@@ -85,7 +85,7 @@ test("a cross-site POST is refused (403) and the user stays signed in; GET is 40
   expect(bare.status()).toBe(403);
   expect((await page.request.get("/api/signout")).status()).toBe(405);
   await page.reload();
-  await expect(page.getByTestId("sidebar").getByText("Signed in as Nina")).toBeVisible();
+  await expect(page.getByTestId("sidebar").first().getByText("Signed in as Nina")).toBeVisible();
 });
 
 // --- uploads still running: the first tap warns, the second signs out ---
@@ -123,7 +123,7 @@ test("uploads in progress: the first Sign out tap warns, the second signs out", 
     await page.route(PUTS, () => {}); // the upload never finishes
     await page.getByLabel("Choose photos").setInputFiles({ name: "stall.png", mimeType: "image/png", buffer: png() });
     await expect(page.getByText(/going up/).first()).toBeVisible();
-    const button = page.getByTestId("sidebar").getByRole("button", { name: /Sign out/ });
+    const button = page.getByTestId("sidebar").first().getByRole("button", { name: /Sign out/ });
     await button.click();
     await expect(button).toHaveText("Uploads still running. Sign out anyway?");
     await expect(page).toHaveURL(eventPage);
@@ -147,11 +147,11 @@ test("the uploads warning goes back to Sign out after a few seconds", async ({ p
     await page.route(PUTS, () => {});
     await page.getByLabel("Choose photos").setInputFiles({ name: "stall.png", mimeType: "image/png", buffer: png() });
     await expect(page.getByText(/going up/).first()).toBeVisible();
-    const button = page.getByTestId("sidebar").getByRole("button", { name: /Sign out/ });
+    const button = page.getByTestId("sidebar").first().getByRole("button", { name: /Sign out/ });
     await button.click();
     await expect(button).toHaveText("Uploads still running. Sign out anyway?");
     await expect(button).toHaveText("Sign out", { timeout: 7000 });
-    await expect(page.getByTestId("sidebar")).toBeVisible();
+    await expect(page.getByTestId("sidebar").first()).toBeVisible();
   } finally {
     const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
     await admin.from("events").delete().eq("id", eventId);
