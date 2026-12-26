@@ -78,6 +78,11 @@ test("an owner deletes an event: name typed, storage cleared, jobs cancelled, pu
     await expect(page.getByRole("heading", { name: "What was the first night out?" })).toBeVisible();
     // Visible confirmation, once: the ?done= param is removed, so a reload doesn't show it again.
     await expect(page.getByRole("status").filter({ hasText: "Event deleted, with all its photos." })).toBeVisible();
+    // It reads as a page message: above the new-event form, not inside it.
+    const banner = await page.getByRole("status").filter({ hasText: "Event deleted, with all its photos." }).boundingBox();
+    const titleField = await page.getByLabel("Title").boundingBox();
+    expect(banner!.y + banner!.height).toBeLessThanOrEqual(titleField!.y);
+    await expect(page.locator("form#new-event").getByText("Event deleted, with all its photos.")).toHaveCount(0);
     await page.reload();
     await expect(page.getByText("Event deleted, with all its photos.")).toHaveCount(0);
     await expect(page.getByRole("navigation", { name: "Events" }).first()).not.toContainText(title);

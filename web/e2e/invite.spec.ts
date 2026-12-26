@@ -19,9 +19,13 @@ test("desktop: Invite friends copies the link, announces it, and stays on the pa
   const button = page.getByTestId("sidebar").getByRole("button", { name: "Invite friends" });
   await button.click();
   await expect(page.getByRole("status").filter({ hasText: "Invite link copied" })).toBeAttached();
+  // The visible label says it too (1.8n), then goes back.
+  await expect(page.getByTestId("sidebar").getByRole("button", { name: "Link copied" })).toBeVisible();
+  await expect(page.getByTestId("sidebar").getByRole("button", { name: "Link copied" })).toHaveText("Link copied");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/join\/seedinvite01$/);
   expect(await page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared.length)).toBe(0);
   expect(page.url()).toBe(url);
+  await expect(button).toHaveText("Invite friends", { timeout: 4000 });
 
   // Double click: still on the page, no stuck state.
   await button.dblclick();
@@ -56,6 +60,10 @@ test.describe("phone", () => {
     await expect.poll(() => page.evaluate(() => (window as unknown as { __shared: { url: string }[] }).__shared.map((d) => d.url))).toEqual([expect.stringMatching(/\/join\/seedinvite01$/)]);
     await expect(menu).toBeVisible();
     expect(page.url()).toBe(url);
+    // The sheet is the feedback: the label never says "Link copied".
+    await expect(menu.getByRole("button", { name: "Invite friends" })).toHaveText("Invite friends");
+    await page.waitForTimeout(300);
+    await expect(menu.getByRole("button", { name: "Link copied" })).toHaveCount(0);
   });
 
   test("a share error falls back to copy", async ({ page, context }) => {
@@ -65,6 +73,8 @@ test.describe("phone", () => {
     const menu = await openMenu(page);
     await menu.getByRole("button", { name: "Invite friends" }).tap();
     await expect(menu.getByRole("status").filter({ hasText: "Invite link copied" })).toBeAttached();
+    await expect(menu.getByRole("button", { name: "Link copied" })).toHaveText("Link copied");
+    await expect(menu.getByRole("button", { name: "Invite friends" })).toHaveText("Invite friends", { timeout: 4000 });
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/join\/seedinvite01$/);
   });
 
@@ -91,6 +101,8 @@ test.describe("phone", () => {
     const menu = await openMenu(page);
     await menu.getByRole("button", { name: "Invite friends" }).tap();
     await expect(menu.getByRole("status").filter({ hasText: "Invite link copied" })).toBeAttached();
+    await expect(menu.getByRole("button", { name: "Link copied" })).toHaveText("Link copied");
+    await expect(menu.getByRole("button", { name: "Invite friends" })).toHaveText("Invite friends", { timeout: 4000 });
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/join\/seedinvite01$/);
   });
 });
