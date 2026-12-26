@@ -44,7 +44,6 @@ function put(url: string, file: File, contentType: string, onProgress: (pct: num
     let idle: ReturnType<typeof setTimeout> | undefined;
     const arm = () => { clearTimeout(idle); idle = setTimeout(() => { stalled = true; xhr.abort(); }, PUT_IDLE_MS); };
     const done = () => clearTimeout(idle);
-    // Everything has been sent: a slow reply from storage after this is not a stall.
     // Once the whole file is sent, wait for storage's reply on its own timer: a reply that never comes is a
     // timeout too (never "Uploading, 100%" forever).
     xhr.upload.onload = () => { clearTimeout(idle); idle = setTimeout(() => { stalled = true; xhr.abort(); }, API_TIMEOUT_MS); };

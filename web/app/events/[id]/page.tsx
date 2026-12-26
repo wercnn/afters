@@ -186,8 +186,8 @@ async function zipState(eventId: string, photos: { status: string; created_at: s
   if (job.status === "done" && (await headObject(`events/${eventId}/zips/${job.id}.zip`)) !== null) {
     // No result field on the job, so "newer" = ready photos added after the zip job was requested (deleted photos
     // remove zips, ADR-0018). Counted from the photos this page already read as the user, so no extra query.
-    const since = Date.parse(job.created_at);
-    const newer = photos.filter((p) => p.status === "ready" && Date.parse(p.created_at) > since).length;
+    // ISO timestamps from Postgres sort as strings, microseconds included, so this compares exactly.
+    const newer = photos.filter((p) => p.status === "ready" && p.created_at > job.created_at).length;
     return { state: "ready", at: job.updated_at, newer };
   }
   if (job.status === "failed") return { state: "failed" };
