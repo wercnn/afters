@@ -39,3 +39,10 @@ Friends want every original from an event in one go. An event can be hundreds of
 - **The web side serves only the latest `build_zip` job's zip, and only when that job is `done`.** This is a privacy rule: an older zip may still contain photos that were deleted since.
 - A retried older job skips both publishing and pruning when a newer `build_zip` job (queued, running or done) exists for the event, so it can never delete a newer job's zip. It checks before building and again just before upload.
 - A build that runs past the stuck timeout may still upload a stale zip that is never served. It stays in storage until the next successful build prunes it.
+
+## Amendment (1.6k): rebuild after a delete
+- Deleting a photo still removes every zip under `events/<id>/zips/` at once. If a zip existed (the latest `build_zip` job is `done` and its object exists, checked before clearing) or a build is queued or running, the delete also queues one `build_zip` with payload `{event_id, after_delete: true}` and `run_after` 60 s ahead. The owner chose this: rebuild automatically, and wait about a minute after the last delete so several deletes make one rebuild. With no zip and no build, nothing is queued.
+- A further delete pushes that same job's `run_after` back, but only if it is the newest queued or running `build_zip` job of the event. If a later job exists (for example an in-flight build), a new delayed job is inserted instead, because the delayed one would skip as superseded.
+- While the delayed job is queued and not yet due, "Download all" shows "Updating the zip after a photo was removed…" (state `updating`). The page keeps refreshing, and the download route serves nothing until the rebuild is done.
+- The stuck rule for such a job counts from its `run_after` (when it was due), not `created_at`, so repeated push-backs never make it look stuck. Other jobs still count from `created_at` or `locked_at`.
+- Selection zips never keep a deleted photo: `zips/` is cleared with the delete, and the worker re-checks its photos after uploading (`test_photo_deleted_mid_build_is_not_left_in_the_selection_zip`).

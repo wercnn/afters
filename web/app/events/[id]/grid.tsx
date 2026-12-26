@@ -13,7 +13,7 @@ export { SubmitButton };
 
 export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; createdAt: string; processingSince: string | null; uploaderId: string; uploaderName: string; takenAt: string | null };
 
-export type ZipState = { state: "none" | "preparing" | "stuck" | "failed" } | { state: "ready"; at: string; newer: number };
+export type ZipState = { state: "none" | "preparing" | "updating" | "stuck" | "failed" } | { state: "ready"; at: string; newer: number };
 
 const REFRESH_MS = 3000;
 // 1.8p: the first row (up to 5 columns at the widest) loads at once with high priority; the rest lazily, as it nears
@@ -73,7 +73,7 @@ export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, curr
   const open = openIndex >= 0;
   // null until mounted, so the server render and the first client render agree (no "Try again" yet).
   const [now, setNow] = useState<number | null>(null);
-  const busy = photos.some((p) => p.status === "processing") || zip.state === "preparing" || selection?.state === "preparing";
+  const busy = photos.some((p) => p.status === "processing") || zip.state === "preparing" || zip.state === "updating" || selection?.state === "preparing";
   // Select mode (1.6g): tapping a ready photo ticks it instead of opening it. Leaving the mode clears the ticks.
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);

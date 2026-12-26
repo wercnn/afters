@@ -39,6 +39,11 @@ export function EventActions({ zip, hasReady, eventId, requestZip }: {
           <p role="status" className={`${note} order-first text-ink-2 lg:order-none`}>You can leave this page.</p>
           <button type="button" disabled className={`btn btn-secondary ${grow} disabled:opacity-50`}><Spinner />Making zip</button>
         </>
+      ) : zip.state === "updating" ? (
+        <>
+          <p role="status" className={`${note} order-first text-ink-2 lg:order-none`}>Updating the zip after a photo was removed…</p>
+          <button type="button" disabled className={`btn btn-secondary ${grow} disabled:opacity-50`}><Spinner />Making zip</button>
+        </>
       ) : zip.state === "stuck" ? (
         <>
           <p role="status" className={`${note} order-first text-ink-2 lg:order-none lg:text-left`}>Taking a while. Your photos are fine.</p>

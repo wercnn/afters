@@ -31,9 +31,14 @@ const DESKTOP_PEOPLE = 10;
 // with Try again, and a new job may be enqueued.
 const ZIP_STUCK_MS = 10 * 60 * 1000;
 
-// Age of a pending job: from when it started running if it is running, else from when it was created.
-function pendingTooLong(job: { status: string; created_at: string; locked_at: string | null }) {
-  const since = job.status === "running" && job.locked_at ? job.locked_at : job.created_at;
+// After a photo delete the rebuild waits this long, and a further delete pushes it back (ADR-0018).
+const ZIP_REBUILD_DELAY_MS = 60 * 1000;
+
+// Age of a pending job: from when it started running if it is running, else from when it was created or, for a
+// rebuild queued by a delete (it can be pushed back again and again), from when it was due, so waiting never counts.
+function pendingTooLong(job: { status: string; created_at: string; locked_at: string | null; run_after?: string; payload?: { after_delete?: boolean } | null }) {
+  const since = job.status === "running" && job.locked_at ? job.locked_at
+    : job.payload?.after_delete && job.run_after && job.run_after > job.created_at ? job.run_after : job.created_at;
   return Date.now() - Date.parse(since) > ZIP_STUCK_MS;
 }
 
@@ -123,7 +128,7 @@ async function requestZip(eventId: string) {
   if (seenError) { console.error("zip visibility read failed", seenError.message); redirect(`/events/${eventId}?error=zip`); }
   if (!seen) notFound();
   const admin = supabaseAdmin();
-  const { data: live } = await admin.from("jobs").select("id, status, created_at, locked_at").eq("type", "build_zip")
+  const { data: live } = await admin.from("jobs").select("id, status, created_at, locked_at, run_after, payload").eq("type", "build_zip")
     .in("status", ["queued", "running"]).eq("payload->>event_id", eventId);
   let failed = false;
   if ((live ?? []).every(pendingTooLong)) {
@@ -207,14 +212,35 @@ async function deletePhoto(eventId: string, photoId: string) {
     }
   }
 
-  // A build_zip already in flight may have read this photo and will upload a zip containing it. Queue a fresh
-  // build (no "not while pending" dedupe): it runs after the in-flight one, sees only the remaining photos, and
-  // its cleanup deletes the stale zip. Until it is done, the download route serves nothing (ADR-0018).
-  const { data: live } = await admin.from("jobs").select("id").eq("type", "build_zip")
-    .in("status", ["queued", "running"]).eq("payload->>event_id", eventId).limit(1);
-  if ((live ?? []).length > 0) {
-    const { error } = await admin.from("jobs").insert({ type: "build_zip", payload: { event_id: eventId } });
-    if (error) console.error("zip rebuild enqueue failed", error.message);
+  // The old zip may contain this photo, so it is removed below at once. If there was a zip (the latest build_zip job
+  // is done and its zip exists, checked before it is cleared), or a build is in flight (it may upload a zip with this
+  // photo), queue ONE rebuild ZIP_REBUILD_DELAY_MS ahead; a further delete pushes that same job back, so several
+  // deletes make one rebuild. A delayed job is reused only if no later build_zip job exists: a later in-flight
+  // job would make it skip as superseded. Until the rebuild is done the download route serves nothing (ADR-0018).
+  const { data: live } = await admin.from("jobs").select("id, status, run_after").eq("type", "build_zip")
+    .in("status", ["queued", "running"]).eq("payload->>event_id", eventId).order("id", { ascending: false });
+  let rebuild = (live ?? []).length > 0;
+  if (!rebuild) {
+    const { data: last } = await admin.from("jobs").select("id, status").eq("type", "build_zip")
+      .eq("payload->>event_id", eventId).order("id", { ascending: false }).limit(1);
+    rebuild = last?.[0]?.status === "done" && (await headObject(`events/${eventId}/zips/${last[0].id}.zip`)) !== null;
+  }
+  if (rebuild) {
+    const runAfter = new Date(Date.now() + ZIP_REBUILD_DELAY_MS).toISOString();
+    const newest = (live ?? [])[0];
+    let pushed = false;
+    if (newest && newest.status === "queued" && Date.parse(newest.run_after) > Date.now()) {
+      const { data: moved, error } = await admin.from("jobs").update({ run_after: runAfter }).eq("id", newest.id)
+        .eq("status", "queued").select("id");
+      if (error) console.error("zip rebuild push-back failed", error.message);
+      pushed = !!moved?.length;
+    }
+    if (!pushed) {
+      const { error } = await admin.from("jobs").insert({
+        type: "build_zip", payload: { event_id: eventId, after_delete: true }, run_after: runAfter,
+      });
+      if (error) console.error("zip rebuild enqueue failed", error.message);
+    }
   }
 
   // Keep this order: the row is deleted above before zips/ is cleared here. A selection build re-checks its photos
@@ -230,11 +256,16 @@ async function deletePhoto(eventId: string, photoId: string) {
 
 // Latest build_zip job decides: pending means preparing (or stuck after 10 minutes); failed means failed; done with the zip present in storage means ready.
 async function zipState(eventId: string, photos: { status: string; created_at: string }[]): Promise<ZipState> {
-  const jobs = readListOrThrow(await supabaseAdmin().from("jobs").select("id, status, updated_at, created_at, locked_at")
+  const jobs = readListOrThrow(await supabaseAdmin().from("jobs").select("id, status, updated_at, created_at, locked_at, run_after, payload")
     .eq("type", "build_zip").eq("payload->>event_id", eventId).order("id", { ascending: false }).limit(1), "zip job");
   const job = jobs[0];
   if (!job) return { state: "none" };
-  if (job.status === "queued" || job.status === "running") return { state: pendingTooLong(job) ? "stuck" : "preparing" };
+  if (job.status === "queued" || job.status === "running") {
+    if (pendingTooLong(job)) return { state: "stuck" };
+    // Waiting out the delay after a photo delete (1.6k): not "Making zip" yet.
+    const waiting = job.status === "queued" && job.payload?.after_delete === true && Date.parse(job.run_after) > Date.now();
+    return { state: waiting ? "updating" : "preparing" };
+  }
   if (job.status === "done" && (await headObject(`events/${eventId}/zips/${job.id}.zip`)) !== null) {
     // No result field on the job, so "newer" = ready photos added after the zip job was requested (deleted photos
     // remove zips, ADR-0018). Counted from the photos this page already read as the user, so no extra query.
