@@ -229,3 +229,114 @@ def test_entries_carry_the_photo_date(event, conn, add_photo):
         "select created_at from public.photos where event_id = %s and original_filename = 'created.jpg'", (event,)
     ).fetchone()["created_at"]
     assert z.getinfo("created.jpg").date_time[:3] == (created.year, created.month, created.day)
+
+
+# --- Selection zips (1.6g) ---
+
+def run_selection(event: str, ids: list, job_id: int = 1) -> None:
+    build_zip.handle_selection(jobs.Job(id=job_id, type="build_selection_zip",
+                                        payload={"event_id": event, "photo_ids": ids, "requested_by": ALEX}, attempts=1))
+
+
+def selections(event: str) -> list[str]:
+    return storage.list_keys(build_zip.selection_prefix(event))
+
+
+def test_selection_zip_has_exactly_the_chosen_ready_photos(event, add_photo):
+    a = add_photo(b"a-bytes", "a.jpg")
+    add_photo(b"b-bytes", "b.jpg")  # not chosen
+    c = add_photo(b"c-bytes", "c.jpg")
+    dup = add_photo(b"dup", "dup.jpg", "duplicate")
+    failed = add_photo(b"failed", "failed.jpg", "failed")
+    run_selection(event, [a, c, dup, failed], 21)
+    assert selections(event) == [f"events/{event}/zips/selections/21.zip"]
+    z = open_zip(selections(event)[0])
+    assert sorted(z.namelist()) == ["a.jpg", "c.jpg"]
+    assert z.read("a.jpg") == b"a-bytes" and z.read("c.jpg") == b"c-bytes"
+
+
+def test_selection_ignores_ids_from_another_event_and_junk(event, conn, add_photo):
+    mine = add_photo(b"mine", "mine.jpg")
+    other = str(uuid.uuid4())
+    conn.execute("insert into public.events (id, group_id, title, date) values (%s, %s, 'other', current_date)", (other, GROUP))
+    try:
+        pid = str(uuid.uuid4())
+        conn.execute(
+            """insert into public.photos (id, event_id, uploader_id, storage_key, original_filename, sha256, mime_type, bytes, status)
+               values (%s, %s, %s, %s, 'theirs.jpg', %s, 'image/jpeg', 1, 'ready')""",
+            (pid, other, ALEX, f"events/{other}/originals/{pid}.jpg", uuid.uuid4().hex),
+        )
+        # Its original exists, so only the event check can keep it out (not a missing-file skip).
+        storage.put_bytes(f"events/{other}/originals/{pid}.jpg", b"theirs", "image/jpeg")
+        run_selection(event, [mine, pid, "not-a-uuid", "'; drop table photos; --", 42], 22)
+        assert open_zip(selections(event)[0]).namelist() == ["mine.jpg"]
+    finally:
+        storage.delete(f"events/{other}/originals/{pid}.jpg")
+        conn.execute("delete from public.events where id = %s", (other,))
+
+
+def test_selection_with_nothing_valid_publishes_nothing(event, add_photo):
+    failed = add_photo(b"1", "a.jpg", "failed")
+    run_selection(event, [failed, str(uuid.uuid4())])
+    run_selection(event, [])
+    assert selections(event) == []
+
+
+def test_download_all_build_leaves_selection_zips_alone(event, add_photo):
+    a = add_photo(b"1", "a.jpg")
+    run_selection(event, [a], 30)
+    run(event, 31)
+    assert sorted(zips(event)) == [f"events/{event}/zips/31.zip", f"events/{event}/zips/selections/30.zip"]
+
+
+def test_expired_selection_zips_are_pruned(event, conn, add_photo):
+    a = add_photo(b"1", "a.jpg")
+    old = conn.execute(
+        """insert into public.jobs (type, payload, status, created_at)
+           values ('build_selection_zip', %s, 'done', now() - interval '25 hours') returning id""",
+        (psycopg.types.json.Jsonb({"event_id": event, "photo_ids": [a]}),),
+    ).fetchone()["id"]
+    try:
+        storage.put_bytes(f"events/{event}/zips/selections/{old}.zip", b"old", "application/zip")
+        run_selection(event, [a], old + 1000)
+        assert selections(event) == [f"events/{event}/zips/selections/{old + 1000}.zip"]
+    finally:
+        conn.execute("delete from public.jobs where id = %s", (old,))
+
+
+def test_upper_case_ids_still_match(event, add_photo):
+    a = add_photo(b"1", "a.jpg")
+    run_selection(event, [a.upper()], 23)
+    assert open_zip(selections(event)[0]).namelist() == ["a.jpg"]
+
+
+def test_photo_deleted_mid_build_is_not_left_in_the_selection_zip(event, conn, add_photo, monkeypatch):
+    a = add_photo(b"keep", "a.jpg")
+    b = add_photo(b"gone", "b.jpg")
+    real_put = storage.put_file
+    deleted: list[str] = []
+
+    def put_after_delete(key, path, content_type):
+        if not deleted:  # the uploader deletes b while its bytes are already in the temp zip
+            conn.execute("delete from public.photos where id = %s", (b,))
+            for k in storage.list_keys(build_zip.zip_prefix(event)):  # what the web delete does (deletePrefix)
+                storage.delete(k)
+            deleted.append(b)
+        return real_put(key, path, content_type)
+
+    monkeypatch.setattr(storage, "put_file", put_after_delete)
+    run_selection(event, [a, b], 24)
+    assert open_zip(selections(event)[0]).namelist() == ["a.jpg"]
+
+
+def test_every_photo_deleted_mid_build_publishes_nothing(event, conn, add_photo, monkeypatch):
+    a = add_photo(b"gone", "a.jpg")
+    real_put = storage.put_file
+
+    def put_after_delete(key, path, content_type):
+        conn.execute("delete from public.photos where id = %s", (a,))
+        return real_put(key, path, content_type)
+
+    monkeypatch.setattr(storage, "put_file", put_after_delete)
+    run_selection(event, [a], 25)
+    assert selections(event) == []
