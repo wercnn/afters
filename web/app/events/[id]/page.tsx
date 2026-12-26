@@ -169,8 +169,8 @@ async function selectionFor(eventId: string, userId: string, param: string | und
   return selectionState(job, stored, Date.now());
 }
 
-// Only the uploader may delete. The row is deleted as the user, so the RLS policy "photos: uploader deletes"
-// is the authoritative check (ADR-0013). Then, with the service role: photos that were near-duplicates of this
+// The uploader or an owner of the event's group may delete. The row is deleted as the user, so the RLS policy
+// "photos: uploader or group owner deletes" is the authoritative check (ADR-0013). Then, with the service role: photos that were near-duplicates of this
 // one are re-evaluated (the FK has already nulled duplicate_of; the earliest becomes ready, the rest point at
 // it, ADR-0016), a zip rebuild is queued if one is in flight, and the storage objects and the event's zips are
 // removed (ADR-0018). Storage errors are only
@@ -180,11 +180,10 @@ async function deletePhoto(eventId: string, photoId: string) {
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${eventId}`)}`);
-  const { data: photo } = await supabase.from("photos").select("id, uploader_id, storage_key, thumb_key, event_id")
+  const { data: photo } = await supabase.from("photos").select("id, storage_key, thumb_key, event_id")
     .eq("id", photoId).eq("event_id", eventId).maybeSingle();
   // Already gone (a second submit, or someone else deleted it): back to the event, never a 404.
   if (!photo) redirect(`/events/${eventId}`);
-  if (photo.uploader_id !== user.id) redirect(`/events/${eventId}`);
 
   const admin = supabaseAdmin();
   const { data: gone, error: deleteError } = await supabase.from("photos").delete().eq("id", photoId).select("id");
@@ -267,7 +266,7 @@ async function Event({ params, searchParams }: {
       .eq("event_id", id)
       .neq("status", "duplicate")
       .order("created_at", { ascending: false }),
-    // The groups this user owns: "Delete event" shows only to owners of this event's group (RLS decides anyway).
+    // The groups this user owns: owners see Delete on members' photos and "Delete event" (RLS decides anyway).
     supabase.from("group_members").select("group_id").eq("user_id", user.id).eq("role", "owner"),
   ]);
   const event = readOrThrow(eventRes, "event");
@@ -414,7 +413,7 @@ async function Event({ params, searchParams }: {
       {/* A new selection job or a different filter remounts the grid, which leaves Select mode and clears the ticks. */}
       <Grid key={`${filterId ?? "all"}-${selection?.jobId ?? "none"}`} photos={photos} filterId={filterId} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
         selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id, by)} eventId={id}
-        currentUserId={user.id} deletePhoto={deletePhoto.bind(null, id)} />
+        currentUserId={user.id} isOwner={isOwner} deletePhoto={deletePhoto.bind(null, id)} />
       {/* Every photo row counts here, duplicates and failed ones included: all of them are deleted. */}
       {isOwner && <DeleteEvent title={event.title} photoCount={uploaders.length} action={deleteEvent.bind(null, id)} />}
     </main>
