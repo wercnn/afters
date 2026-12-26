@@ -32,13 +32,13 @@ It's used by one friend group first. The data model must still support many grou
 ## Workflow per task (one task = one branch = one PR)
 Small related fixes and their docs may share one PR, within the size limits; the PR lists each fix and its test. Non-urgent questions for the owner go in one "Questions (no rush)" list in NEEDS_YOU.md, not one at a time; keep that list when NEEDS_YOU.md is overwritten. A shared PR uses the first task's id in its title, lists every id in the `Task:` trailer (e.g. `Task: 1.8m, 1.8h2`) and gets one PROGRESS.md line naming them all.
 
-1. `git switch main && git pull`. Pick the first unchecked task in PLAN.md. If it's **[YOU]**, stop (see Stop conditions).
+1. `git switch main && git pull`. Pick the first unchecked task in PLAN.md that no merged PR already covers (between record PRs, PLAN.md lags: check `gh pr list --state merged --limit 20`, so no task is started twice). If it's **[YOU]**, stop (see Stop conditions).
 2. `git switch -c task/<id>-<short-name>` (e.g. `task/1.4-worker-loop`).
 3. Implement: delegate to `implementer`, or do it yourself if tagged `{opus}`.
 4. Run the acceptance check locally, plus only the tests for what changed (e.g. `make test-e2e SPEC=e2e/zip.spec.ts`, `make test-web SPEC=tests/x.test.ts`, `make test-worker SPEC=tests/test_x.py`), lint and types. The full suite runs in CI and must be green before every merge. **Self-check before opening the PR (missing docs caused most fix rounds):** go through your own diff against the "Edge cases" list, the acceptance check and the docs rules (steps 5–7), and fix what you find.
 5. **Decisions:** if a real choice was made (a library picked, a schema shape, a threshold, a trade-off, a deviation from the plan), write `docs/decisions/NNNN-<slug>.md` from the template and add a row to `docs/DECISIONS.md`. If no real choice was made, write no decision record.
 6. **Docs:** update the topic doc(s) the change affects (`docs/architecture.md`, `docs/data-model.md`, `docs/worker.md`, `docs/auth-and-privacy.md`, `docs/awards.md`, `docs/eval.md`), referencing decisions by ID. Any migration change must update `docs/data-model.md` in the same PR.
-7. Tick the task in PLAN.md and add one line to PROGRESS.md (`<id> — <what> — PR #n`).
+7. **Records:** a task PR doesn't tick PLAN.md or edit PROGRESS.md. After every 4 to 5 merges, and at the end of a session, one docs PR ("[records] …") ticks the merged tasks and adds one PROGRESS.md line each (`<id> — <what> — PR #n`), copying each PR's `Fix round:` and `Missed bug:` lines. Until then the merged PRs are the record.
 8. Commit with trailers:
    ```
    [1.4] Worker loop with SKIP LOCKED polling
@@ -48,10 +48,10 @@ Small related fixes and their docs may share one PR, within the size limits; the
    Docs: docs/worker.md
    ```
    (`Decisions: none` if none.) Several commits per branch are fine; PRs are squash-merged.
-9. **Overlap:** the next PR may be started while the previous one waits for review or CI, if they touch different files apart from the shared lists (PLAN.md, PROGRESS.md, docs/edge-case-audit.md). At most two in review or CI, plus at most two more that are only waiting for the owner (e.g. a production migration or screenshots to approve; say so at the top of the PR and in NEEDS_YOU.md). When the owner acts on one, it counts as in review again, so finish it before opening another. One local test run at a time, merged one by one. Before merging any PR after the first, merge `main` into its branch (no force-push, so no rebase), resolve those list conflicts, and let its checks re-run. After each merge that changes the app, wait for the deploy and run `make smoke`.
+9. **Overlap:** the next PR may be started while the previous one waits for review or CI, if they touch different files apart from the shared lists (PLAN.md, PROGRESS.md, docs/edge-case-audit.md). Always build the next task while a PR is in CI or review, within these limits. At most two in review or CI, plus at most two more that are only waiting for the owner (e.g. a production migration or screenshots to approve; say so at the top of the PR and in NEEDS_YOU.md). When the owner acts on one, it counts as in review again, so finish it before opening another. One local test run at a time, merged one by one. Merge `main` into a branch only when GitHub reports a conflict or requires it (no force-push, so no rebase), then let its checks re-run. After each merge that changes the app, wait for the deploy and run `make smoke`.
    `git push -u origin HEAD`, then `gh pr create` using `.github/pull_request_template.md`, title `[<id>] <short description>`.
-10. Delegate to the right reviewer with the PR number. **Docs-only PRs** (only `docs/`, PLAN.md, PROGRESS.md, NEEDS_YOU.md or YOUR_CHECKLIST.md) get one `reviewer-light` pass, even for an `{opus}` task; a verdict that has only non-blocking points needs no second round (ADR-0010). Anything touching code, config, auth, the database or CLAUDE.md keeps the normal review.
-11. If the verdict is **CHANGES**: send the comments to the implementer (or fix them yourself for `{opus}` tasks), push, re-review. Max 2 fix rounds, then stop (NEEDS_YOU.md). Note each round's reason in a few words in the task's PROGRESS.md line (`fix round: <reason>`), so repeated causes show up.
+10. Delegate to the right reviewer with the PR number as soon as the PR is open; don't wait for CI. CI must still be green before the merge (step 12). **Docs-only PRs** (only `docs/`, PLAN.md, PROGRESS.md, NEEDS_YOU.md or YOUR_CHECKLIST.md) get one `reviewer-light` pass, even for an `{opus}` task; a verdict that has only non-blocking points needs no second round (ADR-0010). Anything touching code, config, auth, the database or CLAUDE.md keeps the normal review.
+11. If the verdict is **CHANGES**: send the comments to the implementer (or fix them yourself for `{opus}` tasks), push, re-review. Max 2 fix rounds, then stop (NEEDS_YOU.md). Straight away, add a line `Fix round: <reason>` to the PR description, so repeated causes show up (the records PR copies it into PROGRESS.md).
 12. If the verdict is **APPROVE** and `gh pr checks` is all green: with `AUTO_MERGE=true`, `gh pr merge --squash --delete-branch`. With `false`, stop and list the PR in NEEDS_YOU.md.
 13. Next task.
 
@@ -79,7 +79,7 @@ Each PR that adds or changes one covers all of these. Each item gets a test or a
 5. Service errors (Supabase, storage, rate limits, timeouts) show a clear message and leave no stuck state. Anything derived that can go out of date (a zip, counts, cached lists) says when it is stale.
 6. Phone width (390 px) and keyboard/screen-reader use.
 7. Speed (from 1.8h): `make smoke` fails if a signed-in page's median load (first load ignored) is over about 1 s.
-Every bug the owner reports gets a test that fails before the fix and passes after.
+Every bug the owner reports gets a test that fails before the fix and passes after. The fixing PR's description says `Missed bug: <what, and why the tests and review missed it>`. If the same cause shows up twice or more (in `Fix round:` or `Missed bug:` lines), propose one fix for it and ask the owner before changing CLAUDE.md.
 
 ## Stop conditions — stop and write NEEDS_YOU.md
 - you reach a task marked **[YOU]**
