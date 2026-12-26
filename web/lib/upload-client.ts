@@ -1,6 +1,7 @@
 // Browser-side upload limits and error kinds, kept apart from the component so tests can use them.
-// Timeouts are generous: the PUT limit covers a 50 MB original on a slow phone connection (ADR-0014).
-export const PUT_TIMEOUT_MS = 5 * 60 * 1000;
+// The PUT times out only when it stalls: no upload progress for PUT_IDLE_MS. A slow phone connection that
+// keeps moving is never cut off, however long a 50 MB original takes (fix PR 3 review).
+export const PUT_IDLE_MS = 60 * 1000;
 export const API_TIMEOUT_MS = 30 * 1000;
 
 export type UploadErrorKind = "signed-out" | "retry";

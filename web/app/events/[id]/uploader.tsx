@@ -4,7 +4,7 @@
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { API_TIMEOUT_MS, classifyUploadError, PUT_TIMEOUT_MS, UploadError } from "@/lib/upload-client";
+import { API_TIMEOUT_MS, classifyUploadError, PUT_IDLE_MS, UploadError } from "@/lib/upload-client";
 import { validateFile } from "@/lib/upload-rules";
 
 type Status = "hashing" | "waiting" | "uploading" | "done" | "skipped" | "rejected" | "failed";
@@ -39,13 +39,19 @@ function put(url: string, file: File, contentType: string, onProgress: (pct: num
     const xhr = new XMLHttpRequest();
     xhr.open("PUT", url);
     xhr.setRequestHeader("Content-Type", contentType);
-    xhr.timeout = PUT_TIMEOUT_MS;
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
-    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error(`Upload failed (${xhr.status})`)));
-    xhr.onerror = () => reject(new Error("Network error"));
-    xhr.ontimeout = () => reject(new Error("The upload timed out"));
-    xhr.onabort = () => reject(new Error("The upload was cancelled"));
+    // Abort only when the upload stalls: the timer restarts on every progress event.
+    let stalled = false;
+    let idle: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => { clearTimeout(idle); idle = setTimeout(() => { stalled = true; xhr.abort(); }, PUT_IDLE_MS); };
+    const done = () => clearTimeout(idle);
+    xhr.upload.onprogress = (e) => { arm(); if (e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
+    xhr.onload = () => { done(); if (xhr.status >= 200 && xhr.status < 300) resolve(); else reject(new Error(`Upload failed (${xhr.status})`)); };
+    xhr.onerror = () => { done(); reject(new Error("Network error")); };
+    // The network itself can time out (no xhr.timeout is set): treat it like a stall.
+    xhr.ontimeout = () => { done(); reject(new Error("The upload timed out")); };
+    xhr.onabort = () => { done(); reject(new Error(stalled ? "The upload timed out" : "The upload was cancelled")); };
     xhr.send(file);
+    arm();
   });
 }
 
