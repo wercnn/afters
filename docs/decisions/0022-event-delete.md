@@ -3,7 +3,7 @@
 - Status: accepted
 - Date: 2026-12-26
 - Tasks: 1.6j (1.6ja worker purge job, 1.6jb web)
-- PRs: #78, (1.6jb)
+- PRs: #78, #81
 - Docs affected: docs/worker.md, docs/architecture.md, docs/auth-and-privacy.md
 
 ## Context
