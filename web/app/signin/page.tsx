@@ -105,7 +105,11 @@ function SignIn() {
     run(async () => {
       const displayName = name.trim();
       if (!displayName) { setError("Please enter a name."); return; }
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      // Only a missing or rejected session means "expired"; a dropped connection is a network error (retry here).
+      const expired = !user && (!userError || userError.name === "AuthSessionMissingError"
+        || ("status" in userError && (userError.status === 401 || userError.status === 403)));
+      if (!user && !expired) throw userError;
       if (!user) {
         setCode("");
         setOwnCode(false);
@@ -113,6 +117,7 @@ function SignIn() {
         setError(AUTH_ERRORS.expired);
         return;
       }
+      // The sign-up trigger always creates the profile row, so this update finds it.
       const { error } = await supabase.from("profiles").update({ display_name: displayName }).eq("id", user.id);
       if (error) throw error;
       finish();

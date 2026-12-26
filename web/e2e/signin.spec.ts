@@ -139,3 +139,40 @@ test("a wrong code shows a plain message and keeps the code step", async ({ page
   await expect(page.locator("main").getByRole("alert")).toHaveText("That code didn’t work. Check it, or send a new code.");
   await expect(page.getByLabel(/6-digit code/)).toBeVisible();
 });
+
+test("a failed profile read right after a good code shows the name step, not a stuck code step (gap 8)", async ({ page }) => {
+  const email = `e2e-profilefail-${Date.now()}@example.com`;
+  await page.goto("/signin");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "I already have a code" }).click();
+  // The first profile read after verifying fails; later ones (saving the name) go through.
+  let failed = false;
+  await page.route("**/rest/v1/profiles**", (route) => {
+    if (!failed && route.request().method() === "GET") { failed = true; return route.fulfill({ status: 500, body: "{}" }); }
+    return route.continue();
+  });
+  await page.getByLabel(/6-digit code/).fill(await adminCode(email));
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByLabel("Your name")).toBeVisible();
+  expect(failed).toBe(true);
+  await finishProfile(page, "Pia");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByText("Signed in as Pia", { exact: true })).toBeVisible();
+});
+
+test("a sign-in that expired at the name step goes back to the email step and says so (gap 9)", async ({ page }) => {
+  const email = `e2e-expired-${Date.now()}@example.com`;
+  await page.goto("/signin");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "I already have a code" }).click();
+  await page.getByLabel(/6-digit code/).fill(await adminCode(email));
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByLabel("Your name")).toBeVisible();
+  // The session disappears (signed out elsewhere, cookies cleared) before the name is saved.
+  await page.context().clearCookies();
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)) localStorage.removeItem(k); });
+  await page.getByLabel("Your name").fill("Ezra");
+  await page.getByRole("button", { name: "That’s me" }).click();
+  await expect(page.locator("main").getByRole("alert")).toHaveText("Your sign-in expired. Enter your email again.");
+  await expect(page.getByLabel("Email")).toBeVisible();
+});
