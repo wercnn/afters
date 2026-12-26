@@ -49,6 +49,16 @@ async function cleanup(admin: SupabaseClient, eventId: string) {
   if (Objects.length) await s3.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }));
 }
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+// 32x32 greyscale-ish patterns that a perceptual hash tells apart (solid colours all hash alike).
+function patternPng(pixel: (x: number, y: number) => number) {
+  const n = 32;
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(n, 0); ihdr.writeUInt32BE(n, 4); ihdr[8] = 8; ihdr[9] = 2;
+  const rows = Array.from({ length: n }, (_, y) => Buffer.from([0, ...Array.from({ length: n }, (_, x) => { const v = pixel(x, y); return [v, v, v]; }).flat()]));
+  return Buffer.concat([
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr),
+    chunk("IDAT", deflateSync(Buffer.concat(rows))), chunk("IEND", Buffer.alloc(0)),
+  ]);
+}
 
 test("Download all builds a zip with exactly the uploaded originals", async ({ page, browser }) => {
   test.setTimeout(180_000);
@@ -389,6 +399,94 @@ test("phone action bar: no button text wraps in any zip state", async ({ page })
     await page.reload();
     await expect(page.getByText("This zip is missing 1 newer photo.")).toBeVisible();
     await fits();
+  } finally {
+    await cleanup(admin, eventId);
+  }
+});
+
+test("Select 2 of 3 photos: the selection zip holds exactly those 2; Cancel and Escape clear the ticks", async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await admin.storage.createBucket(process.env.S3_BUCKET!);
+
+  await signIn(page, `e2e-select-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await finishProfile(page, "Sel");
+  await joinRegulars(page);
+  await page.getByLabel("Title").fill(`Select night ${Date.now()}`);
+  await page.getByLabel("Date").fill("2026-12-22");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  const eventId = page.url().split("/").pop()!;
+
+  try {
+    const files = [
+      { name: "one.png", mimeType: "image/png", buffer: patternPng((x) => (x < 16 ? 20 : 235)) },
+      { name: "two.png", mimeType: "image/png", buffer: patternPng((_, y) => (y < 16 ? 20 : 235)) },
+      { name: "three.png", mimeType: "image/png", buffer: patternPng((x, y) => ((x >> 3) + (y >> 3)) % 2 ? 20 : 235) },
+    ];
+    await page.getByLabel("Choose photos").setInputFiles(files);
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(3);
+    await page.reload();
+    for (const f of files) await expect(page.getByRole("img", { name: new RegExp(f.name) })).toBeVisible({ timeout: 60_000 });
+
+    const photo = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
+    // Cancel clears the ticks.
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await photo("one.png").click();
+    await expect(photo("one.png")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByTestId("selection-bar").getByText("1 selected")).toBeVisible();
+    await page.getByTestId("selection-bar").getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByTestId("selection-bar")).toBeHidden();
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await expect(photo("one.png")).toHaveAttribute("aria-pressed", "false");
+    // Escape leaves Select mode too, and tapping a photo then opens the viewer again.
+    await photo("one.png").click();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("selection-bar")).toBeHidden();
+    await photo("one.png").click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toBeHidden();
+
+    // Tick two (one ticked twice is unticked again), then download them.
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await photo("one.png").click();
+    await photo("two.png").click();
+    await photo("three.png").click();
+    await photo("two.png").click();
+    await expect(page.getByTestId("selection-bar").getByText("2 selected")).toBeVisible();
+    await page.getByRole("button", { name: "Download 2 photos" }).click();
+    await expect(page).toHaveURL(/\?selection=\d+$/);
+    await expect(page.getByTestId("selection-bar")).toBeHidden(); // leaving Select mode after the request
+    const link = page.getByRole("link", { name: "Download 2 photos (zip)" });
+    await expect(link).toBeVisible({ timeout: 90_000 });
+
+    const [download] = await Promise.all([page.waitForEvent("download"), link.click()]);
+    expect(download.suggestedFilename()).toMatch(/\(2 photos\)\.zip$/);
+    const dir = await mkdtemp(join(tmpdir(), "afters-sel-"));
+    const zipPath = join(dir, "selection.zip");
+    await download.saveAs(zipPath);
+    const names = execFileSync("unzip", ["-Z1", zipPath]).toString().split("\n").filter(Boolean).sort();
+    expect(names).toEqual(["one.png", "three.png"]);
+    for (const f of [files[0], files[2]]) {
+      expect(sha(execFileSync("unzip", ["-p", zipPath, f.name], { maxBuffer: 10_000_000 }))).toBe(sha(f.buffer));
+    }
+
+    // "Download all" is untouched: no event zip was made, and the selection is never served as one.
+    await expect(page.getByRole("button", { name: "Download all" })).toBeVisible();
+    const jobId = new URL(page.url()).searchParams.get("selection")!;
+    // Another member can't fetch this person's selection zip, even with the job id.
+    const other = await browser.newContext();
+    const otherPage = await other.newPage();
+    await signIn(otherPage, `e2e-select-other-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+    await finishProfile(otherPage, "Oth");
+    await joinRegulars(otherPage);
+    const theirs = await other.request.get(`/api/events/${eventId}/zip?job=${jobId}`, { maxRedirects: 0 });
+    expect(theirs.status()).toBe(302);
+    expect(theirs.headers().location).toContain(`/events/${eventId}?error=download`);
+    await otherPage.goto(`/events/${eventId}?selection=${jobId}`);
+    await expect(otherPage.getByText(/Your 2 photos are ready/)).toHaveCount(0);
+    await other.close();
   } finally {
     await cleanup(admin, eventId);
   }

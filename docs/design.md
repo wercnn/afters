@@ -102,6 +102,9 @@ Black page, photo as large as fits without cropping, sprocket holes above and be
 ### Download all
 Ready → "Making zip" (disabled, "You can leave this page") → "Download all (zip)" → on failure, "The zip didn’t finish. Your photos are fine." with "Try again".
 
+### Select photos
+"Select" sits above the grid as a quiet text button. In Select mode a ticked photo gets a pen-red frame and a filled tick in its top-right corner; an unticked one shows an empty ring. The bar at the bottom covers the action bar while selecting: "N selected", **Download N photos** (primary) and Cancel.
+
 ## Words
 - Plain, short and a bit dry. Sentence case. Say what happened and what to do next.
 - Buttons say what they do: "Upload photos", not "Submit".

@@ -7,6 +7,7 @@ import { FilmStrip } from "@/components/film-strip";
 import { Viewer } from "./viewer";
 import { frameNumbers, newestFirst } from "@/lib/frames";
 import { SubmitButton } from "@/components/submit-button";
+import type { SelectionState } from "@/lib/selection";
 export { SubmitButton };
 
 export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; createdAt: string; processingSince: string | null; uploaderId: string; uploaderName: string; takenAt: string | null };
@@ -20,10 +21,37 @@ const STUCK_AFTER_MS = 2 * 60 * 1000; // show "Stuck?" only after this long in p
 const tile = "relative flex h-full w-full flex-col items-center justify-center gap-1 p-1 text-center";
 const whiteBtn = "min-h-11 bg-white px-3 text-sm font-semibold text-ink";
 
-export function Grid({ photos, groupName, eventTitle, retry, zip, currentUserId, deletePhoto }: {
+const Tick = () => (
+  <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={3}>
+    <path d="M5 12l5 5 9-10" />
+  </svg>
+);
+const plural = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
+
+// What happened to the last "Download N photos" (1.6g). The zip is a snapshot of the ticked photos.
+function SelectionNote({ selection, eventId }: { selection: SelectionState; eventId: string }) {
+  const n = plural(selection.count);
+  return (
+    <div role="status" className="mb-4 flex flex-wrap items-center gap-3 border border-rule bg-table-2 p-3">
+      {selection.state === "preparing" && <p>Zipping your {n}… You can leave this page.</p>}
+      {selection.state === "ready" && (
+        <>
+          <p>Your {n} {selection.count === 1 ? "is" : "are"} ready.</p>
+          <a href={`/api/events/${eventId}/zip?job=${selection.jobId}`} className="btn btn-primary">Download {n} (zip)</a>
+        </>
+      )}
+      {selection.state === "failed" && <p>Couldn’t zip those photos. Select them again to try again.</p>}
+      {selection.state === "empty" && <p>Those photos aren’t available any more.</p>}
+      {selection.state === "expired" && <p>That download has expired. Select the photos again.</p>}
+    </div>
+  );
+}
+
+export function Grid({ photos, groupName, eventTitle, retry, zip, currentUserId, deletePhoto, selection, requestSelectionZip, eventId }: {
   photos: GridPhoto[]; groupName: string; eventTitle: string; retry: (photoId: string) => Promise<void>;
   zip: ZipState;
   currentUserId: string; deletePhoto: (photoId: string) => Promise<void>;
+  selection: SelectionState | null; requestSelectionZip: (form: FormData) => Promise<void>; eventId: string;
 }) {
   const router = useRouter();
   const numbers = frameNumbers(photos);
@@ -37,7 +65,21 @@ export function Grid({ photos, groupName, eventTitle, retry, zip, currentUserId,
   const open = openIndex >= 0;
   // null until mounted, so the server render and the first client render agree (no "Stuck?" yet).
   const [now, setNow] = useState<number | null>(null);
-  const busy = photos.some((p) => p.status === "processing") || zip.state === "preparing";
+  const busy = photos.some((p) => p.status === "processing") || zip.state === "preparing" || selection?.state === "preparing";
+  // Select mode (1.6g): tapping a ready photo ticks it instead of opening it. Leaving the mode clears the ticks.
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<string[]>([]);
+  const stopSelecting = () => { setSelecting(false); setPicked([]); };
+  const toggle = (id: string) => setPicked((ids) => ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);
+  // A photo deleted or no longer ready while ticked drops out of the selection.
+  const chosen = picked.filter((id) => viewable.some((p) => p.id === id));
+
+  useEffect(() => {
+    if (!selecting) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setSelecting(false); setPicked([]); } };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [selecting]);
 
   useEffect(() => {
     const t = setTimeout(() => setNow(Date.now()), 0);
@@ -56,6 +98,15 @@ export function Grid({ photos, groupName, eventTitle, retry, zip, currentUserId,
 
   return (
     <section aria-label="Photos">
+      {selection && <SelectionNote selection={selection} eventId={eventId} />}
+      {viewable.length > 0 && (
+        <div className="mb-2 flex justify-end">
+          <button type="button" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+            className="min-h-11 px-2 font-semibold underline underline-offset-4">
+            {selecting ? "Cancel" : "Select"}
+          </button>
+        </div>
+      )}
       {photos.length === 0 ? (
         <div className="flex flex-col gap-4">
           <FilmStrip blank={3} />
@@ -68,7 +119,17 @@ export function Grid({ photos, groupName, eventTitle, retry, zip, currentUserId,
           number: numbers.get(p.id),
           children: (
             <div data-status={p.status} className="h-full w-full">
-              {p.status === "ready" && p.thumbUrl ? (
+              {p.status === "ready" && p.thumbUrl && selecting ? (
+                <button type="button" aria-pressed={chosen.includes(p.id)} onClick={() => toggle(p.id)}
+                  className={`relative h-full w-full ${chosen.includes(p.id) ? "outline outline-4 -outline-offset-4 outline-pen" : ""}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL; no image optimizer for it */}
+                  <img src={p.thumbUrl} alt={`${p.name ?? "Photo"}, by ${p.uploaderName}`}
+                    className={`h-full w-full object-cover ${chosen.includes(p.id) ? "opacity-80" : ""}`} />
+                  <span aria-hidden="true" className={`absolute top-2 right-2 flex size-8 items-center justify-center rounded-full border-2 border-white ${chosen.includes(p.id) ? "bg-pen text-white" : "bg-black/30 text-transparent"}`}>
+                    <Tick />
+                  </span>
+                </button>
+              ) : p.status === "ready" && p.thumbUrl ? (
                 <button type="button" className="h-full w-full" onClick={(e) => { openerRef.current = e.currentTarget; setOpenId(p.id); }}>
                   {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL; no image optimizer for it */}
                   <img src={p.thumbUrl} alt={`${p.name ?? "Photo"}, by ${p.uploaderName}`} className="h-full w-full object-cover" />
@@ -101,6 +162,23 @@ export function Grid({ photos, groupName, eventTitle, retry, zip, currentUserId,
             </div>
           ),
         }))} />
+      )}
+      {selecting && (
+        <div data-testid="selection-bar"
+          className="fixed inset-x-0 bottom-0 z-[6] border-t border-rule bg-table px-[14px] pt-[14px] pb-[calc(14px+env(safe-area-inset-bottom))]">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2">
+            <p role="status" className="basis-full text-center text-sm lg:basis-auto lg:text-base">
+              {chosen.length === 0 ? "Tap photos to select them" : `${chosen.length} selected`}
+            </p>
+            <form action={requestSelectionZip} className="flex flex-1 gap-2 lg:flex-none">
+              {chosen.map((id) => <input key={id} type="hidden" name="photo" value={id} />)}
+              {chosen.length > 0 && (
+                <SubmitButton className="btn btn-primary flex-1 whitespace-nowrap lg:flex-none">Download {plural(chosen.length)}</SubmitButton>
+              )}
+            </form>
+            <button type="button" onClick={stopSelecting} className="btn btn-secondary whitespace-nowrap">Cancel</button>
+          </div>
+        </div>
       )}
       {open && (
         <Viewer photos={viewable} index={openIndex} eventTitle={eventTitle} currentUserId={currentUserId} deletePhoto={deletePhoto}
