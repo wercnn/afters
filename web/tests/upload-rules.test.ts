@@ -69,6 +69,7 @@ describe("isUuid", () => {
 });
 
 describe("isValidDateString", () => {
+  const now = new Date("2026-12-26T12:00:00Z");
   it.each([
     ["valid", "2026-02-28", true],
     ["leap day", "2028-02-29", true],
@@ -77,7 +78,16 @@ describe("isValidDateString", () => {
     ["text", "abc", false],
     ["empty", "", false],
     ["non-string", null, false],
-  ])("%s", (_n, v, ok) => expect(isValidDateString(v)).toBe(ok));
+  ])("%s", (_n, v, ok) => expect(isValidDateString(v, new Date("2027-12-26T12:00:00Z"))).toBe(ok));
+
+  it.each([
+    ["1999-12-31", "1999-12-31", false],
+    ["2000-01-01", "2000-01-01", true],
+    ["year 0001", "0001-01-01", false],
+    ["year 9999", "9999-12-31", false],
+    ["today + 1 year", "2027-12-26", true],
+    ["today + 1 year + 1 day", "2027-12-27", false],
+  ])("range: %s", (_n, v, ok) => expect(isValidDateString(v, now)).toBe(ok));
 });
 
 describe("client pre-check with a placeholder checksum", () => {
