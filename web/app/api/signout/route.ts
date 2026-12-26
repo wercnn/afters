@@ -8,7 +8,7 @@ import { supabaseForUser } from "@/lib/supabase-server";
 export async function POST(request: NextRequest) {
   // Compare hosts, as Next's own server-action check does: behind a proxy the scheme or internal host can differ.
   const origin = request.headers.get("origin");
-  const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
+  const host = (request.headers.get("x-forwarded-host") ?? request.headers.get("host"))?.split(",")[0].trim() ?? null;
   let originHost: string | null = null;
   try { originHost = origin && origin !== "null" ? new URL(origin).host : null; } catch { originHost = null; }
   const sameOrigin = origin !== null
