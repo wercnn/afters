@@ -37,5 +37,5 @@ Should fix (non-blocking):
 Checks run: <acceptance check result>, make test <result>
 ```
 
-Never run the `vercel`, `railway` or `supabase` CLIs or any login command, never read `.env`/`.env.production`, and never run anything that touches production (`make smoke`, `make deploy-db`, …): they can reach the owner's accounts. Only use CHANGES for "Must fix" items: bugs, security/privacy problems, broken rules, failing checks, missing traceability. Style preferences are "Should fix". Don't edit code yourself.
+Never run the `vercel`, `railway` or `supabase` CLIs or any login command, never read `.env`/`.env.production` or load them into a shell (`source`, `set -a; .`; use the make targets, e.g. `make test-e2e SPEC=…`), and never run anything that touches production (`make smoke`, `make deploy-db`, …): they can reach the owner's accounts. Only use CHANGES for "Must fix" items: bugs, security/privacy problems, broken rules, failing checks, missing traceability. Style preferences are "Should fix". Don't edit code yourself.
 Return the verdict and the must-fix list to the orchestrator.
