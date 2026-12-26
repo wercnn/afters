@@ -26,6 +26,39 @@ export function Viewer({ photos, index, eventTitle, currentUserId, deletePhoto, 
   const confirming = confirmId === photo.id;
   const closeRef = useRef<HTMLButtonElement>(null);
   const move = (to: number) => { if (to >= 0 && to < photos.length) onMove(to); };
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; });
+
+  // Back closes the viewer (1.8i). Opening pushes one history entry; every way of closing goes through
+  // history.back(), so the entry never lingers and the popstate handler is the single place that closes.
+  // If the viewer unmounts some other way (a delete re-renders the page without the photo), the entry is
+  // popped here. `alive` and the deferred check keep React's dev-only double mount from popping it early.
+  const pushed = useRef(false);
+  const alive = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    if (!pushed.current) { history.pushState({ viewer: true }, ""); pushed.current = true; }
+    const onPop = () => { pushed.current = false; onCloseRef.current(); };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      window.removeEventListener("popstate", onPop);
+      alive.current = false;
+      setTimeout(() => {
+        if (!alive.current && pushed.current && history.state?.viewer) { pushed.current = false; history.back(); }
+      }, 0);
+    };
+  }, []);
+  const close = () => { if (history.state?.viewer) history.back(); else onClose(); };
+
+  // A mostly horizontal drag of 50px or more on the photo moves to the next (left) or previous (right) one.
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const onPointerUp = (e: React.PointerEvent) => {
+    const from = start.current;
+    start.current = null;
+    if (!from) return;
+    const dx = e.clientX - from.x, dy = e.clientY - from.y;
+    if (Math.abs(dx) >= 50 && Math.abs(dx) > 2 * Math.abs(dy)) move(index + (dx < 0 ? 1 : -1));
+  };
 
   useEffect(() => {
     const from = opener.current;
@@ -35,7 +68,7 @@ export function Viewer({ photos, index, eventTitle, currentUserId, deletePhoto, 
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") close();
       else if (e.key === "ArrowLeft") move(index - 1);
       else if (e.key === "ArrowRight") move(index + 1);
     };
@@ -49,12 +82,16 @@ export function Viewer({ photos, index, eventTitle, currentUserId, deletePhoto, 
     <div role="dialog" aria-modal="true" aria-label={`Photo viewer, ${eventTitle}`} className="fixed inset-0 z-10 flex flex-col bg-ink text-white">
       <div className="flex items-center justify-between px-3 py-2">
         <p className="text-frame-no">{index + 1} of {photos.length}</p>
-        <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className={iconBtn}>
+        <button ref={closeRef} type="button" aria-label="Close" onClick={close} className={iconBtn}>
           <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M5 5l14 14M19 5L5 19" /></svg>
         </button>
       </div>
       <SprocketRow />
-      <div className="relative flex min-h-0 flex-1 items-center justify-center px-3">
+      <div
+        className="relative flex min-h-0 flex-1 touch-pan-y items-center justify-center px-3"
+        onPointerDown={(e) => { start.current = { x: e.clientX, y: e.clientY }; }}
+        onPointerUp={onPointerUp} onPointerCancel={() => { start.current = null; }}
+      >
         {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL */}
         <img src={photo.thumbUrl!} alt={photo.name ?? "Photo"} className="h-full w-full object-contain" />
         {index > 0 && (

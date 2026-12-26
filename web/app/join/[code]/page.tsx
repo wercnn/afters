@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { FilmStrip } from "@/components/film-strip";
 import { SubmitButton } from "@/components/submit-button";
+import { landingPath } from "@/lib/landing";
 import { hasName as nameIsSet, joinLookup } from "@/lib/page-state";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
 
@@ -42,7 +43,7 @@ async function joinGroup(code: string) {
     .from("group_members")
     .upsert({ group_id: group.id, user_id: user.id, role: "member" }, { onConflict: "group_id,user_id", ignoreDuplicates: true });
   if (error) redirect(`/join/${encodeURIComponent(code)}?error=join`);
-  redirect(`/groups/${group.id}`);
+  redirect(await landingPath(supabase, group.id));
 }
 
 async function Join({ params, searchParams }: {
@@ -67,7 +68,7 @@ async function Join({ params, searchParams }: {
     const { data: member, error: memberError } = await supabase
       .from("group_members").select("group_id").eq("group_id", group.id).eq("user_id", user.id).maybeSingle();
     if (memberError) return <p role="alert" className="p-4">{CHECK_ERROR}</p>;
-    if (member) redirect(`/groups/${group.id}`);
+    if (member) redirect(await landingPath(supabase, group.id));
   }
 
   return (

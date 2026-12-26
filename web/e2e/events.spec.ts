@@ -1,13 +1,13 @@
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
-import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
 test("create an event, mark attendance, unmark, and see the event on the group page", async ({ page }) => {
   await signIn(page, `e2e-events-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, "Sam");
-  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await joinRegulars(page);
   await expect(page.getByRole("heading", { name: "New event" })).toBeVisible();
 
   const title = `Pub night ${Date.now()}`;
@@ -38,7 +38,7 @@ test("create an event, mark attendance, unmark, and see the event on the group p
 test("an invalid event title shows an error instead of creating the event", async ({ page }) => {
   await signIn(page, `e2e-events-bad-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, "Kit");
-  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await joinRegulars(page);
   await page.getByLabel("Title").fill("   ");
   await page.getByLabel("Date").fill("2026-12-20");
   // The input is `required`, but whitespace passes the browser check and must fail on the server.
@@ -49,7 +49,7 @@ test("an invalid event title shows an error instead of creating the event", asyn
 test("an 81-character title is refused; emoji and non-Latin titles are accepted", async ({ page }) => {
   await signIn(page, `e2e-events-len-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, "Kit");
-  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await joinRegulars(page);
   await page.getByLabel("Date").fill("2026-12-20");
   // The input's maxLength would cut a typed title to 80, so remove it to reach the server check.
   await page.getByLabel("Title").evaluate((el) => el.removeAttribute("maxlength"));
@@ -67,7 +67,7 @@ test("an 81-character title is refused; emoji and non-Latin titles are accepted"
 test("an impossible event date shows an error instead of throwing", async ({ page }) => {
   await signIn(page, `e2e-events-date-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, "Kit");
-  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await joinRegulars(page);
   // The browser's date picker blocks bad values, so turn the input into a text box first.
   await page.getByLabel("Title").fill("Bad date night");
   await page.getByLabel("Date").evaluate((el: HTMLInputElement) => { el.type = "text"; el.value = "2026-13-45"; });
@@ -80,7 +80,7 @@ test("double-clicking Create event makes exactly one event", async ({ page }) =>
   const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
   await signIn(page, `e2e-events-dbl-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, "Dot");
-  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await joinRegulars(page);
   const title = `Double night ${Date.now()}`;
   try {
     await page.getByLabel("Title").fill(title);
@@ -98,7 +98,7 @@ test("double-clicking + I was there too makes exactly one attendance row; ?error
   const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
   await signIn(page, `e2e-events-att-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, "Abe");
-  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await joinRegulars(page);
   await page.getByLabel("Title").fill(`Attend night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-20");
   await page.getByRole("button", { name: "Create event" }).click();

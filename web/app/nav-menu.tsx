@@ -19,7 +19,9 @@ export function Sidebar({ groupId, groupName, events, currentEventId, memberLabe
   return (
     <div className="flex h-full flex-col gap-4 p-3.5">
       <div className="flex items-center justify-between gap-2">
-        <p id={nameId} className="truncate text-3xl font-bold leading-tight">{groupName}</p>
+        <p id={nameId} className="min-w-0 truncate text-3xl font-bold leading-tight">
+          <Link href={`/groups/${groupId}`} onClick={onNavigate} className="hover:underline">{groupName}</Link>
+        </p>
         {onClose && (
           <button type="button" data-close aria-label="Close menu" onClick={onClose}
             className="flex size-11 shrink-0 items-center justify-center">
@@ -88,7 +90,9 @@ export function MobileNav({ initials, ...side }: {
           className="flex size-11 shrink-0 items-center justify-center">
           <svg {...icon}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
-        <p className="min-w-0 flex-1 truncate text-xl font-semibold">{side.groupName}</p>
+        <p className="min-w-0 flex-1 truncate text-xl font-semibold">
+          <Link href={`/groups/${side.groupId}`} className="hover:underline">{side.groupName}</Link>
+        </p>
         <span className="flex size-8 shrink-0 items-center justify-center bg-ink text-sm font-bold text-white">{initials}</span>
       </div>
       {open && (

@@ -2,7 +2,7 @@ import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/c
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 import { deflateSync } from "node:zlib";
-import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, joinRegulars, SEED_GROUP_ID, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -34,7 +34,7 @@ test("viewer: position, arrows and keys, Escape returns focus, Keep it cancels a
 
   await signIn(page, `e2e-viewer-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, "Vee");
-  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await joinRegulars(page);
   await page.getByLabel("Title").fill(`Viewer night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-24");
   await page.getByRole("button", { name: "Create event" }).click();
@@ -105,5 +105,89 @@ test("viewer: position, arrows and keys, Escape returns focus, Keep it cancels a
     const listed = await s3.send(new ListObjectsV2Command({ Bucket, Prefix: `events/${eventId}/` }));
     const Objects = (listed.Contents ?? []).map((o) => ({ Key: o.Key! }));
     if (Objects.length) await s3.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }));
+  }
+});
+
+// Bugs 4 and 5 (1.8i): Back closes the viewer, and a horizontal swipe moves between photos.
+test("viewer: Back closes it, Close then Back leaves the page, swipe moves between photos", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await admin.storage.createBucket(process.env.S3_BUCKET!);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const page = await context.newPage();
+  let eventId = "";
+  try {
+    await signIn(page, `e2e-viewer-back-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+    await finishProfile(page, "Bea");
+    await joinRegulars(page);
+    await page.getByLabel("Title").fill(`Back night ${Date.now()}`);
+    await page.getByLabel("Date").fill("2026-12-23");
+    await page.getByRole("button", { name: "Create event" }).click();
+    await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+    eventId = page.url().split("/").pop()!;
+    await page.getByLabel("Choose photos").setInputFiles([
+      { name: "b1.png", mimeType: "image/png", buffer: png(200, 20, 20) },
+      { name: "b2.png", mimeType: "image/png", buffer: png(20, 200, 20) },
+      { name: "b3.png", mimeType: "image/png", buffer: png(20, 20, 200) },
+    ]);
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(3);
+    await page.reload();
+    const tiles = page.getByRole("button", { name: /, by Bea$/ });
+    await expect(tiles).toHaveCount(3, { timeout: 60_000 });
+    const dialog = page.getByRole("dialog");
+    const eventUrl = new RegExp(`/events/${eventId}$`);
+
+    // Back closes the viewer and stays on the event page; focus returns to the tile.
+    await tiles.first().click();
+    await expect(dialog).toBeVisible();
+    await page.goBack();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(eventUrl);
+    await expect(tiles.first()).toBeFocused();
+
+    // Swiping between photos adds no history entries: one Back still just closes the viewer.
+    await tiles.first().click();
+    await expect(dialog.getByText("1 of 3")).toBeVisible();
+    const swipe = async (dx: number, dy = 0) => {
+      await dialog.getByRole("img").evaluate((img, [dx, dy]) => {
+        const fire = (type: string, x: number, y: number) => img.dispatchEvent(new PointerEvent(type, {
+          bubbles: true, pointerId: 7, pointerType: "touch", isPrimary: true, clientX: x, clientY: y,
+        }));
+        fire("pointerdown", 200, 300); fire("pointermove", 200 + dx / 2, 300 + dy / 2); fire("pointerup", 200 + dx, 300 + dy);
+      }, [dx, dy]);
+    };
+    await swipe(4);
+    await swipe(-40);
+    await swipe(-30, 120);
+    await expect(dialog.getByText("1 of 3")).toBeVisible();   // taps, short and mostly vertical moves do nothing
+    await swipe(-120);
+    await expect(dialog.getByText("2 of 3")).toBeVisible();
+    await swipe(120);
+    await expect(dialog.getByText("1 of 3")).toBeVisible();
+    await swipe(120);                                          // before the first: stays
+    await expect(dialog.getByText("1 of 3")).toBeVisible();
+    await swipe(-120); await swipe(-120);
+    await expect(dialog.getByText("3 of 3")).toBeVisible();
+    await swipe(-120);                                         // after the last: stays
+    await expect(dialog.getByText("3 of 3")).toBeVisible();
+    await page.goBack();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(eventUrl);
+
+    // Closing with the button leaves no extra entry: one Back goes to the previous page (the group page).
+    await tiles.first().click();
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page).toHaveURL(eventUrl);
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/groups/${SEED_GROUP_ID}$`));
+  } finally {
+    const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
+    const ids = (left ?? []).map((p) => p.id);
+    if (ids.length) await admin.from("jobs").delete().in("payload->>photo_id", ids);
+    await admin.from("jobs").delete().eq("payload->>event_id", eventId);
+    await admin.from("events").delete().eq("id", eventId);
+    await context.close();
   }
 });

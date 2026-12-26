@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
-import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, joinRegulars, SEED_GROUP_ID, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -42,7 +42,7 @@ test("sidebar and the slide-in menu move between events", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await signIn(page, `e2e-nav-${stamp}@example.com`, "/signin?next=/join/seedinvite01");
     await finishProfile(page, "Nia");
-    await page.getByRole("button", { name: "Join The Regulars" }).click();
+    await joinRegulars(page);
     await expect(page.getByRole("heading", { name: "New event" })).toBeVisible();
     ids.push(await createEvent(page, older, "2027-06-05"));
     // The shell has no group link; "New event" lands on the group page.
@@ -94,5 +94,35 @@ test("sidebar and the slide-in menu move between events", async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   } finally {
     if (ids.length) await admin.from("events").delete().in("id", ids);
+  }
+});
+
+// 1.8i: the group name is a link to the group page (members, invite link, New event), in the sidebar and the top bar.
+test("the group name links to the group page, in the sidebar and in the phone top bar", async ({ page }) => {
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  let eventId = "";
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await signIn(page, `e2e-nav-name-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+    await finishProfile(page, "Gus");
+    await joinRegulars(page);
+    eventId = await createEvent(page, `Name link night ${Date.now()}`, "2027-08-08");
+    const group = new RegExp(`/groups/${SEED_GROUP_ID}$`);
+
+    await page.getByTestId("sidebar").getByRole("link", { name: "The Regulars", exact: true }).click();
+    await expect(page).toHaveURL(group);
+    await page.goto(`/events/${eventId}`);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId("topbar").getByRole("link", { name: "The Regulars", exact: true }).click();
+    await expect(page).toHaveURL(group);
+
+    // The menu's copy of the name is a link too.
+    await page.goto(`/events/${eventId}`);
+    await page.getByRole("button", { name: "All events" }).click();
+    await page.getByRole("dialog", { name: "The Regulars" }).getByRole("link", { name: "The Regulars", exact: true }).click();
+    await expect(page).toHaveURL(group);
+  } finally {
+    if (eventId) await admin.from("events").delete().eq("id", eventId);
   }
 });

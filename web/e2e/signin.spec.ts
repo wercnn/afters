@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
-import { finishProfile, MAILPIT, signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, joinRegulars, MAILPIT, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -37,7 +37,7 @@ test("invite link: sign in with a code, join, land on the group page; joining ag
   await finishProfile(page, "Jo");
 
   await expect(page).toHaveURL(/\/join\/seedinvite01$/);
-  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await joinRegulars(page);
   await expect(page).toHaveURL(/\/groups\/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa$/);
   await expect(page.getByRole("heading", { name: "New event" })).toBeVisible();
   const members = page.getByRole("region", { name: "Members" });
