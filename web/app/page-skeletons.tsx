@@ -36,6 +36,10 @@ function ShellSkeleton({ children }: { children: React.ReactNode }) {
               <div className={`h-5 w-24 ${bar}`} />
               <div className={`h-5 w-28 ${bar}`} />
             </div>
+            <div className="flex min-h-11 items-center justify-between gap-2">
+              <div className={`h-5 w-40 ${bar}`} />
+              <div className={`h-5 w-16 ${bar}`} />
+            </div>
           </div>
         </div>
       </aside>

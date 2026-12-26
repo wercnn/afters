@@ -140,6 +140,14 @@ Rounded cards, pill buttons, gradients, soft shadows, cream backgrounds, purple,
 - Menu buttons say whether they are open (`aria-expanded`); decorative initials badges are hidden from screen readers.
 - On desktop the upload panel does not cover the Upload photos and Download all buttons, except on very short windows (under about 500 px), where its 300 px minimum height can still overlap them.
 
+## Sound and motion
+- Sound only after a tap, never on load or in the background. It is short (under 0.5 s) and quiet.
+- Only for moments that matter. Today there is one: copying the invite link (a digicam shutter with a white flash over the sidebar or menu, `playCue("copy")` in `web/lib/sound.ts`, generated with Web Audio, no audio files).
+- Never the only feedback: the "Link copied" label and the status line carry the message. Never for errors, deletes or repeated taps.
+- A mute switch comes before a second sound is added.
+- Motion respects reduced motion: no flash then (the sound still plays); the global reduced-motion rule also stops other animations.
+- Browsers without audio, or that refuse it, stay silent; the cue never throws.
+
 ## Related decisions
 - ADR-0001 (stack: Next.js and Tailwind)
 - ADR-0014, ADR-0017, ADR-0018 (upload, viewing and retry, download-all behaviour, which this design doesn't change)

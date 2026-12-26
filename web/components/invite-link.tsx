@@ -3,7 +3,8 @@
 // fallback (a selected read-only field when the clipboard is refused), one status line for screen readers.
 import { useEffect, useRef, useState } from "react";
 
-export function useInviteLink(code: string) {
+// `onCopied` runs after a successful copy (not after a share-sheet open): the sidebar uses it for the sound and flash.
+export function useInviteLink(code: string, onCopied?: () => void) {
   const [copied, setCopied] = useState(false);
   const [manualUrl, setManualUrl] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -16,6 +17,7 @@ export function useInviteLink(code: string) {
       await navigator.clipboard.writeText(link);
       setManualUrl(null);
       setCopied(true);
+      onCopied?.();
       clearTimeout(timer.current);
       timer.current = setTimeout(() => setCopied(false), 2000);
     } catch {

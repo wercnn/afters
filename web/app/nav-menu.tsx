@@ -6,6 +6,9 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useFullScreen } from "@/components/use-full-screen";
 import { InviteStatus, useInviteLink } from "@/components/invite-link";
+import { SubmitButton } from "@/components/submit-button";
+import { playCue } from "@/lib/sound";
+import { signOut } from "./sign-out";
 import {
   NAV_ROW, NAV_ROW_SUBTITLE, NAV_ROW_TITLE, SIDEBAR_BODY, SIDEBAR_FOOTER, SIDEBAR_NAME, TOPBAR, TOPBAR_NAME,
 } from "@/lib/layout";
@@ -19,8 +22,8 @@ const LinkIcon = () => (
   <svg {...icon}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
 );
 
-export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId, memberLabel, nameId, onNavigate, onClose }: {
-  groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string;
+export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId, memberLabel, displayName, nameId, onNavigate, onClose }: {
+  groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string; displayName: string;
   nameId?: string; onNavigate?: (href: string) => void; onClose?: () => void;
 }) {
   // In the slide-in menu a link first closes the menu (through history), then navigates; plain clicks only.
@@ -29,9 +32,16 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
     e.preventDefault();
     onNavigate(href);
   };
-  const invite = useInviteLink(inviteCode);
+  // Sound and a white flash over the sidebar/menu when the link is copied (not when the share sheet opens). The flash is skipped
+  // for reduced motion; each copy bumps the key, so the animation restarts. 90 ms in, so it lands with the shutter click.
+  const [flash, setFlash] = useState(0);
+  const invite = useInviteLink(inviteCode, () => {
+    playCue("copy");
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) setTimeout(() => setFlash((n) => n + 1), 90);
+  });
   return (
-    <div className={SIDEBAR_BODY}>
+    <div className={`relative ${SIDEBAR_BODY}`}>
+      {flash > 0 && <div key={flash} data-testid="flash" aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 animate-[flash_450ms_ease-out_forwards] bg-white opacity-0" />}
       <div className="flex items-center justify-between gap-2">
         <p id={nameId} className={`min-w-0 truncate ${SIDEBAR_NAME}`}>
           <Link href={`/groups/${groupId}`} onClick={go(`/groups/${groupId}`)} className="hover:underline">{groupName}</Link>
@@ -69,6 +79,12 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
             {invite.copied ? <Check /> : <LinkIcon />}{invite.copied ? "Link copied" : "Invite friends"}
           </button>
         </div>
+        <div className="flex items-center justify-between gap-2">
+          <span className="min-w-0 truncate text-ink-2">Signed in as {displayName}</span>
+          <form action={signOut} className="shrink-0">
+            <SubmitButton className="min-h-11 font-medium underline underline-offset-4">Sign out</SubmitButton>
+          </form>
+        </div>
         <InviteStatus copied={invite.copied} manualUrl={invite.manualUrl} field={invite.field} />
       </div>
     </div>
@@ -76,7 +92,7 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
 }
 
 export function MobileNav({ initials, ...side }: {
-  initials: string; groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string;
+  initials: string; groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string; displayName: string;
 }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();

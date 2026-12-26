@@ -15,6 +15,7 @@ import { deleteEvent } from "./delete-event-action";
 import { ErrorBanner } from "@/components/error-banner";
 import { SubmitButton } from "@/components/submit-button";
 import { EVENT_MAIN, EVENT_TITLE } from "@/lib/layout";
+import { stampDate } from "@/lib/stamp";
 import Link from "next/link";
 import {
   byParam, chunk, eventPath, parseBy, parseSelection, SELECTION_MAX, SELECTION_READ_CHUNK, selectionJobId, selectionKey,
@@ -24,7 +25,6 @@ import {
 type Attendee = { user_id: string; profiles: { display_name: string | null } | null };
 type Person = { id: string; name: string };
 
-const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const PHONE_PEOPLE = 5;
 const DESKTOP_PEOPLE = 10;
 // A build_zip job pending longer than this is treated as stuck (worker down or crashed): shown as "Taking a while"
@@ -35,12 +35,6 @@ const ZIP_STUCK_MS = 10 * 60 * 1000;
 function pendingTooLong(job: { status: string; created_at: string; locked_at: string | null }) {
   const since = job.status === "running" && job.locked_at ? job.locked_at : job.created_at;
   return Date.now() - Date.parse(since) > ZIP_STUCK_MS;
-}
-
-// From the YYYY-MM-DD string, so no timezone can shift the day.
-function stampDate(date: string) {
-  const [y, m, d] = date.split("-");
-  return { stamp: `${d} ${m} ’${y.slice(2)}`, long: `${Number(d)} ${MONTHS[Number(m) - 1]} ${y}` };
 }
 
 const initials = (name: string) => {
