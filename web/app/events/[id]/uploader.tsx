@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { API_TIMEOUT_MS, classifyUploadError, PUT_IDLE_MS, UploadError } from "@/lib/upload-client";
+import { useFullScreen } from "@/components/use-full-screen";
 import { validateFile, STORAGE_BUSY } from "@/lib/upload-rules";
 
 type Status = "hashing" | "waiting" | "uploading" | "done" | "skipped" | "rejected" | "failed";
@@ -101,7 +102,6 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
     return () => mq.removeEventListener("change", sync);
   }, []);
   const panel = useRef<HTMLElement>(null);
-  const closeBtn = useRef<HTMLButtonElement>(null);
 
   // Re-fetch the page after a file finishes so its grid tile shows up. Debounced so a burst is one refresh.
   const refreshSoon = () => {
@@ -229,18 +229,9 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
     return () => window.removeEventListener("beforeunload", warn);
   }, [going > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // On phone, move focus into the dialog when it opens.
-  useEffect(() => { if (open && phone) closeBtn.current?.focus(); }, [open, phone]);
-
-  // On phone, keep Tab inside the dialog.
-  const trapTab = (e: React.KeyboardEvent) => {
-    if (!phone || e.key !== "Tab" || !panel.current) return;
-    const els = Array.from(panel.current.querySelectorAll<HTMLElement>("button, a[href]")).filter((el) => !el.hasAttribute("disabled"));
-    if (!els.length) return;
-    const first = els[0], last = els[els.length - 1], active = document.activeElement;
-    if (e.shiftKey && (active === first || !panel.current.contains(active))) { e.preventDefault(); last.focus(); }
-    else if (!e.shiftKey && (active === last || !panel.current.contains(active))) { e.preventDefault(); first.focus(); }
-  };
+  // On phone the panel is a modal dialog: Back, Escape, focus and the Tab trap come from the shared helper.
+  // Closing only hides the list, so uploads carry on. Desktop's corner panel stays non-modal (not active).
+  const fullScreen = useFullScreen({ active: open && phone, onClose: close, container: panel });
 
   return (
     <div>
@@ -257,13 +248,13 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
         </button>
       )}
       {open && (
-        <section ref={panel} aria-label="Uploads" onKeyDown={trapTab}
+        <section ref={panel} aria-label="Uploads"
           role={phone ? "dialog" : undefined} aria-modal={phone ? true : undefined}
           className="fixed inset-0 z-30 flex flex-col bg-table lg:inset-auto lg:right-7 lg:bottom-7 lg:max-h-[80vh] lg:w-[400px] lg:border lg:border-rule lg:shadow-lg">
           <div className="flex flex-col gap-2 p-[14px] lg:p-4">
             <div className="flex items-start justify-between gap-2">
               <p className="text-ink-2">{title}</p>
-              <button ref={closeBtn} type="button" aria-label="Close" onClick={close} className="-mt-2 -mr-3 flex size-11 items-center justify-center">
+              <button data-autofocus type="button" aria-label="Close" onClick={fullScreen.close} className="-mt-2 -mr-3 flex size-11 items-center justify-center">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
               </button>
             </div>
