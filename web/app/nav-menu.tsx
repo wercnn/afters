@@ -3,7 +3,7 @@
 // plus the phone top bar and the menu itself, the only event list on phone (ADR-0019).
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { startTransition, useRef, useState } from "react";
 import { useFullScreen } from "@/components/use-full-screen";
 import { InviteStatus, useInviteLink } from "@/components/invite-link";
 import { SubmitButton } from "@/components/submit-button";
@@ -21,11 +21,14 @@ const LinkIcon = () => (
   <svg {...icon}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
 );
 
-export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId, memberLabel, displayName, nameId, onNavigate, onClose }: {
+export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId, memberLabel, displayName, nameId, onNavigate, onClose, onLeave }: {
   groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string; displayName: string;
   nameId?: string; onNavigate?: (href: string) => void; onClose?: () => void;
+  /** In the phone menu: close the menu (through history) first, then run `go`. */
+  onLeave?: (go: () => void) => void;
 }) {
   // In the slide-in menu a link first closes the menu (through history), then navigates; plain clicks only.
+  const leaving = useRef(false);
   const go = (href: string) => (e: React.MouseEvent) => {
     if (!onNavigate || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
     e.preventDefault();
@@ -73,7 +76,16 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
         </div>
         <div className="flex items-center justify-between gap-2">
           <span className="min-w-0 truncate text-ink-2">Signed in as {displayName}</span>
-          <form action={signOut} className="shrink-0">
+          <form action={signOut} className="shrink-0" onSubmit={(e) => {
+            // In the menu, Sign out first closes the menu through history, then calls the action; submitting while
+            // it is open let the menu's own cleanup go Back during the redirect (1.8oa CI). The menu (and this form)
+            // is gone by then, so the action is called directly. A second tap while closing is ignored.
+            if (!onLeave) return;
+            e.preventDefault();
+            if (leaving.current) return;
+            leaving.current = true;
+            onLeave(() => startTransition(async () => { await signOut(); }));
+          }}>
             <SubmitButton className="min-h-11 font-medium underline underline-offset-4">Sign out</SubmitButton>
           </form>
         </div>
@@ -111,7 +123,7 @@ export function MobileNav({ initials, ...side }: {
           <div className="absolute inset-0 bg-ink/60" onClick={close} />
           <div ref={panel} role="dialog" aria-modal="true" aria-labelledby="menu-group-name"
             className="relative h-full w-[312px] max-w-full animate-[slide-in_200ms_ease-out] bg-table-2 shadow-xl">
-            <Sidebar {...side} nameId="menu-group-name" onNavigate={(href) => closeThen(() => router.push(href))} onClose={close} />
+            <Sidebar {...side} nameId="menu-group-name" onNavigate={(href) => closeThen(() => router.push(href))} onClose={close} onLeave={(go) => closeThen(go)} />
           </div>
         </div>
       )}
