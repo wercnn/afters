@@ -280,3 +280,112 @@ test("a zip stuck for over 10 minutes shows Taking a while and can be retried; r
     await cleanup(admin, eventId);
   }
 });
+
+// Fresh event with the signed-in user as a member. Returns its id.
+async function newZipEvent(page: import("@playwright/test").Page, tag: string) {
+  await signIn(page, `e2e-zip${tag}-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await finishProfile(page, "Zia");
+  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await page.getByLabel("Title").fill(`Zip ${tag} night ${Date.now()}`);
+  await page.getByLabel("Date").fill("2026-12-22");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  return page.url().split("/").pop()!;
+}
+
+test("a zip made before newer photos says how many are missing, and Make a new zip is the main button", async ({ page }) => {
+  test.setTimeout(240_000);
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await admin.storage.createBucket(process.env.S3_BUCKET!);
+  const eventId = await newZipEvent(page, "stale");
+  const zipJobs = async () => {
+    const { data } = await admin.from("jobs").select("id, status").eq("type", "build_zip").eq("payload->>event_id", eventId).order("id");
+    return data ?? [];
+  };
+  try {
+    await page.getByLabel("Choose photos").setInputFiles([{ name: "a.png", mimeType: "image/png", buffer: png(200, 90, 30) }]);
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(1);
+    await page.reload();
+    await expect(page.getByRole("img", { name: "a.png" })).toBeVisible({ timeout: 60_000 });
+    await page.getByRole("button", { name: "Download all" }).click();
+    await expect(page.getByRole("link", { name: "Download all (zip)" })).toBeVisible({ timeout: 90_000 });
+    // Fresh zip: nothing is missing, and Upload stays the main button.
+    await expect(page.getByText(/This zip is missing/)).toHaveCount(0);
+
+    await page.getByLabel("Choose photos").setInputFiles([
+      { name: "b.png", mimeType: "image/png", buffer: png(10, 90, 230) },
+      { name: "c.png", mimeType: "image/png", buffer: png(10, 230, 90) },
+    ]);
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(2);
+    await page.reload();
+    for (const n of ["b.png", "c.png"]) await expect(page.getByRole("img", { name: n })).toBeVisible({ timeout: 60_000 });
+
+    await expect(page.getByText("This zip is missing 2 newer photos.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Make a new zip" })).toHaveClass(/btn-primary/);
+    await expect(page.getByRole("link", { name: "Download all (zip)" })).not.toHaveClass(/btn-primary/);
+    expect(await zipJobs()).toHaveLength(1); // nothing was rebuilt on its own
+
+    await page.getByRole("button", { name: "Make a new zip" }).click();
+    await expect.poll(async () => (await zipJobs()).length).toBe(2);
+    // The worker builds it; the page then shows nothing missing.
+    await expect(page.getByRole("link", { name: "Download all (zip)" })).toBeVisible({ timeout: 90_000 });
+    await expect(page.getByText(/This zip is missing/)).toHaveCount(0);
+  } finally {
+    await cleanup(admin, eventId);
+  }
+});
+
+test("phone action bar: no button text wraps in any zip state", async ({ page }) => {
+  test.setTimeout(180_000);
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await admin.storage.createBucket(process.env.S3_BUCKET!);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const eventId = await newZipEvent(page, "phone");
+  const s3 = new S3Client({
+    endpoint: process.env.S3_ENDPOINT!, region: process.env.S3_REGION || "auto", forcePathStyle: true,
+    credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID!, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY! },
+  });
+  // Every control in the bar fits on one line and is a comfortable tap target.
+  const fits = async () => {
+    const boxes = await page.getByTestId("event-actions").locator("button, a, p").evaluateAll((els) => els.map((el) => {
+      const r = el.getBoundingClientRect();
+      const lineHeight = parseFloat(getComputedStyle(el).lineHeight) || 28;
+      return { tag: el.tagName, text: el.textContent, h: r.height, w: r.width, wraps: el.scrollHeight > el.clientHeight + 1,
+        lines: el.tagName === "P" ? Math.round(r.height / lineHeight) : 1 };
+    }));
+    expect(boxes.length).toBeGreaterThan(1);
+    for (const b of boxes) {
+      expect(b.wraps, `${b.text} wraps`).toBe(false);
+      expect(b.lines, `${b.text} is one line`).toBe(1);
+      expect(b.h, `${b.text} height`).toBeLessThanOrEqual(56);
+      if (b.tag !== "P") expect(b.h, `${b.text} tap target`).toBeGreaterThanOrEqual(44);
+      expect(b.w, `${b.text} within the screen`).toBeLessThanOrEqual(362);
+    }
+  };
+  try {
+    await expect(page.getByText("Nothing to download yet")).toBeVisible();
+    await fits();
+
+    await page.getByLabel("Choose photos").setInputFiles([{ name: "p.png", mimeType: "image/png", buffer: png(70, 70, 70) }]);
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(1);
+    await page.reload();
+    await expect(page.getByRole("img", { name: "p.png" })).toBeVisible({ timeout: 60_000 });
+    await fits(); // none
+
+    // ready: a done job made after the photo, with its zip in storage.
+    const { data: ready } = await admin.from("jobs").insert({ type: "build_zip", status: "done", payload: { event_id: eventId } }).select("id").single();
+    await s3.send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: `events/${eventId}/zips/${ready!.id}.zip`, Body: Buffer.from("zip") }));
+    await page.reload();
+    await expect(page.getByRole("link", { name: "Download all (zip)" })).toBeVisible();
+    await expect(page.getByText(/This zip is missing/)).toHaveCount(0);
+    await fits();
+
+    // stale: the latest done job is older than the photo.
+    await admin.from("jobs").update({ created_at: new Date(Date.now() - 3600_000).toISOString() }).eq("id", ready!.id);
+    await page.reload();
+    await expect(page.getByText("This zip is missing 1 newer photo.")).toBeVisible();
+    await fits();
+  } finally {
+    await cleanup(admin, eventId);
+  }
+});

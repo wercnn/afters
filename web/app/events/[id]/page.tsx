@@ -184,7 +184,10 @@ async function zipState(eventId: string): Promise<ZipState> {
   if (!job) return { state: "none" };
   if (job.status === "queued" || job.status === "running") return { state: pendingTooLong(job) ? "stuck" : "preparing" };
   if (job.status === "done" && (await headObject(`events/${eventId}/zips/${job.id}.zip`)) !== null) {
-    return { state: "ready", at: job.updated_at };
+    // No result field on the job, so "newer" = ready photos added after the zip job was requested (deleted photos remove zips, ADR-0018).
+    const { count } = await supabaseAdmin().from("photos").select("id", { count: "exact", head: true })
+      .eq("event_id", eventId).eq("status", "ready").gt("created_at", job.created_at);
+    return { state: "ready", at: job.updated_at, newer: count ?? 0 };
   }
   if (job.status === "failed") return { state: "failed" };
   return { state: "none" };

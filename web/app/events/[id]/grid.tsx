@@ -11,7 +11,7 @@ export { SubmitButton };
 
 export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; createdAt: string; processingSince: string | null; uploaderId: string; uploaderName: string; takenAt: string | null };
 
-export type ZipState = { state: "none" | "preparing" | "stuck" | "failed" } | { state: "ready"; at: string };
+export type ZipState = { state: "none" | "preparing" | "stuck" | "failed" } | { state: "ready"; at: string; newer: number };
 
 const REFRESH_MS = 3000;
 const STUCK_AFTER_MS = 2 * 60 * 1000; // show "Stuck?" only after this long in processing (ADR-0017)

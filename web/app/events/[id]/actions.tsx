@@ -2,7 +2,8 @@
 // "Upload photos" and "Download all". One element, so each control exists once in the DOM: on a phone it is
 // the bar pinned to the bottom, from 1024 px it sits inline at the right of the header (ADR-0019).
 // Zip states: Download all, Making zip (disabled), "Taking a while" with Try again (pending over 10 minutes),
-// Download all (zip), or the failure line with Try again.
+// Download all (zip) (or, when newer photos aren't in it, a note and Make a new zip as the main button),
+// or the failure line with Try again.
 // The 3 s refresh while preparing lives in Grid.
 import { SubmitButton, type ZipState } from "./grid";
 
@@ -14,20 +15,24 @@ const Spinner = () => <svg {...icon} className="animate-spin"><path d="M12 3a9 9
 // A line above the buttons: on a phone it takes the whole row of the bar, from 1024 px it sits inline.
 const note = "basis-full text-center text-sm lg:basis-auto";
 
-const grow = "flex-1 lg:flex-none";
+// Phone: one line per button, so labels never wrap; the buttons share the row.
+const grow = "flex-1 whitespace-nowrap max-lg:px-3 lg:flex-none";
+// A quiet text link on its own row on a phone (a 44 px tap target), inline from 1024 px.
+const quiet = "basis-full min-h-11 text-center text-base underline underline-offset-4 lg:basis-auto";
 
 export function EventActions({ zip, hasReady, eventId, requestZip }: {
   zip: ZipState; hasReady: boolean; eventId: string; requestZip: () => Promise<void>;
 }) {
+  const stale = hasReady && zip.state === "ready" && zip.newer > 0;
   return (
     <div data-testid="event-actions"
       className="fixed inset-x-0 bottom-0 z-[5] flex flex-wrap items-center gap-2 border-t border-rule bg-table px-[14px] pt-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] lg:static lg:border-0 lg:bg-transparent lg:p-0">
-      <button type="button" className={`btn btn-primary ${grow}`}
+      <button type="button" className={`btn ${stale ? "btn-secondary" : "btn-primary"} ${grow}`}
         onClick={() => document.getElementById("photo-input")?.click()}>
         <UploadIcon />Upload photos
       </button>
       {!hasReady ? (
-        <p className={`${grow} text-center text-ink-2`}>Nothing to download yet</p>
+        <p className={`${note} order-first text-ink-2 lg:order-none lg:text-base`}>Nothing to download yet</p>
       ) : zip.state === "preparing" ? (
         <>
           <p role="status" className={`${note} order-first text-ink-2 lg:order-none`}>You can leave this page.</p>
@@ -38,10 +43,18 @@ export function EventActions({ zip, hasReady, eventId, requestZip }: {
           <p role="status" className={`${note} order-first text-ink-2 lg:order-none lg:text-left`}>Taking a while. Your photos are fine.</p>
           <form action={requestZip} className="contents"><SubmitButton className={`btn btn-secondary ${grow}`}>Try again</SubmitButton></form>
         </>
+      ) : zip.state === "ready" && zip.newer > 0 ? (
+        <>
+          <p role="status" className={`${note} order-first text-ink-2 lg:order-none lg:text-left`}>
+            This zip is missing {zip.newer} newer {zip.newer === 1 ? "photo" : "photos"}.
+          </p>
+          <form action={requestZip} className="contents"><SubmitButton className={`btn btn-primary ${grow}`}>Make a new zip</SubmitButton></form>
+          <a href={`/api/events/${eventId}/zip`} className={quiet}>Download all (zip)</a>
+        </>
       ) : zip.state === "ready" ? (
         <>
           <a href={`/api/events/${eventId}/zip`} className={`btn btn-secondary ${grow}`}><DownloadIcon />Download all (zip)</a>
-          <form action={requestZip} className="contents"><SubmitButton className="min-h-11 text-sm underline">Make a new zip</SubmitButton></form>
+          <form action={requestZip} className="contents"><SubmitButton className={quiet}>Make a new zip</SubmitButton></form>
         </>
       ) : zip.state === "failed" ? (
         <>
