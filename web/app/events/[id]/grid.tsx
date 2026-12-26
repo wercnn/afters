@@ -11,7 +11,7 @@ export { SubmitButton };
 
 export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; createdAt: string; processingSince: string | null; uploaderId: string; uploaderName: string; takenAt: string | null };
 
-export type ZipState = { state: "none" | "preparing" | "failed" } | { state: "ready"; at: string };
+export type ZipState = { state: "none" | "preparing" | "stuck" | "failed" } | { state: "ready"; at: string };
 
 const REFRESH_MS = 3000;
 const STUCK_AFTER_MS = 2 * 60 * 1000; // show "Stuck?" only after this long in processing (ADR-0017)
@@ -46,8 +46,12 @@ export function Grid({ photos, groupName, eventTitle, retry, zip, currentUserId,
 
   useEffect(() => {
     if (!busy) return;
-    const t = setInterval(() => { router.refresh(); setNow(Date.now()); }, REFRESH_MS);
-    return () => clearInterval(t);
+    // Nothing to refresh for while the tab is hidden; catch up as soon as it is shown again.
+    const tick = () => { router.refresh(); setNow(Date.now()); };
+    const t = setInterval(() => { if (document.visibilityState !== "hidden") tick(); }, REFRESH_MS);
+    const onVisible = () => { if (document.visibilityState === "visible") tick(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", onVisible); };
   }, [busy, router]);
 
   return (

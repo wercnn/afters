@@ -1,7 +1,8 @@
 "use client";
 // "Upload photos" and "Download all". One element, so each control exists once in the DOM: on a phone it is
 // the bar pinned to the bottom, from 1024 px it sits inline at the right of the header (ADR-0019).
-// Zip states: Download all, Making zip (disabled), Download all (zip), or the failure line with Try again.
+// Zip states: Download all, Making zip (disabled), "Taking a while" with Try again (pending over 10 minutes),
+// Download all (zip), or the failure line with Try again.
 // The 3 s refresh while preparing lives in Grid.
 import { SubmitButton, type ZipState } from "./grid";
 
@@ -31,6 +32,11 @@ export function EventActions({ zip, hasReady, eventId, requestZip }: {
         <>
           <p role="status" className={`${note} order-first text-ink-2 lg:order-none`}>You can leave this page.</p>
           <button type="button" disabled className={`btn btn-secondary ${grow} disabled:opacity-50`}><Spinner />Making zip</button>
+        </>
+      ) : zip.state === "stuck" ? (
+        <>
+          <p role="status" className={`${note} order-first text-ink-2 lg:order-none lg:text-left`}>Taking a while. Your photos are fine.</p>
+          <form action={requestZip} className="contents"><SubmitButton className={`btn btn-secondary ${grow}`}>Try again</SubmitButton></form>
         </>
       ) : zip.state === "ready" ? (
         <>
