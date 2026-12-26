@@ -145,7 +145,12 @@ test("uploader deletes a photo: row, original, thumbnail and zips go; its duplic
       .eq("type", "build_zip").eq("payload->>event_id", eventId).gt("id", fake!.id);
     expect(fresh).toHaveLength(1);
     const res = await page.request.get(`/api/events/${eventId}/zip`, { maxRedirects: 0 });
-    expect(res.status()).toBe(404);
+    // Nothing is served: back to the event with the banner, not JSON.
+    expect(res.status()).toBe(302);
+    const loc = new URL(res.headers().location);
+    expect(loc.pathname + loc.search).toBe(`/events/${eventId}?error=download`);
+    await page.goto(`/events/${eventId}?error=download`);
+    await expect(page.getByRole("alert").filter({ hasText: "That download isn’t available any more. Try again, or reload the page." })).toBeVisible();
   } finally {
     await other.close();
     const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);

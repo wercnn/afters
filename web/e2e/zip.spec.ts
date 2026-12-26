@@ -89,13 +89,22 @@ test("Download all builds a zip with exactly the uploaded originals", async ({ p
       expect(sha(entry)).toBe(sha(f.buffer));
     }
 
-    // A signed-in non-member gets 404.
+    // Signed out goes to sign-in; a signed-in non-member goes home. Never JSON, never a storage URL.
+    const anon = await browser.newContext();
+    const out = await anon.request.get(`/api/events/${eventId}/zip`, { maxRedirects: 0 });
+    expect(out.status()).toBe(302);
+    const outLoc = new URL(out.headers().location);
+    expect(outLoc.pathname + outLoc.search).toBe(`/signin?next=${encodeURIComponent(`/events/${eventId}`)}`);
+    await anon.close();
+    // A signed-in non-member is sent home.
     const other = await browser.newContext();
     const otherPage = await other.newPage();
     await signIn(otherPage, `e2e-zip-other-${Date.now()}@example.com`);
     await finishProfile(otherPage, "Nobody");
     await expect(otherPage.getByRole("button", { name: "That’s me" })).toBeHidden();
-    expect((await other.request.get(`/api/events/${eventId}/zip`, { maxRedirects: 0 })).status()).toBe(404);
+    const nonMember = await other.request.get(`/api/events/${eventId}/zip`, { maxRedirects: 0 });
+    expect(nonMember.status()).toBe(302);
+    expect(new URL(nonMember.headers().location).pathname).toBe("/");
     await other.close();
   } finally {
     await cleanup(admin, eventId);
@@ -189,6 +198,84 @@ test("zip states: not while pending, failed shows Try again", async ({ page }) =
     await expect(page.getByRole("button", { name: "Making zip" })).toBeDisabled();
     await expect.poll(async () => (await zipJobs()).length).toBe(2);
     await pushOut();
+  } finally {
+    await cleanup(admin, eventId);
+  }
+});
+
+test("a zip stuck for over 10 minutes shows Taking a while and can be retried; refresh pauses while hidden", async ({ page }) => {
+  test.setTimeout(120_000);
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await admin.storage.createBucket(process.env.S3_BUCKET!);
+
+  await signIn(page, `e2e-zipstuck-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
+  await finishProfile(page, "Zack");
+  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await page.getByLabel("Title").fill(`Zip stuck night ${Date.now()}`);
+  await page.getByLabel("Date").fill("2026-12-22");
+  await page.getByRole("button", { name: "Create event" }).click();
+  await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
+  const eventId = page.url().split("/").pop()!;
+  const zipJobs = async () => {
+    const { data } = await admin.from("jobs").select("id, status").eq("type", "build_zip").eq("payload->>event_id", eventId).order("id");
+    return data ?? [];
+  };
+  const pushOut = () => admin.from("jobs").update({ run_after: new Date(Date.now() + 3600_000).toISOString() })
+    .eq("type", "build_zip").eq("payload->>event_id", eventId).eq("status", "queued");
+
+  try {
+    await page.getByLabel("Choose photos").setInputFiles([{ name: "only.png", mimeType: "image/png", buffer: png(90, 90, 200) }]);
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(1);
+    await page.reload();
+    await expect(page.getByRole("img", { name: "only.png" })).toBeVisible({ timeout: 60_000 });
+
+    // Fresh pending job: Making zip, and the page refreshes by itself every 3 s.
+    const hourOut = new Date(Date.now() + 3600_000).toISOString();
+    const { data: fresh } = await admin.from("jobs").insert({ type: "build_zip", payload: { event_id: eventId }, run_after: hourOut })
+      .select("id").single();
+    await page.reload();
+    await expect(page.getByRole("button", { name: "Making zip" })).toBeDisabled();
+    const refreshes: string[] = [];
+    page.on("request", (r) => { if (r.method() === "GET" && r.url().includes("_rsc=")) refreshes.push(r.url()); });
+    await expect.poll(() => refreshes.length, { timeout: 10_000 }).toBeGreaterThan(0);
+
+    // Hidden tab: no refreshes. (document.visibilityState is faked; the page's own timer does the rest.)
+    const setVisibility = (state: "hidden" | "visible") => page.evaluate((s) => {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => s });
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => s === "hidden" });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, state);
+    await setVisibility("hidden");
+    await page.waitForTimeout(500);
+    const before = refreshes.length;
+    await page.waitForTimeout(7_000);
+    expect(refreshes.length).toBe(before);
+    // Back in view: it catches up straight away.
+    await setVisibility("visible");
+    await expect.poll(() => refreshes.length).toBeGreaterThan(before);
+
+    // Stuck: the only job is queued, 11 minutes old, and parked so the worker ignores it.
+    await admin.from("jobs").delete().eq("id", fresh!.id);
+    const { data: old, error } = await admin.from("jobs").insert({
+      type: "build_zip", payload: { event_id: eventId }, run_after: hourOut,
+      created_at: new Date(Date.now() - 11 * 60_000).toISOString(),
+    }).select("id").single();
+    expect(error).toBeNull();
+    await page.reload();
+    await expect(page.getByText("Taking a while")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Making zip" })).toHaveCount(0);
+    expect(await zipJobs()).toHaveLength(1);
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("button", { name: "Making zip" })).toBeDisabled();
+    await expect.poll(async () => (await zipJobs()).length).toBe(2);
+    expect((await zipJobs())[1].id).toBeGreaterThan(old!.id);
+    await pushOut();
+
+    // The new job is fresh, so the page is back to Making zip and nothing more was enqueued.
+    await page.reload();
+    await expect(page.getByText("Taking a while")).toBeHidden();
+    await expect(page.getByRole("button", { name: "Making zip" })).toBeDisabled();
+    expect(await zipJobs()).toHaveLength(2);
   } finally {
     await cleanup(admin, eventId);
   }
