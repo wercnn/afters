@@ -1,10 +1,11 @@
-// Home: sends you to your group. One group goes straight there, several get a list, none get "Start a group".
+// Home: sends you to your group. One group goes straight in (its newest event with photos, else the group page), several get a list, none get "Start a group".
 // Reads as the signed-in user, so RLS decides which groups are listed.
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { FilmStrip } from "@/components/film-strip";
 import { SubmitButton } from "@/components/submit-button";
+import { landingPath } from "@/lib/landing";
 import { homeState, noGroupState } from "@/lib/page-state";
 import { supabaseForUser } from "@/lib/supabase-server";
 
@@ -51,7 +52,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
   if (state.kind === "error") return <LoadError />;
   // Signed in but never named (code entered, then left): finish the name step first.
   if (state.kind === "name") redirect("/signin");
-  if (state.kind === "group") redirect(`/groups/${state.groupId}`);
+  if (state.kind === "group") redirect(await landingPath(supabase, state.groupId));
   const displayName = (me.data as { display_name: string }).display_name;
   // Many-to-one embed: one group object (the untyped client infers an array).
   const groups = (memberships.data ?? []) as unknown as { group_id: string; groups: { name: string } | null }[];

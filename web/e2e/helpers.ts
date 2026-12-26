@@ -56,3 +56,33 @@ export async function finishProfile(page: Page, name: string) {
   await page.getByLabel("Your name").fill(name);
   await page.getByRole("button", { name: "That’s me" }).click();
 }
+
+// The seeded group, which other specs use at the same time. After Join, the app opens the group's newest event
+// with photos (1.8i), so which page you land on depends on what other specs have uploaded. Join, then go to the
+// group page explicitly.
+export const SEED_GROUP_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+export async function joinRegulars(page: Page) {
+  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await page.waitForURL(/\/(groups|events)\/[0-9a-f-]{36}$/);
+  if (!page.url().includes("/groups/")) await page.goto(`/groups/${SEED_GROUP_ID}`);
+}
+
+// A group of your own for one test, so its landing page doesn't depend on what other specs upload. `events` are
+// [title, date, photo statuses]; each photo is a bare row (the landing rule only looks at rows).
+export async function makeGroup(
+  db: import("@supabase/supabase-js").SupabaseClient, name: string, events: [string, string, string[]][] = [],
+) {
+  const code = `inv${Math.random().toString(36).slice(2, 12)}`;
+  const creator = "11111111-1111-1111-1111-111111111111";
+  const { data: group, error } = await db.from("groups").insert({ name, invite_code: code, created_by: creator }).select("id").single();
+  if (error) throw new Error(error.message);
+  const ids: string[] = [];
+  for (const [title, date, statuses] of events) {
+    const { data: ev } = await db.from("events").insert({ group_id: group.id, title, date, created_by: creator }).select("id").single();
+    ids.push(ev!.id);
+    for (const [i, status] of statuses.entries()) {
+      await db.from("photos").insert({ event_id: ev!.id, uploader_id: creator, storage_key: `x/${ev!.id}/${i}`, sha256: `${ev!.id}-${i}`, status });
+    }
+  }
+  return { id: group.id as string, code, eventIds: ids };
+}

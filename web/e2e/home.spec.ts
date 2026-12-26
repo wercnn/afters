@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
-import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -142,4 +142,50 @@ test("a user not on the allow-list sees no Start a group, and the database refus
   const { error } = await user.from("groups").insert({ name: groupName, created_by: session.user!.id });
   expect(error?.code).toBe("42501");
   expect((await db.from("groups").select("id").eq("name", groupName)).data).toHaveLength(0);
+});
+
+// 1.8i: with exactly one group, / opens the newest event that has a counted photo, else the group page.
+test("/ in one group opens the newest event with photos, else the group page", async ({ page }) => {
+  const db = admin();
+  const stamp = Date.now();
+  const email = `e2e-home-land-${stamp}@example.com`;
+  const withPhotos = await makeGroup(db, `E2E land photos ${stamp}`, [
+    ["Newest, only a duplicate", "2027-03-03", ["duplicate"]],
+    ["Newest with photos", "2027-02-02", ["ready", "duplicate"]],
+    ["Older with photos", "2027-01-01", ["ready"]],
+    ["Newer, empty", "2027-04-04", []],
+  ]);
+  const empty = await makeGroup(db, `E2E land empty ${stamp}`, [["No photos", "2027-01-01", []]]);
+  try {
+    await signIn(page, email);
+    await finishProfile(page, "Lando");
+    await expect(page.getByRole("heading", { name: "You’re not in a group yet" })).toBeVisible();
+    const { data: users } = await db.auth.admin.listUsers({ perPage: 1000 });
+    const me = users.users.find((u) => u.email === email)!.id;
+
+    await db.from("group_members").insert({ group_id: withPhotos.id, user_id: me, role: "member" });
+    await page.goto("/");
+    await expect(page).toHaveURL(new RegExp(`/events/${withPhotos.eventIds[1]}$`));
+
+    await db.from("group_members").delete().eq("user_id", me);
+    await db.from("group_members").insert({ group_id: empty.id, user_id: me, role: "member" });
+    await page.goto("/");
+    await expect(page).toHaveURL(new RegExp(`/groups/${empty.id}$`));
+  } finally {
+    await db.from("groups").delete().in("id", [withPhotos.id, empty.id]);
+  }
+});
+
+test("/signin?next keeps going where it points, even with an event to land on", async ({ page }) => {
+  const db = admin();
+  const g = await makeGroup(db, `E2E next ${Date.now()}`, [["Has photos", "2027-01-01", ["ready"]]]);
+  try {
+    await signIn(page, `e2e-home-next-${Date.now()}@example.com`, `/signin?next=/join/${g.code}`);
+    await finishProfile(page, "Nexa");
+    await expect(page).toHaveURL(new RegExp(`/join/${g.code}$`));
+    await page.goto("/signin?next=/join/seedinvite01");
+    await expect(page).toHaveURL(/\/join\/seedinvite01$/);
+  } finally {
+    await db.from("groups").delete().eq("id", g.id);
+  }
 });

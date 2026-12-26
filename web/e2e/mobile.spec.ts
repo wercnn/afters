@@ -2,7 +2,7 @@ import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/c
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 import { deflateSync } from "node:zlib";
-import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 test.use({ viewport: { width: 390, height: 844 } });
@@ -61,7 +61,7 @@ test("390px: no horizontal scroll, uploader names, screenshot", async ({ page })
 
   await signIn(page, `e2e-mobile-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, "Mia");
-  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await joinRegulars(page);
   await expect(page.getByRole("heading", { name: "New event" })).toBeVisible();
   expect(await pageWidth(page)).toBeLessThanOrEqual(390);
 

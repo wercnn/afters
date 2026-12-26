@@ -7,7 +7,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -57,7 +57,7 @@ test("Download all builds a zip with exactly the uploaded originals", async ({ p
 
   await signIn(page, `e2e-zip-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, "Zed");
-  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await joinRegulars(page);
   await page.getByLabel("Title").fill(`Zip night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-22");
   await page.getByRole("button", { name: "Create event" }).click();
@@ -118,7 +118,7 @@ test("zip states: not while pending, failed shows Try again", async ({ page }) =
 
   await signIn(page, `e2e-zipstate-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, "Zoe");
-  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await joinRegulars(page);
   await page.getByLabel("Title").fill(`Zip state night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-22");
   await page.getByRole("button", { name: "Create event" }).click();
@@ -210,7 +210,7 @@ test("a zip stuck for over 10 minutes shows Taking a while and can be retried; r
 
   await signIn(page, `e2e-zipstuck-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, "Zack");
-  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await joinRegulars(page);
   await page.getByLabel("Title").fill(`Zip stuck night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-22");
   await page.getByRole("button", { name: "Create event" }).click();
@@ -271,10 +271,12 @@ test("a zip stuck for over 10 minutes shows Taking a while and can be retried; r
     expect((await zipJobs())[1].id).toBeGreaterThan(old!.id);
     await pushOut();
 
-    // The new job is fresh, so the page is back to Making zip and nothing more was enqueued.
+    // The new job is fresh, so the page is no longer stuck and nothing more was enqueued. The real worker may
+    // already have finished that job (it can claim it before pushOut parks it), so the page shows either
+    // "Making zip" or a ready zip; both mean the retry worked. (Loosened in 1.8i fixes B: see the PR.)
     await page.reload();
     await expect(page.getByText("Taking a while")).toBeHidden();
-    await expect(page.getByRole("button", { name: "Making zip" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Making zip" }).or(page.getByRole("button", { name: "Make a new zip" }))).toBeVisible();
     expect(await zipJobs()).toHaveLength(2);
   } finally {
     await cleanup(admin, eventId);
@@ -285,7 +287,7 @@ test("a zip stuck for over 10 minutes shows Taking a while and can be retried; r
 async function newZipEvent(page: import("@playwright/test").Page, tag: string) {
   await signIn(page, `e2e-zip${tag}-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, "Zia");
-  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await joinRegulars(page);
   await page.getByLabel("Title").fill(`Zip ${tag} night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-22");
   await page.getByRole("button", { name: "Create event" }).click();

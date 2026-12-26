@@ -2,7 +2,7 @@ import { DeleteObjectsCommand, ListObjectsV2Command, HeadObjectCommand, S3Client
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 import { deflateSync } from "node:zlib";
-import { finishProfile, signIn, waitForCodeTemplate } from "./helpers";
+import { finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -47,7 +47,7 @@ test("uploader deletes a photo: row, original, thumbnail and zips go; its duplic
 
   await signIn(page, `e2e-del-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, "Dee");
-  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await joinRegulars(page);
   await page.getByLabel("Title").fill(`Delete night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-23");
   await page.getByRole("button", { name: "Create event" }).click();
@@ -87,7 +87,7 @@ test("uploader deletes a photo: row, original, thumbnail and zips go; its duplic
     const op = await other.newPage();
     await signIn(op, otherEmail, "/signin?next=/join/seedinvite01");
     await finishProfile(op, "Other");
-    await op.getByRole("button", { name: "Join The Regulars" }).click();
+    await joinRegulars(op);
     await expect(op).toHaveURL(/\/groups\//);
     await op.goto(eventUrl);
     await op.getByRole("img", { name: "first.png" }).click();
@@ -176,7 +176,7 @@ test("deleting a photo that is already gone lands on the event page; ?error=dele
   await admin.storage.createBucket(process.env.S3_BUCKET!);
   await signIn(page, `e2e-del-gone-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, "Gil");
-  await page.getByRole("button", { name: "Join The Regulars" }).click();
+  await joinRegulars(page);
   await page.getByLabel("Title").fill(`Gone night ${Date.now()}`);
   await page.getByLabel("Date").fill("2026-12-23");
   await page.getByRole("button", { name: "Create event" }).click();
