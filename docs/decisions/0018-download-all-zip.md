@@ -2,8 +2,8 @@
 
 - Status: accepted
 - Date: 2026-12-25
-- Tasks: 1.5c1, 1.5c2, 1.6d1, 1.8h
-- PRs: #19, #20, #21, #28, #58
+- Tasks: 1.5c1, 1.5c2, 1.6d1, 1.8h, 1.6g
+- PRs: #19, #20, #21, #28, #58, #69
 - Docs affected: docs/worker.md, docs/architecture.md
 
 ## Context
@@ -19,6 +19,13 @@ Friends want every original from an event in one go. An event can be hundreds of
 - No empty zip is ever published: an event with no ready photos, or one where every original is missing, gets no zip. The web side shows "Nothing to download yet".
 - Entry names are made safe to extract on Windows too. The characters `: * ? " < > |` are stripped, trailing dots and spaces are removed, and reserved device names (`CON`, `NUL`, `COM0`–`COM9`, `LPT0`–`LPT9`) get a `_` prefix, also when spaces come before the first dot (`CON .jpg` becomes `_CON .jpg`). Names are capped at 255 bytes of UTF-8: the stem is truncated (never mid-character) and the extension kept, and the cap is applied again after adding " (n)".
 - Downloading goes through an access-checked route that redirects to a 60 s presigned GET (as in ADR-0017), named after the event title.
+
+- **Selection zips (1.6g).** "Download N photos" in Select mode enqueues a separate job type, `build_selection_zip`, with payload `{event_id, photo_ids, requested_by}`. No migration is needed: `jobs.type` is free text and the payload is JSON.
+  - The web side keeps only ids that are ready photos of the event visible to the user (RLS). The worker checks each id again against the event and the `ready` status, so a forged id from another event is never zipped.
+  - It is stored at `events/<event_id>/zips/selections/<job_id>.zip`, keyed by its job. **It is never served as the event's "Download all"**: that still reads only `build_zip` jobs, and `build_zip`'s pruning skips `selections/`.
+  - It is served through the same access-checked route with `?job=<id>`: only to the person who asked (`requested_by`), only for that event, only once its job is done, and only for 24 hours. The worker deletes the event's selection zips older than that.
+  - Because it sits inside `zips/`, deleting a photo (which clears `zips/`) removes every selection zip of the event too. A build already running can still upload after that clean-up, so after uploading the worker checks that every zipped photo is still a ready photo of the event. If one isn't, it rebuilds without it (up to 3 tries, then publishes nothing). A delete after that check runs its own clean-up after the upload. Either way, no selection zip keeps a deleted photo. Deleting an account (2.5) must delete the same `zips/` prefix, as it already must for "Download all".
+  - Expired selection zips are pruned on the event's next selection build. Until then they sit unserved in storage, like a stale Download all zip.
 
 ## Alternatives considered
 - Streaming the zip from a Vercel function. It hits time and memory limits and pays for egress twice.

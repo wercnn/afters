@@ -205,6 +205,8 @@ async function deletePhoto(eventId: string, photoId: string) {
     if (error) console.error("zip rebuild enqueue failed", error.message);
   }
 
+  // Keep this order: the row is deleted above before zips/ is cleared here. A selection build re-checks its photos
+  // after uploading, and relies on that order so no zip keeps a deleted photo (ADR-0018).
   const results = await Promise.allSettled([
     deleteObject(photo.storage_key),
     photo.thumb_key ? deleteObject(photo.thumb_key) : Promise.resolve(),

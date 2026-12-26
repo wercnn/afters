@@ -1,4 +1,5 @@
-"""build_zip: zip an event's ready originals into storage for "Download all" (ADR-0018)."""
+"""build_zip: zip an event's ready originals into storage for "Download all" (ADR-0018).
+build_selection_zip: the same for photos someone ticked (1.6g), kept apart under zips/selections/."""
 import os
 import re
 import tempfile
@@ -15,6 +16,16 @@ _BAD_CHARS = re.compile(r'[/\\\x00-\x1f\x7f:*?"<>|]')
 
 def zip_prefix(event_id: str) -> str:
     return f"events/{event_id}/zips/"
+
+
+def selection_prefix(event_id: str) -> str:
+    """Selection zips live inside zips/, so deleting a photo (which clears zips/) removes them too (ADR-0018)."""
+    return f"{zip_prefix(event_id)}selections/"
+
+
+MAX_SELECTION = 500  # the web side caps it too
+SELECTION_KEEP_HOURS = 24  # the web side serves a selection zip for this long; older ones are pruned
+_UUID = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 
 
 _WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(10)), *(f"LPT{i}" for i in range(10))}
@@ -111,12 +122,57 @@ def handle(job: jobs.Job) -> None:
             storage.delete(new_key)  # never served; don't leave it for the next build to prune
         return
     # Always prune: an event whose photos were all deleted or failed must not keep serving an old zip (ADR-0018).
+    # Selection zips are someone else's download and have their own expiry, so they are left alone.
     for key in storage.list_keys(zip_prefix(event_id)):
-        if key != new_key:
+        if key != new_key and not key.startswith(selection_prefix(event_id)):
             storage.delete(key)
 
 
-def _write_zip(event_id: str, job_id: int, photos: list[dict], superseded=lambda: False) -> str | None:
+def _ready_photos(event_id: str, ids: list[str]) -> list[dict]:
+    if not ids:
+        return []
+    with jobs.connect() as conn:
+        return conn.execute(
+            """select id, storage_key, original_filename, taken_at_local, created_at
+               from public.photos
+               where event_id = %s and status = 'ready' and id = any(%s::uuid[]) order by created_at, id""",
+            (event_id, ids),
+        ).fetchall()
+
+
+def handle_selection(job: jobs.Job) -> None:
+    """Zip the ticked photos. Each id is checked again here: it must be a ready photo of this event, so ids from
+    another event, duplicates, failed or deleted photos are left out. Nothing is published if none qualify."""
+    event_id = str(job.payload["event_id"])
+    ids = [str(i).lower() for i in (job.payload.get("photo_ids") or []) if _UUID.match(str(i).lower())][:MAX_SELECTION]
+    key = f"{selection_prefix(event_id)}{job.id}.zip"
+    # A photo deleted while we build: its delete clears zips/ before our upload lands, so after uploading, check
+    # the zipped photos are all still ready here; if not, rebuild without them (ADR-0018). A delete that happens
+    # after this check runs its own clean-up after our upload, so either way no zip keeps a deleted photo.
+    for _ in range(3):
+        photos = _ready_photos(event_id, ids)
+        if not photos or not _write_zip(event_id, job.id, photos, key=key):
+            storage.delete(key)
+            break
+        zipped = {str(p["id"]) for p in photos}
+        still = {str(p["id"]) for p in _ready_photos(event_id, sorted(zipped))}
+        if still == zipped:
+            break
+        ids = sorted(still)
+    else:
+        storage.delete(key)  # photos kept vanishing: publish nothing rather than risk a stale zip
+    with jobs.connect() as conn:
+        old = conn.execute(
+            """select id from public.jobs
+               where type = 'build_selection_zip' and payload->>'event_id' = %s and id <> %s
+                 and created_at < now() - make_interval(hours => %s)""",
+            (event_id, job.id, SELECTION_KEEP_HOURS),
+        ).fetchall()
+    for row in old:  # expired selection zips of this event, pruned on its next selection build
+        storage.delete(f"{selection_prefix(event_id)}{row['id']}.zip")
+
+
+def _write_zip(event_id: str, job_id: int, photos: list[dict], superseded=lambda: False, key: str | None = None) -> str | None:
     """Zip the photos' originals and upload it. Returns the key, or None if no original could be read."""
     fd, tmp = tempfile.mkstemp(suffix=".zip")
     os.close(fd)
@@ -138,7 +194,7 @@ def _write_zip(event_id: str, job_id: int, photos: list[dict], superseded=lambda
             return None
         if superseded():
             return None
-        key = f"{zip_prefix(event_id)}{job_id}.zip"
+        key = key or f"{zip_prefix(event_id)}{job_id}.zip"
         storage.put_file(key, tmp, "application/zip")
         return key
     finally:
