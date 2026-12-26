@@ -4,7 +4,7 @@
 import { useState, useSyncExternalStore } from "react";
 
 type Size = { label: string; px: number };
-const SIZES: Size[] = [{ label: "small (~0.3 MB)", px: 600 }, { label: "phone photo (~2–3 MB)", px: 1800 }, { label: "large (~6 MB)", px: 3000 }];
+const SIZES: Size[] = [{ label: "small (~0.3 MB)", px: 600 }, { label: "phone photo (~2–3 MB)", px: 1800 }, { label: "large (~6 MB)", px: 3000 }, { label: "full size (~10 MB+)", px: 4200 }];
 const COUNTS = [1, 5, 10, 20, 30, 50];
 
 async function makeJpeg(px: number, n: number): Promise<File> {
@@ -18,7 +18,7 @@ async function makeJpeg(px: number, n: number): Promise<File> {
   g.putImageData(img, 0, 0);
   g.fillStyle = "#fff"; g.font = `${Math.round(px / 8)}px sans-serif`; g.fillText(`test ${n + 1}`, px / 10, px / 4);
   const blob: Blob = await new Promise((r) => c.toBlob((b) => r(b!), "image/jpeg", 0.92));
-  return new File([blob], `afters-test-${n + 1}.jpg`, { type: "image/jpeg" });
+  return new File([blob], `save-test-${n + 1}.jpg`, { type: "image/jpeg" });
 }
 
 export function SaveTest() {
@@ -26,16 +26,20 @@ export function SaveTest() {
   const [size, setSize] = useState(1);
   const [count, setCount] = useState(5);
   const [files, setFiles] = useState<File[]>([]);
+  const [making, setMaking] = useState(false);
   const [log, setLog] = useState<string[]>([]);
   const add = (line: string) => setLog((l) => [`${new Date().toLocaleTimeString()} ${line}`, ...l]);
 
   async function prepare() {
+    if (making) return;
+    setMaking(true);
     setFiles([]);
     const t = performance.now();
     const out: File[] = [];
     for (let i = 0; i < count; i++) out.push(await makeJpeg(SIZES[size].px, i));
     const mb = out.reduce((s, f) => s + f.size, 0) / 1e6;
     setFiles(out);
+    setMaking(false);
     add(`made ${count} × ${SIZES[size].label}: ${mb.toFixed(1)} MB in ${Math.round(performance.now() - t)} ms`);
   }
 
@@ -56,6 +60,7 @@ export function SaveTest() {
   }
 
   function download() {
+    if (!files.length) return add("prepare first");
     for (const f of files) {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(f); a.download = f.name; a.click();
@@ -83,7 +88,7 @@ export function SaveTest() {
         {COUNTS.map((n) => <button key={n} type="button" aria-pressed={count === n} onClick={() => setCount(n)} className={`${btn} ${count === n ? "bg-ink text-white" : ""}`}>{n}</button>)}
       </fieldset>
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={prepare} className={btn}>1. Make {count} test photos</button>
+        <button type="button" onClick={prepare} disabled={making} className={`${btn} disabled:opacity-50`}>{making ? "Making…" : `1. Make ${count} test photos`}</button>
         <button type="button" onClick={share} className={`${btn} bg-red text-white`}>2. Share / Save</button>
         <button type="button" onClick={download} className={btn}>Download instead</button>
         <button type="button" onClick={heicCheck} className={btn}>Check HEIC</button>
