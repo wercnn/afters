@@ -5,6 +5,7 @@
 - Tasks: 0.5b, 0.5c, 1.1
 - PRs: #6, #7, #9
 - Docs affected: docs/data-model.md, docs/auth-and-privacy.md
+- Amended by: ADR-0021 (only users on `private.group_creators` may insert into `groups`)
 
 ## Context
 Task 0.5b says: members read and write only their own groups' data, only the uploader deletes their photo, only the owner changes events, and jobs and embeddings are service-role only. Policies that query `group_members` from inside a `group_members` policy recurse. Face embeddings and emails live in tables that members otherwise need to read.
