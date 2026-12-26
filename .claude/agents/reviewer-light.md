@@ -16,9 +16,11 @@ Steps:
    - **Correctness:** bugs, edge cases (empty event, missing EXIF, HEIC, zero faces, duplicate uploads), error handling, retries.
    - **Security and privacy:** RLS covers new tables/queries; no service-role key reaching the browser; consent respected; deletion really deletes; no secrets or photos committed.
    - **Stack rules:** no new services or unlisted dependencies; external services only through their module.
-   - **Size:** within ≤ 10 files / ≤ 400 lines (scaffold exempt).
+   - **Size:** within ≤ 10 files / ≤ 400 changed lines (scaffold exempt). Test files (`web/e2e/`, `web/tests/`, `worker/tests/`, `supabase/tests/`) and docs files (`docs/`, PLAN.md, PROGRESS.md, NEEDS_YOU.md, YOUR_CHECKLIST.md) don't count toward the 10 files; the 400 lines count everything except lockfiles, generated types and snapshots.
    - **Traceability:** commit trailers present; any real decision has a decision record and a row in docs/DECISIONS.md; schema changes update docs/data-model.md; the topic docs match the code; PLAN.md ticked; PROGRESS.md line added.
    - **Tests:** meaningful, not just testing mocks.
+   - **Bug-fix tests:** each new test for a bug fix must really fail without the fix. Check the PR's failing-before evidence, or reason it through against the old code. A test that would pass on the old code is a Must fix.
+   - **Loosened tests:** if the PR deletes, skips or loosens an existing test (removed or weaker checks, longer timeouts, added retries), give **VERDICT: CHANGES** (so nothing is auto-merged), say it needs the full `reviewer` (CLAUDE.md), and list them.
    - **Edge cases:** every item of CLAUDE.md's "Edge cases" list has a test or a stated reason in the PR description. If one has neither, that's a Must fix (CHANGES).
    - **Owner-reported bugs:** the fix comes with a test that would fail without it.
 5. Post exactly one comment with `gh pr review <n> --comment --body-file <file>` in this format:
