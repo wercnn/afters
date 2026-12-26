@@ -100,6 +100,10 @@ test("a ready photo with no thumbnail shows as Failed, and Retry sends it back t
       const { data } = await m.db.from("jobs").select("id").eq("type", "process_photo").eq("payload->>photo_id", photo!.id);
       return data?.length;
     }, { timeout: 10_000 }).toBe(1);
+    // The row left 'ready'. (The worker running beside the tests may already have moved it on from 'processing':
+    // this row has no original in storage, so it can end up 'failed' again; never 'ready' without a thumbnail.)
+    const { data: after } = await m.db.from("photos").select("status").eq("id", photo!.id).single();
+    expect(["processing", "failed"]).toContain(after!.status);
   } finally {
     await m.db.from("jobs").delete().eq("payload->>photo_id", (await m.db.from("photos").select("id").eq("event_id", m.eventIds[0])).data?.[0]?.id ?? "");
     await m.db.from("groups").delete().eq("id", m.id);
