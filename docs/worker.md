@@ -56,7 +56,7 @@ Edge cases: the event's old zips are always pruned, even when there are no ready
 2. If any other job for the event is still `queued` or `running` (`payload.event_id`, or `process_photo` for one of `photo_ids`), it queues a new `purge_event` 15 minutes later and stops (`postponed` counts these). After 8 postpones (about 2 hours) it purges anyway, so a job that never finishes can't hold it up for ever. `photo_ids` must be a list; entries that aren't uuids are dropped.
 3. Otherwise it deletes every object under `events/<event_id>/` (originals, thumbnails, zips, selection zips), one request each (`storage.delete_keys`).
 
-Tests: `worker/tests/test_purge_event.py` (another event's objects are kept; a live event is refused; queued or running zip jobs and running photo jobs postpone it by 15 minutes; finished jobs don't; bad ids do nothing).
+Tests: `worker/tests/test_purge_event.py` (another event's objects are kept; a live event is refused; queued or running zip jobs and running photo jobs postpone it by 15 minutes; finished jobs don't; bad ids do nothing; after 8 postpones it purges anyway; bad `photo_ids` are dropped, never split into characters).
 
 ## Image functions
 `worker/app/images.py` has pure functions that take bytes and return values, with no storage or database access (ADR-0016). `process(data)` returns:

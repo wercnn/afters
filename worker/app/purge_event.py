@@ -48,6 +48,7 @@ def handle(job: jobs.Job) -> None:
                limit 1""",
             (event_id, photo_ids),
         ).fetchone()
+        # Only this worker writes `postponed`; a malformed value counts as the cap reached, so it purges now.
         postponed = job.payload.get("postponed", 0)
         postponed = postponed if isinstance(postponed, int) and postponed >= 0 else MAX_POSTPONES
         if busy and postponed < MAX_POSTPONES:
