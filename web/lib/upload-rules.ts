@@ -76,3 +76,9 @@ const ZIPS_PREFIX = /^events\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0
 export function isZipPrefix(prefix: string): boolean {
   return ZIPS_PREFIX.test(prefix);
 }
+
+const EVENT_PREFIX = /^events\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/$/i;
+/** True only for a whole event's folder, `events/<uuid>/`, which "Delete event" clears (ADR-0022). */
+export function isEventPrefix(prefix: string): boolean {
+  return EVENT_PREFIX.test(prefix);
+}

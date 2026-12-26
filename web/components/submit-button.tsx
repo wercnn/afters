@@ -3,7 +3,10 @@
 // (ADR-0017). Use it for every form that creates or changes something.
 import { useFormStatus } from "react-dom";
 
-export function SubmitButton({ className, children, autoFocus }: { className: string; children: React.ReactNode; autoFocus?: boolean }) {
+export function SubmitButton({ className, children, autoFocus, disabled = false }: {
+  className: string; children: React.ReactNode; autoFocus?: boolean; disabled?: boolean;
+}) {
   const { pending } = useFormStatus();
-  return <button disabled={pending} aria-disabled={pending} autoFocus={autoFocus} className={`${className} disabled:opacity-50`}>{children}</button>;
+  const off = pending || disabled;
+  return <button disabled={off} aria-disabled={off} autoFocus={autoFocus} className={`${className} disabled:opacity-50`}>{children}</button>;
 }
