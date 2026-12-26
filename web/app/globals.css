@@ -68,6 +68,12 @@ body {
   to { transform: none; }
 }
 
+@keyframes flash {
+  0% { opacity: 0; }
+  8% { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -107,3 +107,84 @@ test.describe("phone", () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/join\/seedinvite01$/);
   });
 });
+
+// 1.8o: the "digicam" cue and the white flash when the link is copied. AudioContext is stubbed to count sources started.
+const stubAudio = () => {
+  const w = window as unknown as { __cue: number; AudioContext: unknown };
+  w.__cue = 0;
+  const node = (): unknown => new Proxy(function () {}, {
+    get: (_t, k) => (k === "start" ? () => { w.__cue++; } : k === "connect" ? () => node() : k === "getChannelData" ? () => new Float32Array(4096) : k === "gain" || k === "frequency" || k === "Q" ? { value: 0 } : undefined),
+    set: () => true,
+  });
+  w.AudioContext = class {
+    sampleRate = 8000; currentTime = 0; destination = node(); state = "running";
+    createBuffer() { return node(); } createBufferSource() { return node(); } createGain() { return node(); }
+    createBiquadFilter() { return node(); } createConvolver() { return node(); } resume() { return Promise.resolve(); }
+  };
+};
+const cues = (page: Page) => page.evaluate(() => (window as unknown as { __cue: number }).__cue);
+
+test("desktop: copying plays the cue and flashes the sidebar once", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.addInitScript(stubAudio);
+  await setup(page, "cue");
+  await page.getByTestId("sidebar").getByRole("button", { name: "Invite friends" }).click();
+  await expect(page.getByTestId("sidebar").getByRole("button", { name: "Link copied" })).toBeVisible();
+  expect(await cues(page)).toBeGreaterThan(0);
+  await expect(page.getByTestId("flash")).toBeAttached();
+  await expect(page.getByTestId("flash")).toHaveCount(1);
+});
+
+test.describe("reduced motion", () => {
+  test.use({ reducedMotion: "reduce" });
+  test("desktop: the sound still plays, but there is no flash", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.addInitScript(stubAudio);
+    await setup(page, "cue-rm");
+    await page.getByTestId("sidebar").getByRole("button", { name: "Invite friends" }).click();
+    await expect(page.getByTestId("sidebar").getByRole("button", { name: "Link copied" })).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(await cues(page)).toBeGreaterThan(0);
+    await expect(page.getByTestId("flash")).toHaveCount(0);
+  });
+});
+
+test("desktop: a browser without audio copies in silence (no error)", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.addInitScript(() => { (window as unknown as { AudioContext: unknown }).AudioContext = class { constructor() { throw new Error("no audio"); } }; });
+  await setup(page, "cue-none");
+  await page.getByTestId("sidebar").getByRole("button", { name: "Invite friends" }).click();
+  await expect(page.getByTestId("sidebar").getByRole("button", { name: "Link copied" })).toBeVisible();
+  // A throwing audio path never turns a good copy into the copy-by-hand field.
+  await expect(page.getByLabel("Invite link")).toHaveCount(0);
+});
+
+test.describe("phone cue", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("a successful share plays no cue and no flash; the copy fallback does", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.addInitScript(stubAudio);
+    await page.addInitScript(() => { navigator.share = async () => {}; });
+    await setup(page, "cue-share");
+    await page.getByRole("button", { name: "All events" }).click();
+    const menu = page.getByRole("dialog");
+    await menu.getByRole("button", { name: "Invite friends" }).tap();
+    await page.waitForTimeout(400);
+    expect(await cues(page)).toBe(0);
+    await expect(page.getByTestId("flash")).toHaveCount(0);
+  });
+
+  test("when the share fails and it copies instead, the cue plays and the menu flashes", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.addInitScript(stubAudio);
+    await page.addInitScript(() => { navigator.share = async () => { throw new DOMException("no", "NotAllowedError"); }; });
+    await setup(page, "cue-fallback");
+    await page.getByRole("button", { name: "All events" }).click();
+    const menu = page.getByRole("dialog");
+    await menu.getByRole("button", { name: "Invite friends" }).tap();
+    await expect(menu.getByRole("button", { name: "Link copied" })).toBeVisible();
+    expect(await cues(page)).toBeGreaterThan(0);
+    await expect(menu.getByTestId("flash")).toBeAttached();
+  });
+});
