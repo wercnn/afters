@@ -53,7 +53,7 @@ Edge cases: the event's old zips are always pruned, even when there are no ready
 ## purge_event
 `purge_event.handle`, registered in `HANDLERS` (task 1.6j, ADR-0022). Payload `{event_id, photo_ids}`, queued by the web's "Delete event" about 15 minutes after the delete, so it removes whatever in-flight work wrote after the first cleanup.
 1. A payload without a valid uuid does nothing. If the event row still exists, it refuses and deletes nothing.
-2. If any other job for the event is still `queued` or `running` (`payload.event_id`, or `process_photo` for one of `photo_ids`), it queues a new `purge_event` 15 minutes later and stops.
+2. If any other job for the event is still `queued` or `running` (`payload.event_id`, or `process_photo` for one of `photo_ids`), it queues a new `purge_event` 15 minutes later and stops (`postponed` counts these). After 8 postpones (about 2 hours) it purges anyway, so a job that never finishes can't hold it up for ever. `photo_ids` must be a list; entries that aren't uuids are dropped.
 3. Otherwise it deletes every object under `events/<event_id>/` (originals, thumbnails, zips, selection zips), one request each (`storage.delete_keys`).
 
 Tests: `worker/tests/test_purge_event.py` (another event's objects are kept; a live event is refused; queued or running zip jobs and running photo jobs postpone it by 15 minutes; finished jobs don't; bad ids do nothing).

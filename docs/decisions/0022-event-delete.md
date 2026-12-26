@@ -11,7 +11,7 @@ The owner asked for "Delete event": group owners only, a confirmation that shows
 
 ## Decision
 - **The web action** deletes the event row as the signed-in user, so RLS is the check. Then, with the service role, it marks the event's queued jobs as failed ("event deleted"), clears `events/<id>/` at once, and queues one `purge_event` job with `run_after = now() + 15 minutes` and payload `{event_id, photo_ids}`. The photo ids are read before the delete, because photo jobs name only the photo.
-- **`purge_event` (worker)** deletes every object under `events/<id>/`, but only if the event row no longer exists. If a job for the event (by `event_id`, or `process_photo` by one of those `photo_ids`) is still queued or running, it queues itself again 15 minutes later instead. Stuck jobs end as `failed` after their attempts (the stuck sweep), so the purge can't be put off forever.
+- **`purge_event` (worker)** deletes every object under `events/<id>/`, but only if the event row no longer exists. If a job for the event (by `event_id`, or `process_photo` by one of those `photo_ids`) is still queued or running, it queues itself again 15 minutes later instead. Stuck jobs end as `failed` after their attempts (the stuck sweep), and after 8 postpones (about 2 hours) it purges anyway, so a job that never finishes (a type no worker handles) can't put it off forever.
 - 15 minutes is longer than an upload link (10 minutes) and than the stuck-job limit (10 minutes).
 - Objects are deleted one request each. Batch `DeleteObjects` is refused by the local Supabase S3 endpoint from boto3, and an event has at most a few thousand objects.
 
