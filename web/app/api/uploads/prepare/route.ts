@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { presignPut } from "@/lib/storage";
 import { supabaseForUser } from "@/lib/supabase-server";
-import { extensionFor, isFileDesc, isUuid, validateFile } from "@/lib/upload-rules";
+import { extensionFor, isFileDesc, isUuid, STORAGE_BUSY, validateFile } from "@/lib/upload-rules";
 
 
 export async function POST(req: Request) {
@@ -28,10 +28,14 @@ export async function POST(req: Request) {
     if (seen.has(f.sha256)) { results.push({ status: "skipped" }); continue; }
     seen.add(f.sha256);
     const key = `events/${event.id}/originals/${randomUUID()}.${extensionFor(checked.contentType, f.name)}`;
-    results.push({
-      status: "upload", key, contentType: checked.contentType,
-      url: await presignPut(key, checked.contentType, f.bytes),
-    });
+    try {
+      results.push({
+        status: "upload", key, contentType: checked.contentType,
+        url: await presignPut(key, checked.contentType, f.bytes),
+      });
+    } catch {
+      return Response.json({ error: STORAGE_BUSY }, { status: 503 });
+    }
   }
   return Response.json({ results });
 }

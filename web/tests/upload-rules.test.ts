@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { classifyUploadError } from "../lib/upload-client";
 import { contentDispositionFor, extensionFor, isFileDesc, isUuid, isZipPrefix, isValidDateString, MAX_BYTES, validateFile } from "../lib/upload-rules";
 
 const sha = "a".repeat(64);
@@ -25,6 +26,16 @@ describe("validateFile", () => {
     const r = validateFile(f(o));
     expect(r.ok).toBe(ok);
     if (!r.ok && re) expect(r.reason).toMatch(re);
+  });
+  it("strips control characters from the name", () => {
+    const r = validateFile(f({ name: "a\n\u0000b\u007f.jpg" }));
+    expect(r.ok && r.file.name).toBe("ab.jpg");
+  });
+  it("caps the name at 255 characters after stripping", () => {
+    expect(validateFile(f({ name: `${"a".repeat(251)}.jpg` })).ok).toBe(true);
+    const long = validateFile(f({ name: `${"a".repeat(252)}.jpg` }));
+    expect(!long.ok && long.reason).toBe("Name too long.");
+    expect(validateFile(f({ name: `${"a".repeat(251)}\n\n.jpg` })).ok).toBe(true);
   });
   it("rejects non-objects", () => expect(validateFile(null).ok).toBe(false));
 });
@@ -109,4 +120,10 @@ describe("isZipPrefix", () => {
     ["parent traversal", "../"],
     ["traversal inside", `events/${id}/zips/../originals/`],
   ])("rejects %s", (_n, prefix) => expect(isZipPrefix(prefix)).toBe(false));
+});
+
+describe("classifyUploadError", () => {
+  it.each([[401, "signed-out"], [403, "retry"], [503, "retry"], [500, "retry"]])("%i is %s", (status, kind) => {
+    expect(classifyUploadError(status)).toBe(kind);
+  });
 });

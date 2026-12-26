@@ -25,9 +25,15 @@ flowchart LR
 
 ## Uploading photos
 Originals go from the browser straight to storage (ADR-0006, ADR-0011, ADR-0014):
-1. Before reading a file, the browser runs the same `validateFile` rules (type, size) and rejects bad files locally. It then hashes each file (sha256) and calls `POST /api/uploads/prepare`. As the user (RLS), the route checks the event is visible, accepts only JPEG, PNG, WebP, GIF, HEIC/HEIF, AVIF and TIFF (or an empty type with a `.heic`/`.heif` name), rejects videos, SVG, other types and files over 50 MB (rules in `web/lib/upload-rules.ts`, shared by both routes and unit-tested), skips sha256s the event already has, and returns a presigned PUT URL for `events/<event_id>/originals/<uuid>.<ext>` (valid 10 minutes).
+1. Before reading a file, the browser runs the same `validateFile` rules (type, size, and a filename of at most 255 characters with control characters stripped) and rejects bad files locally. It then hashes each file (sha256) and calls `POST /api/uploads/prepare`. As the user (RLS), the route checks the event is visible, accepts only JPEG, PNG, WebP, GIF, HEIC/HEIF, AVIF and TIFF (or an empty type with a `.heic`/`.heif` name), rejects videos, SVG, other types and files over 50 MB (rules in `web/lib/upload-rules.ts`, shared by both routes and unit-tested), skips sha256s the event already has, and returns a presigned PUT URL for `events/<event_id>/originals/<uuid>.<ext>` (valid 10 minutes).
 2. The browser PUTs the file with the same Content-Type, showing progress. Three files upload at a time. The uploader (`web/app/events/[id]/uploader.tsx`) shows done / skipped / failed per file, with Retry.
 3. The browser calls `POST /api/uploads/complete`. The route checks with `HEAD` that the object exists and has the stated size, inserts the `photos` row as the user (status `processing`), then inserts the `process_photo` job with the service role. A unique violation on `(event_id, sha256)` is reported as skipped; any other unique violation (such as a reused `storage_key`) is a 409 (ADR-0014). If the job insert fails, the photo row is deleted so a retry starts clean.
+Failure handling (1.8h fix PR 3):
+- **No endless uploads:** a PUT is aborted when it makes no progress for 60 s (a slow connection that keeps moving is never cut off). The prepare and complete calls time out after 30 s. A timed-out row shows "Failed, the upload timed out" with Retry.
+- **Expired session:** a 401 shows "Failed, signed out" with a **Sign in again** link to `/signin?next=/events/<id>`, instead of a Retry that can't work.
+- **Server errors:** storage faults and transient database errors return JSON 503 "Storage is busy. Please retry." An RLS refusal is a 403. Data and constraint errors (Postgres classes 22 and 23) are 400 and 409, because retrying won't help. A failed job insert is a 503.
+- **While uploading:** leaving the page asks first (`beforeunload`). Closing the panel keeps uploads going, and a later failure shows an "N need a retry" button that reopens it. On phones the full-screen panel is a dialog that keeps focus, and its summary is announced politely.
+
 An object whose `complete` never arrives, that turns out to be a duplicate, or that a Retry replaced stays in storage with nothing pointing to it. A cleanup job is planned (ADR-0014).
 
 ## Viewing and downloading
