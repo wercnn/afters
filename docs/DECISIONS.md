@@ -14,7 +14,7 @@ Links go both ways: each record lists the tasks and PRs it affected, and each PR
 | ADR-0007 | Email + 6-digit code sign-in via custom SMTP | accepted | 1.1, 1.7, 1.8 | #8, #9 | auth-and-privacy.md |
 | ADR-0008 | Worker on Railway Hobby with lazy model loading | accepted | 1.4, 1.8, 2.1 | | worker.md |
 | ADR-0009 | Keep all face data for now; revisit before a second group | accepted | 2.1, 2.2 | | auth-and-privacy.md |
-| ADR-0010 | Opus reviews risky PRs, Sonnet reviews small ones | accepted | all | | CLAUDE.md |
+| ADR-0010 | Opus reviews risky PRs, Sonnet reviews small ones; docs-only PRs get one light review | accepted (amended for docs-only PRs) | all | #50 | CLAUDE.md |
 | ADR-0011 | Local dev S3 = Supabase local storage S3 endpoint (not MinIO) | accepted | 0.1 | #1 | architecture.md, worker.md |
 | ADR-0012 | Schema conventions: uuid keys, text+CHECK statuses, cascade/null delete rules, RLS on from the start | accepted | 0.5a, 2.5 | #5 | data-model.md |
 | ADR-0013 | RLS design: SECURITY DEFINER membership helpers in `private`, column grants hide emails/embeddings, group owner controls events | accepted | 0.5b, 0.5c, 1.1 | #6, #7, #9 | data-model.md, auth-and-privacy.md |
