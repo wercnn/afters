@@ -186,7 +186,7 @@ export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, curr
       )}
       {selecting && (
         <div data-testid="selection-bar"
-          className="fixed inset-x-0 bottom-0 z-[6] border-t border-rule bg-table lg:left-64 px-[14px] pt-[14px] pb-[calc(14px+env(safe-area-inset-bottom))]">
+          className="fixed inset-x-0 bottom-0 z-[6] border-t border-rule bg-table lg:left-64 pl-[calc(14px+env(safe-area-inset-left,0px))] pr-[calc(14px+env(safe-area-inset-right,0px))] pt-[14px] pb-[calc(14px+env(safe-area-inset-bottom))]">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2">
             <p role="status" className="basis-full text-center text-sm lg:basis-auto lg:text-base">
               {chosen.length === 0 ? "Tap photos to select them" : `${chosen.length} selected${chosen.length >= SELECTION_MAX ? ` (${SELECTION_MAX} at most)` : ""}`}

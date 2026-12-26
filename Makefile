@@ -1,4 +1,4 @@
-.PHONY: install env dev stop test test-db test-web test-e2e test-e2e-ui test-worker db-reset eval s3-check deploy-db r2-cors signin-code smoke allow-group-creator bugbash-setup bugbash-code bugbash-cleanup
+.PHONY: install env dev stop test test-checks test-db test-web test-e2e test-e2e-ui test-worker db-reset eval s3-check deploy-db r2-cors signin-code smoke allow-group-creator bugbash-setup bugbash-code bugbash-cleanup
 
 # Export .env (if present) to child processes
 ifneq (,$(wildcard .env))
@@ -28,6 +28,9 @@ stop:
 
 test: test-db test-web test-e2e test-worker
 
+# CI runs these in one job and the browser tests in two shards (SHARD=1/2, SHARD=2/2), see .github/workflows/ci.yml.
+test-checks: test-db test-web test-worker
+
 test-db:
 	supabase test db
 
@@ -39,7 +42,7 @@ test-web:
 test-e2e:
 	@(cd worker && exec uv run python -m app.main) & pid=$$!; \
 	trap 'pkill -P $$pid 2>/dev/null; kill $$pid 2>/dev/null' EXIT; \
-	cd web && npm run e2e -- $(SPEC)
+	cd web && npm run e2e -- $(SPEC) $(if $(SHARD),--shard=$(SHARD))
 
 # Same as test-e2e, but opens the Playwright UI so you can watch the tests.
 test-e2e-ui:

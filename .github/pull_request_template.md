@@ -23,7 +23,7 @@
 <!-- command and result -->
 
 ## Checklist
-- [ ] Within size limit (≤ 10 files, not counting tests and docs; ≤ 400 lines) or exempt
+- [ ] Within size limit (≤ 10 files, not counting tests and docs; ≤ 400 lines, or ≤ 600 for owner-approved UI-only work) or exempt
 - [ ] `make test` passes
 - [ ] No PLAN.md tick or PROGRESS.md line (the records PR does them); `Fix round:` / `Missed bug:` lines added here if any
 - [ ] No secrets, no photos committed
