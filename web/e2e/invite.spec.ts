@@ -1,6 +1,6 @@
 // "Invite friends" in the sidebar and the phone menu (1.8k): copy on desktop, share sheet on phones, never leaves the page.
 import { expect, test, type Page } from "@playwright/test";
-import { finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
+import { expectVisible, finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -20,7 +20,7 @@ test("desktop: Invite friends copies the link, announces it, and stays on the pa
   await button.click();
   await expect(page.getByRole("status").filter({ hasText: "Invite link copied" })).toBeAttached();
   // The visible label says it too (1.8n), then goes back.
-  await expect(page.getByTestId("sidebar").getByRole("button", { name: "Link copied" })).toBeVisible();
+  await expectVisible(page.getByTestId("sidebar").getByRole("button", { name: "Link copied" }));
   await expect(page.getByTestId("sidebar").getByRole("button", { name: "Link copied" })).toHaveText("Link copied");
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/join\/seedinvite01$/);
   expect(await page.evaluate(() => (window as unknown as { __shared: unknown[] }).__shared.length)).toBe(0);
@@ -73,6 +73,7 @@ test.describe("phone", () => {
     const menu = await openMenu(page);
     await menu.getByRole("button", { name: "Invite friends" }).tap();
     await expect(menu.getByRole("status").filter({ hasText: "Invite link copied" })).toBeAttached();
+    await expectVisible(menu.getByRole("button", { name: "Link copied" }));
     await expect(menu.getByRole("button", { name: "Link copied" })).toHaveText("Link copied");
     await expect(menu.getByRole("button", { name: "Invite friends" })).toHaveText("Invite friends", { timeout: 4000 });
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/join\/seedinvite01$/);

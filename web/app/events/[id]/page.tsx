@@ -262,7 +262,8 @@ async function Event({ params, searchParams }: {
   const { error, selection: selectionParam, by: byRaw } = await searchParams;
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${id}`)}`);
+  // Keep a ?by= filter through sign-in, so a reload while signed out comes back to the same album.
+  if (!user) redirect(`/signin?next=${encodeURIComponent(eventPath(id, typeof byRaw === "string" ? byRaw : null))}`);
 
   // The event, its attendees, its uploaders and its photos don't depend on each other: read them together. The
   // event check still comes first, so an event the user can't see is a 404 whatever the other reads returned.
@@ -387,7 +388,7 @@ async function Event({ params, searchParams }: {
       )}
       <Uploader eventId={id} title={event.title} />
       {/* A new selection job or a different filter remounts the grid, which leaves Select mode and clears the ticks. */}
-      <Grid key={`${filterId ?? "all"}-${selection?.jobId ?? "none"}`} photos={photos} filterId={filterId} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
+      <Grid key={`${filterId ?? "all"}-${selection?.jobId ?? "none"}`} photos={photos} filterId={filterId} filterName={filterId ? people.get(filterId)?.name : undefined} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
         selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id, by)}
         currentUserId={user.id} isOwner={isOwner} deletePhoto={deletePhoto.bind(null, id)} />
       {/* Every photo row counts here, duplicates and failed ones included: all of them are deleted. */}

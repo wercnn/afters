@@ -4,7 +4,7 @@ import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/c
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 import { deflateSync } from "node:zlib";
-import { finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
+import { expectVisible, finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 test.beforeAll(async () => {
@@ -221,7 +221,7 @@ test("on a phone, Back closes the upload panel and the uploads keep running", wi
   await page.goBack();
   await expect(page.getByRole("region", { name: "Uploads" })).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/events/${eventId}$`));
-  await expect(page.getByRole("button", { name: "Uploading 1…" })).toBeVisible();
+  await expectVisible(page.getByRole("button", { name: "Uploading 1…" }));
   await page.getByRole("button", { name: "Uploading 1…" }).click();
   await expect(page.locator('li[data-status="done"]')).toHaveCount(1, { timeout: 30_000 });
 }));

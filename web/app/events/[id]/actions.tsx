@@ -78,8 +78,10 @@ function PersonDownload({ filter, requestSelectionZip }: { filter: { name: strin
   return (
     <form action={requestSelectionZip} className="contents">
       {filter.ids.map((id) => <input key={id} type="hidden" name="photo" value={id} />)}
-      <SubmitButton className={`btn btn-secondary ${growWrap}`}>
-        <span className="max-lg:hidden"><DownloadIcon /></span>Download {filter.name === null ? "your" : `${filter.name}’s`} {plural(filter.ids.length)}
+      <SubmitButton className={`btn btn-secondary min-w-0 ${growWrap}`}>
+        <span className="max-lg:hidden"><DownloadIcon /></span>
+        {/* A long name is cut with an ellipsis; the button's accessible name keeps all of it. */}
+        <span className="min-w-0 truncate">Download {filter.name === null ? "your" : `${filter.name}’s`} {plural(filter.ids.length)}</span>
       </SubmitButton>
     </form>
   );

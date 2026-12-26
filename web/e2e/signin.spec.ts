@@ -5,7 +5,7 @@ import { finishProfile, joinRegulars, MAILPIT, signIn, waitForCodeTemplate } fro
 test.beforeAll(waitForCodeTemplate);
 
 test("new user signs in with an emailed code, picks a name, and keeps the same profile next time", async ({ browser }) => {
-  const email = `e2e-${Date.now()}@example.com`;
+  const email = `e2e-${Date.now()}-${test.info().repeatEachIndex}@example.com`;
 
   const first = await browser.newContext();
   const page = await first.newPage();
@@ -27,7 +27,7 @@ test("new user signs in with an emailed code, picks a name, and keeps the same p
 });
 
 test("invite link: sign in with a code, come back to the invite, join; joining again is harmless", async ({ page }) => {
-  const email = `e2e-join-${Date.now()}@example.com`;
+  const email = `e2e-join-${Date.now()}-${test.info().repeatEachIndex}@example.com`;
   await page.goto("/join/seedinvite01");
   await expect(page.getByRole("heading", { name: "Join The Regulars" })).toBeVisible();
   await page.getByRole("link", { name: "Sign in to join" }).click();
@@ -55,7 +55,7 @@ test("an unknown invite code shows an error", async ({ page }) => {
 });
 
 test("a non-member can't open a group page", async ({ page }) => {
-  await signIn(page, `e2e-outsider-${Date.now()}@example.com`);
+  await signIn(page, `e2e-outsider-${Date.now()}-${test.info().repeatEachIndex}@example.com`);
   await finishProfile(page, "Outsider");
   await expect(page.getByText("Signed in as Outsider", { exact: true })).toBeVisible();
   await page.goto("/groups/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
@@ -77,7 +77,7 @@ async function mailsTo(email: string) {
 }
 
 test("I already have a code: no email is sent, a valid code signs in, a wrong one doesn't", async ({ page }) => {
-  const email = `e2e-havecode-${Date.now()}@example.com`;
+  const email = `e2e-havecode-${Date.now()}-${test.info().repeatEachIndex}@example.com`;
   // Count send-code requests directly: Mailpit receives mail asynchronously, so "0 mails" alone proves little.
   let sends = 0;
   page.on("request", (r) => { if (r.url().includes("/auth/v1/otp")) sends++; });
@@ -107,7 +107,7 @@ test("I already have a code: no email is sent, a valid code signs in, a wrong on
 });
 
 test("I already have a code works right after an email rate-limit error", async ({ page }) => {
-  const email = `e2e-ratelimit-${Date.now()}@example.com`;
+  const email = `e2e-ratelimit-${Date.now()}-${test.info().repeatEachIndex}@example.com`;
   // Make Supabase's send-code endpoint answer like the hosted built-in email does when its limit is hit.
   let sends = 0;
   await page.route("**/auth/v1/otp**", (route) => { sends++; return route.fulfill({
@@ -130,7 +130,7 @@ test("I already have a code works right after an email rate-limit error", async 
 });
 
 test("a wrong code shows a plain message and keeps the code step", async ({ page }) => {
-  const email = `e2e-wrongcode-${Date.now()}@example.com`;
+  const email = `e2e-wrongcode-${Date.now()}-${test.info().repeatEachIndex}@example.com`;
   await page.goto("/signin");
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Send me a code" }).click();
@@ -141,7 +141,7 @@ test("a wrong code shows a plain message and keeps the code step", async ({ page
 });
 
 test("a failed profile read right after a good code shows the name step, not a stuck code step (gap 8)", async ({ page }) => {
-  const email = `e2e-profilefail-${Date.now()}@example.com`;
+  const email = `e2e-profilefail-${Date.now()}-${test.info().repeatEachIndex}@example.com`;
   await page.goto("/signin");
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "I already have a code" }).click();
@@ -161,7 +161,7 @@ test("a failed profile read right after a good code shows the name step, not a s
 });
 
 test("a sign-in that expired at the name step goes back to the email step and says so (gap 9)", async ({ page }) => {
-  const email = `e2e-expired-${Date.now()}@example.com`;
+  const email = `e2e-expired-${Date.now()}-${test.info().repeatEachIndex}@example.com`;
   await page.goto("/signin");
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "I already have a code" }).click();
@@ -179,7 +179,7 @@ test("a sign-in that expired at the name step goes back to the email step and sa
 
 // Audit row 10: "Send a new code" says it worked. The send-code endpoint is stubbed, so no email goes out.
 test("Send a new code says so, with the email, and the message goes away on the next action", async ({ page }) => {
-  const email = `e2e-resend-${Date.now()}@example.com`;
+  const email = `e2e-resend-${Date.now()}-${test.info().repeatEachIndex}@example.com`;
   let sends = 0;
   await page.route("**/auth/v1/otp**", (route) => { sends++; return route.fulfill({ status: 200, contentType: "application/json", body: "{}" }); });
   await page.goto("/signin");
@@ -207,7 +207,7 @@ test("Send a new code says so, with the email, and the message goes away on the 
 test("the code box is focused when the code step opens, so typed digits go in", async ({ page }) => {
   await page.route("**/auth/v1/otp**", (route) => route.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
   await page.goto("/signin");
-  await page.getByLabel("Email").fill(`e2e-focus-${Date.now()}@example.com`);
+  await page.getByLabel("Email").fill(`e2e-focus-${Date.now()}-${test.info().repeatEachIndex}@example.com`);
   await page.getByRole("button", { name: "I already have a code" }).click();
   await expect(page.getByLabel(/6-digit code/)).toBeFocused();
   await page.keyboard.type("123456");

@@ -2,7 +2,7 @@
 // no thumbnail, the new-event form keeping its input, and the selection bar on desktop.
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
+import { expectVisible, finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -41,7 +41,7 @@ for (const size of SIZES) {
     await page.getByRole("button", { name: "Sign in" }).click();
     const alert = page.locator("main").getByRole("alert");
     await expect(alert).toContainText("That code didn’t work");
-    await inView(page, alert);
+    await expectVisible(alert);
     await inView(page, page.getByRole("button", { name: "Use a different email" }));
     // The message sits under the code field, above Sign in.
     const a = (await alert.boundingBox())!, b = (await page.getByRole("button", { name: "Sign in" }).boundingBox())!;
