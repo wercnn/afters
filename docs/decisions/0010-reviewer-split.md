@@ -3,7 +3,7 @@
 - Status: accepted (amends ADR-0005); amended 2026-12-25 for docs-only PRs (owner's choice, PR #50) and 2026-12-26 for UI/test-only PRs and loosened tests (owner's choice)
 - Date: 2026-12-19
 - Tasks: all
-- PRs: #50, (review rules 2)
+- PRs: #50, #61
 - Docs affected: CLAUDE.md
 
 ## Context
