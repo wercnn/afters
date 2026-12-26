@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeState, joinLookup, noGroupState } from "../lib/page-state";
+import { hasName, homeState, joinLookup, noGroupState } from "../lib/page-state";
 
 const ok = <T,>(data: T | null) => ({ data, error: null });
 const bad = { data: null, error: { message: "boom" } };
@@ -38,5 +38,14 @@ describe("joinLookup", () => {
     expect(joinLookup(bad)).toEqual({ kind: "error" });
     expect(joinLookup(ok(null))).toEqual({ kind: "missing" });
     expect(joinLookup(ok({ id: "1", name: "x" }))).toEqual({ kind: "found", group: { id: "1", name: "x" } });
+  });
+});
+
+describe("hasName", () => {
+  it("treats blank and spaces-only names as no name, so home, join and sign-in agree", () => {
+    expect(hasName(null)).toBe(false);
+    expect(hasName("")).toBe(false);
+    expect(hasName("   ")).toBe(false);
+    expect(hasName(" Eren ")).toBe(true);
   });
 });

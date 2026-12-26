@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { FilmStrip } from "@/components/film-strip";
 import { SubmitButton } from "@/components/submit-button";
-import { joinLookup } from "@/lib/page-state";
+import { hasName as nameIsSet, joinLookup } from "@/lib/page-state";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
 
 async function findGroup(code: string) {
@@ -23,7 +23,7 @@ function nameFirst(code: string): never {
 async function hasName(supabase: Awaited<ReturnType<typeof supabaseForUser>>, userId: string) {
   const { data, error } = await supabase.from("profiles").select("display_name").eq("id", userId).maybeSingle();
   if (error) return null;
-  return Boolean(data?.display_name?.trim());
+  return nameIsSet(data?.display_name);
 }
 
 async function joinGroup(code: string) {
