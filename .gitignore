@@ -19,3 +19,6 @@ web/coverage/
 
 # Temporary git worktrees made by parallel agents
 .claude/worktrees/
+
+# Bug-bash scripts and screenshots; never committed
+web/.bugbash/
