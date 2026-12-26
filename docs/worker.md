@@ -50,6 +50,14 @@ Tests: `worker/tests/test_build_zip.py` uses a throwaway event in the seeded gro
 
 Edge cases: the event's old zips are always pruned, even when there are no ready photos to zip, so a deleted or failed set can't keep serving an old zip. If every original is missing, no empty zip is published. Entry names also lose `: * ? " < > |` and trailing dots and spaces, and reserved device names (`CON`, `NUL`, `COM0`–`COM9`, `LPT0`–`LPT9`, also `CON .jpg`) get a `_` prefix, so Windows can extract them.
 
+## purge_event
+`purge_event.handle`, registered in `HANDLERS` (task 1.6j, ADR-0022). Payload `{event_id, photo_ids}`, queued by the web's "Delete event" about 15 minutes after the delete, so it removes whatever in-flight work wrote after the first cleanup.
+1. A payload without a valid uuid does nothing. If the event row still exists, it refuses and deletes nothing.
+2. If any other job for the event is still `queued` or `running` (`payload.event_id`, or `process_photo` for one of `photo_ids`), it queues a new `purge_event` 15 minutes later and stops.
+3. Otherwise it deletes every object under `events/<event_id>/` (originals, thumbnails, zips, selection zips), one request each (`storage.delete_keys`).
+
+Tests: `worker/tests/test_purge_event.py` (another event's objects are kept; a live event is refused; queued or running zip jobs and running photo jobs postpone it by 15 minutes; finished jobs don't; bad ids do nothing).
+
 ## Image functions
 `worker/app/images.py` has pure functions that take bytes and return values, with no storage or database access (ADR-0016). `process(data)` returns:
 
@@ -73,4 +81,4 @@ InsightFace `buffalo_l` on CPU, only through `worker/app/faces.py` (ADR-0003). I
 Only through `worker/app/vlm.py`, configured by `VLM_PROVIDER` / `VLM_MODEL`. It makes one call per consenting person's crop (ADR-0004). Task 3.2.
 
 ## Related decisions
-ADR-0002, ADR-0003, ADR-0004, ADR-0006, ADR-0008, ADR-0011, ADR-0015, ADR-0016
+ADR-0002, ADR-0003, ADR-0004, ADR-0006, ADR-0008, ADR-0011, ADR-0015, ADR-0016, ADR-0022

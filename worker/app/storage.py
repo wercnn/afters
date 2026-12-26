@@ -45,6 +45,12 @@ def delete(key: str) -> None:
     client().delete_object(Bucket=bucket(), Key=key)
 
 
+def delete_keys(keys: list[str]) -> None:
+    """Delete many objects, one request each. (Batch DeleteObjects is refused by the local Supabase S3 endpoint.)"""
+    for key in keys:
+        delete(key)
+
+
 def put_file(key: str, path: str, content_type: str = "application/octet-stream") -> None:
     """Upload a file from disk. boto3's upload_file switches to multipart for big files."""
     client().upload_file(path, bucket(), key, ExtraArgs={"ContentType": content_type})
