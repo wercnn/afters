@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { GroupShell } from "../../group-shell";
 import { GroupSkeleton } from "../../page-skeletons";
 import { CopyInviteLink } from "./copy-invite-link";
-import { ErrorBanner } from "@/components/error-banner";
+import { DoneBanner, ErrorBanner } from "@/components/error-banner";
 import { FilmStrip } from "@/components/film-strip";
 import { SubmitButton } from "@/components/submit-button";
 import { FIELD, GROUP_MAIN, MEMBER_BADGE, MEMBER_ROW, MEMBERS_HEADING, PAGE_TITLE } from "@/lib/layout";
@@ -44,10 +44,10 @@ const ERRORS: Record<string, string> = {
 
 async function Group({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; done?: string }>;
 }) {
   const { id } = await params;
-  const { error } = await searchParams;
+  const { error, done } = await searchParams;
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/signin?next=${encodeURIComponent(`/groups/${id}`)}`);
@@ -66,6 +66,7 @@ async function Group({ params, searchParams }: {
   const form = (
     <form action={createEvent.bind(null, id)} id="new-event" className="flex scroll-mt-4 flex-col gap-3">
       {error && ERRORS[error] && <ErrorBanner>{ERRORS[error]}</ErrorBanner>}
+      {done === "event-deleted" && <DoneBanner>Event deleted, with all its photos.</DoneBanner>}
       <label className="flex flex-col gap-1 font-semibold">Title
         <input name="title" required maxLength={80} className={FIELD} />
       </label>
@@ -121,7 +122,7 @@ async function Group({ params, searchParams }: {
 
 export default function GroupPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; done?: string }>;
 }) {
   return (
     <Suspense fallback={<GroupSkeleton />}>

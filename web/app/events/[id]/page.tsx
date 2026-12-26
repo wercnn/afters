@@ -10,6 +10,8 @@ import { EventSkeleton } from "../../page-skeletons";
 import { EventActions } from "./actions";
 import { Grid, type GridPhoto, type ZipState } from "./grid";
 import { Uploader } from "./uploader";
+import { DeleteEvent } from "./delete-event";
+import { deleteEvent } from "./delete-event-action";
 import { ErrorBanner } from "@/components/error-banner";
 import { SubmitButton } from "@/components/submit-button";
 import { EVENT_MAIN, EVENT_TITLE } from "@/lib/layout";
@@ -264,6 +266,7 @@ async function Event({ params, searchParams }: {
       .eq("event_id", id)
       .neq("status", "duplicate")
       .order("created_at", { ascending: false }),
+    // The groups this user owns: owners see Delete on members' photos and "Delete event" (RLS decides anyway).
     supabase.from("group_members").select("group_id").eq("user_id", user.id).eq("role", "owner"),
   ]);
   const event = readOrThrow(eventRes, "event");
@@ -383,6 +386,12 @@ async function Event({ params, searchParams }: {
       {error === "selection" && (
         <ErrorBanner>Couldn’t start that download. Please try again.</ErrorBanner>
       )}
+      {error === "delete-event-name" && (
+        <ErrorBanner>That name doesn’t match. Type the event name exactly to delete it.</ErrorBanner>
+      )}
+      {error === "delete-event" && (
+        <ErrorBanner>Couldn’t delete the event. Please try again.</ErrorBanner>
+      )}
       {error === "selection-max" && (
         <ErrorBanner>That’s too many photos for one zip. {SELECTION_MAX} at most.</ErrorBanner>
       )}
@@ -405,6 +414,8 @@ async function Event({ params, searchParams }: {
       <Grid key={`${filterId ?? "all"}-${selection?.jobId ?? "none"}`} photos={photos} filterId={filterId} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
         selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id, by)} eventId={id}
         currentUserId={user.id} isOwner={isOwner} deletePhoto={deletePhoto.bind(null, id)} />
+      {/* Every photo row counts here, duplicates and failed ones included: all of them are deleted. */}
+      {isOwner && <DeleteEvent title={event.title} photoCount={uploaders.length} action={deleteEvent.bind(null, id)} />}
     </main>
     </GroupShell>
   );

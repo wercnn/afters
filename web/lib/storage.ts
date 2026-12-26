@@ -1,7 +1,7 @@
 // The only S3 client in web (ADR-0006, ADR-0011): Cloudflare R2 in production, Supabase local storage in dev.
 // Same env vars as worker/app/storage.py. Server-only, like supabase-server.ts.
 import "server-only";
-import { contentDispositionFor, isZipPrefix } from "./upload-rules";
+import { contentDispositionFor, isEventPrefix, isZipPrefix } from "./upload-rules";
 if (typeof window !== "undefined") throw new Error("storage.ts must not be imported in the browser");
 import {
   DeleteObjectCommand, DeleteObjectsCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client,
@@ -69,9 +69,10 @@ export async function deleteObject(key: string): Promise<void> {
   await client().send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: key }));
 }
 
-/** Delete every object under an event's zips folder (ADR-0018). Guarded: any other prefix throws. */
+/** Delete every object under an event's zips folder (ADR-0018) or, for a deleted event, its whole folder
+ *  `events/<id>/` (ADR-0022). Guarded: any other prefix throws. */
 export async function deletePrefix(prefix: string): Promise<void> {
-  if (!isZipPrefix(prefix)) throw new Error(`deletePrefix refuses prefix ${prefix}`);
+  if (!isZipPrefix(prefix) && !isEventPrefix(prefix)) throw new Error(`deletePrefix refuses prefix ${prefix}`);
   const s3 = client();
   const Bucket = process.env.S3_BUCKET!;
   let token: string | undefined;
