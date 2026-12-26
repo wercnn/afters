@@ -6,6 +6,7 @@
 - PRs: #6, #7, #9
 - Docs affected: docs/data-model.md, docs/auth-and-privacy.md
 - Amended by: ADR-0021 (only users on `private.group_creators` may insert into `groups`)
+- Amended 2026-12-26 (task 1.6ia, owner's decision): a photo may be deleted by its uploader **or an owner of its group**, nobody else. Migration `20261226120000_photo_delete_owner.sql` adds `private.is_event_owner(eid)` and replaces the policy "photos: uploader deletes" with "photos: uploader or group owner deletes". Group owners moderate their group's photos; uploaders keep control of their own.
 
 ## Context
 Task 0.5b says: members read and write only their own groups' data, only the uploader deletes their photo, only the owner changes events, and jobs and embeddings are service-role only. Policies that query `group_members` from inside a `group_members` policy recurse. Face embeddings and emails live in tables that members otherwise need to read.
