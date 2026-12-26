@@ -1,5 +1,5 @@
 // iOS 26 in-app browsers (e.g. the Google app) can put the top of the page under their own address bar
-// (Apple FB20169593). The workaround: viewport-fit=cover plus the top safe area padded on body and on full-screen
+// (Apple feedback FB20169593). The likely fix: viewport-fit=cover plus the top safe area padded on body and on full-screen
 // views. Playwright can't fake a safe-area inset, so this checks the wiring; the owner checks the real Google app.
 import { expect, test } from "@playwright/test";
 
@@ -15,4 +15,8 @@ test("the page opts into safe areas and pads the top with them", async ({ page }
     try { return [...sh.cssRules].some((r) => r.cssText.includes("safe-area-inset-top")); } catch { return false; }
   }));
   expect(usesInset).toBe(true);
+  const usesSides = await page.evaluate(() => [...document.styleSheets].some((sh) => {
+    try { return [...sh.cssRules].some((r) => r.cssText.includes("safe-area-inset-left")); } catch { return false; }
+  }));
+  expect(usesSides).toBe(true);
 });
