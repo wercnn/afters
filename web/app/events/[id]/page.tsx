@@ -5,12 +5,14 @@ import { Suspense } from "react";
 import { deleteObject, deletePrefix, headObject, presignThumb } from "@/lib/storage";
 import { readListOrThrow, readOrThrow } from "@/lib/read";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
-import { GroupShell, PageSkeleton } from "../../group-shell";
+import { GroupShell } from "../../group-shell";
+import { EventSkeleton } from "../../page-skeletons";
 import { EventActions } from "./actions";
 import { Grid, type GridPhoto, type ZipState } from "./grid";
 import { Uploader } from "./uploader";
 import { ErrorBanner } from "@/components/error-banner";
 import { SubmitButton } from "@/components/submit-button";
+import { EVENT_MAIN, EVENT_TITLE } from "@/lib/layout";
 import Link from "next/link";
 import {
   byParam, chunk, eventPath, parseBy, parseSelection, SELECTION_MAX, SELECTION_READ_CHUNK, selectionJobId, selectionKey,
@@ -318,9 +320,9 @@ async function Event({ params, searchParams }: {
 
   return (
     <GroupShell groupId={event.group_id} currentEventId={id}>
-    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-[14px] pb-[calc(110px+env(safe-area-inset-bottom))] lg:p-7">
+    <main className={EVENT_MAIN}>
       <header className="flex flex-col gap-4">
-        <h1 className={`break-words font-bold leading-none lg:text-[72px] ${event.title.length > 24 ? "text-[40px]" : "text-[54px]"}`}>
+        <h1 data-testid="page-title" className={`break-words ${EVENT_TITLE} ${event.title.length > 24 ? "text-[40px]" : "text-[54px]"}`}>
           {event.title}
         </h1>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
@@ -412,7 +414,7 @@ export default function EventPage({ params, searchParams }: {
   searchParams: Promise<{ error?: string; selection?: string; by?: string }>;
 }) {
   return (
-    <Suspense fallback={<PageSkeleton />}>
+    <Suspense fallback={<EventSkeleton />}>
       <Event params={params} searchParams={searchParams} />
     </Suspense>
   );
