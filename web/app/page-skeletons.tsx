@@ -73,10 +73,6 @@ export function EventSkeleton() {
             </div>
           </div>
         </header>
-        {/* Most events have several uploaders, so the "Whose photos" row is there; it is one 44 px row. */}
-        <div aria-hidden="true" className="flex min-h-11 items-center"><div className="h-5 w-56 bg-table-2" /></div>
-        {/* The real page has the (empty) upload panel here, which takes one flex gap. */}
-        <div />
         <div aria-hidden="true">
           <div className={SELECT_ROW} />
           <FilmStrip blank={12} />

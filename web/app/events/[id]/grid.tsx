@@ -35,30 +35,11 @@ const Tick = () => (
 );
 const plural = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
 
-// What happened to the last "Download N photos" (1.6g). The zip is a snapshot of the ticked photos.
-function SelectionNote({ selection, eventId }: { selection: SelectionState; eventId: string }) {
-  const n = plural(selection.count);
-  return (
-    <div role="status" className="mb-4 flex flex-wrap items-center gap-3 border border-rule bg-table-2 p-3">
-      {selection.state === "preparing" && <p>Zipping your {n}… You can leave this page.</p>}
-      {selection.state === "ready" && (
-        <>
-          <p>Your {n} {selection.count === 1 ? "is" : "are"} ready.</p>
-          <a href={`/api/events/${eventId}/zip?job=${selection.jobId}`} className="btn btn-primary">Download {n} (zip)</a>
-        </>
-      )}
-      {selection.state === "failed" && <p>Couldn’t zip those photos. Select them again to try again.</p>}
-      {selection.state === "empty" && <p>Those photos aren’t available any more.</p>}
-      {selection.state === "expired" && <p>That download has expired. Select the photos again.</p>}
-    </div>
-  );
-}
-
-export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, currentUserId, isOwner, deletePhoto, selection, requestSelectionZip, eventId }: {
+export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, currentUserId, isOwner, deletePhoto, selection, requestSelectionZip }: {
   photos: GridPhoto[]; filterId: string | null; groupName: string; eventTitle: string; retry: (photoId: string) => Promise<void>;
   zip: ZipState;
   currentUserId: string; isOwner: boolean; deletePhoto: (photoId: string) => Promise<void>;
-  selection: SelectionState | null; requestSelectionZip: (form: FormData) => Promise<void>; eventId: string;
+  selection: SelectionState | null; requestSelectionZip: (form: FormData) => Promise<void>;
 }) {
   const router = useRouter();
   // Frame numbers are the event's: counted over all photos, then the person filter (1.6h) picks what is shown.
@@ -109,18 +90,8 @@ export function Grid({ photos, filterId, groupName, eventTitle, retry, zip, curr
 
   return (
     <section aria-label="Photos">
-      {selection && <SelectionNote selection={selection} eventId={eventId} />}
       {viewable.length > 0 && (
         <div className={SELECT_ROW}>
-          {/* "Download these" (1.6h): exactly the shown ready photos, for a person's album. At most 500 per zip. */}
-          {filterId !== null && !selecting && (viewable.length > SELECTION_MAX ? (
-            <p className="text-sm text-ink-2">Too many to zip at once ({SELECTION_MAX} at most). Use Select to pick some.</p>
-          ) : (
-            <form action={requestSelectionZip}>
-              {viewable.map((p) => <input key={p.id} type="hidden" name="photo" value={p.id} />)}
-              <SubmitButton className="min-h-11 px-2 font-semibold underline underline-offset-4">Download these ({viewable.length})</SubmitButton>
-            </form>
-          ))}
           <button type="button" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
             className="ml-auto min-h-11 px-2 font-semibold underline underline-offset-4">
             {selecting ? "Cancel" : "Select"}

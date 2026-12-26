@@ -60,7 +60,7 @@ test("placeholders line up with the loaded event and group pages", async ({ page
     await expect(page).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
     eventId = page.url().split("/").pop()!;
     // Bare photo rows (no files) by another uploader: ready with a thumb key, so the grid draws frames, the Select row
-    // and the "Whose photos" row, as it does for a real event.
+    // and the "Photos by" row, as it does for a real event.
     const rows = Array.from({ length: 6 }, (_, i) => ({
       event_id: eventId, uploader_id: "11111111-1111-1111-1111-111111111111",
       storage_key: `x/${eventId}/${i}`, sha256: `${eventId}-${i}`, status: "ready", thumb_key: `x/${eventId}/${i}-thumb`,

@@ -270,7 +270,8 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
     fallback: () => document.querySelector<HTMLElement>('[data-testid="event-actions"] button') });
 
   return (
-    <div>
+    // `contents`: the wrapper has no box of its own, so it doesn't take a flex gap on the page when nothing is open.
+    <div className="contents">
       {/* Hidden; the "Upload photos" buttons in the header open it. */}
       <input
         id="photo-input" type="file" multiple accept="image/*,.heic,.heif" aria-label="Choose photos"
