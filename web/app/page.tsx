@@ -1,6 +1,6 @@
 // Home: sends you to your group. One group goes straight in (its newest event with photos, else the group page), several get a list, none get "Start a group".
 // Reads as the signed-in user, so RLS decides which groups are listed.
-import Link from "next/link";
+import { ButtonLink } from "@/components/button";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { ErrorBanner } from "@/components/error-banner";
@@ -67,9 +67,9 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
         <ul className="flex flex-col border-t border-rule">
           {groups.map((g) => (
             <li key={g.group_id} className="border-b border-rule">
-              <Link href={`/groups/${g.group_id}`} className="flex min-h-12 items-center py-2 text-[22px] font-semibold">
+              <ButtonLink kind="bare" href={`/groups/${g.group_id}`} className="flex min-h-12 items-center py-2 text-[22px] font-semibold">
                 {g.groups?.name ?? "Group"}
-              </Link>
+              </ButtonLink>
             </li>
           ))}
         </ul>
@@ -105,7 +105,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
           {error && ERRORS[error] && <ErrorBanner>{ERRORS[error]}</ErrorBanner>}
           <label htmlFor="name" className="font-semibold">Group name</label>
           <input id="name" name="name" required maxLength={60} className="h-12 w-full border-2 border-ink bg-white px-3 text-[19px]" />
-          <SubmitButton className="btn btn-primary w-full">Start the group</SubmitButton>
+          <SubmitButton kind="main" className="w-full">Start the group</SubmitButton>
         </div>
       </form>
     </main>

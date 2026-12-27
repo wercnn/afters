@@ -1,7 +1,7 @@
 // Invite link: /join/<invite_code>. Non-members can't read groups (RLS), so the invite code is checked
 // with the service role, and the membership row is inserted by the server action below (ADR-0013).
 import { ErrorBanner } from "@/components/error-banner";
-import Link from "next/link";
+import { ButtonLink } from "@/components/button";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { NotHere } from "@/components/not-here";
@@ -84,12 +84,12 @@ async function Join({ params, searchParams }: {
         <div className="mt-auto">
           {user ? (
             <form action={joinGroup.bind(null, code)}>
-              <SubmitButton className="btn btn-primary w-full">Join {group.name}</SubmitButton>
+              <SubmitButton kind="main" className="w-full">Join {group.name}</SubmitButton>
             </form>
           ) : (
-            <Link className="btn btn-primary w-full" href={`/signin?next=${encodeURIComponent(`/join/${code}`)}`}>
+            <ButtonLink kind="main" className="w-full" href={`/signin?next=${encodeURIComponent(`/join/${code}`)}`}>
               Sign in to join
-            </Link>
+            </ButtonLink>
           )}
         </div>
       </div>
