@@ -87,10 +87,13 @@ export function SaveToPhone({ eventId, photos, label, className = "", prefetch =
     if (!prefetch || photos.length === 0) return;
     // A short pause so a quick run of ticks fetches once; not when everything ticked is already on this phone.
     const t = setTimeout(() => {
-      if (photos.every((p) => readSaved(eventId).has(p.id))) return;
+      // Only the ticked photos this phone hasn't saved yet, so nothing lands in Photos twice.
+      const have = readSaved(eventId);
+      const todo = photos.filter((p) => !have.has(p.id));
+      if (todo.length === 0) return;
       share.current ??= canShareFiles();
       if (!share.current) return;
-      const batches = saveBatches(photos);
+      const batches = saveBatches(todo);
       setRun(batches);
       setRunFor(photos.map((p) => p.id).join(","));
       void prepare(batches, 0);
@@ -140,10 +143,10 @@ export function SaveToPhone({ eventId, photos, label, className = "", prefetch =
       if ((e as DOMException).name === "AbortError") { setNote("Not saved. Tap to open the share sheet again."); return; }
       return void downloadFrom(run, i);
     }
-    files.current = [];
     markSaved(run[i].map((p) => p.id));
-    // In Select mode the selection may have changed while the sheet was open: don't carry on with the old run.
+    // In Select mode the selection may have changed while the sheet was open: leave the new selection's files alone.
     if (prefetch && currentKey.current !== runFor) return;
+    files.current = [];
     if (i + 1 < run.length) void prepare(run, i + 1);
     else finish();
   }

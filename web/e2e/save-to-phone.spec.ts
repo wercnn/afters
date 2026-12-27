@@ -226,12 +226,27 @@ test.describe("phone, nothing moves", () => {
     const sel = page.getByTestId("selection-bar");
     await page.getByRole("img", { name: /^night-3\.jpg/ }).click();
     await expect(sel.getByRole("button", { name: "Tap to save 1 photo" })).toBeVisible();
-    // Tick another and tap at once, before the new selection is fetched: nothing is shared yet.
+    // Tick another and tap at once, before the new selection is fetched (downloads stalled): nothing is shared yet.
+    await page.route(/\/api\/photos\/.*\/download/, async (r) => { await new Promise((x) => setTimeout(x, 700)); await r.continue(); });
     await page.getByRole("img", { name: /^night-2\.jpg/ }).click();
-    await sel.getByRole("button", { name: /to your phone|Getting|Tap to save 2/ }).click();
+    await sel.getByRole("button", { name: /to your phone|Getting/ }).click();
     expect(await shares(page)).toEqual([]);
     await sel.getByRole("button", { name: "Tap to save 2 photos" }).click();
     expect((await shares(page)).map((x) => x.names.sort())).toEqual([["night-2.jpg", "night-3.jpg"]]);
+  });
+
+  test("in Select mode photos already saved aren't shared again", async ({ page }) => {
+    await stubShare(page);
+    const { eventId } = await setup(page, 3);
+    await page.goto(`/events/${eventId}`);
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    const sel = page.getByTestId("selection-bar");
+    await page.getByRole("img", { name: /^night-3\.jpg/ }).click();
+    await sel.getByRole("button", { name: "Tap to save 1 photo" }).click();
+    await expect(sel.getByRole("button", { name: "Saved all 1 · save again" })).toBeVisible();
+    await page.getByRole("img", { name: /^night-2\.jpg/ }).click();
+    await sel.getByRole("button", { name: "Tap to save 1 photo" }).click();
+    expect((await shares(page)).map((x) => x.names)).toEqual([["night-3.jpg"], ["night-2.jpg"]]);
   });
 
   test("in Select mode Save and Cancel stay in one row, also after a cancelled sheet", async ({ page }) => {
