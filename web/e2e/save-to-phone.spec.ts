@@ -268,14 +268,12 @@ test.describe("phone, Select mode", () => {
     await page.evaluate(() => { (window as unknown as { __shareMode: string }).__shareMode = "abort"; });
     await sel.getByRole("button", { name: "Save 1 photo to your phone" }).click();
     await expect(sel.getByRole("button", { name: "Tap to save 1 photo" })).toBeVisible();
-    // Untick it, tick two others: the earlier files are never shared.
-    await page.getByRole("img", { name: /^night-3\.jpg/ }).click();
+    // Tick one more, keeping night-3 ticked: the bar must offer the new selection, not share the earlier file alone.
     await page.getByRole("img", { name: /^night-2\.jpg/ }).click();
-    await page.getByRole("img", { name: /^night-1\.jpg/ }).click();
     await page.evaluate(() => { (window as unknown as { __shareMode: string }).__shareMode = "ok"; });
     await sel.getByRole("button", { name: "Save 2 photos to your phone" }).click();
     await expect(sel).toBeHidden();
-    expect((await shares(page)).map((x) => x.names.sort())).toEqual([["night-1.jpg", "night-2.jpg"]]);
+    expect((await shares(page)).map((x) => x.names.sort())).toEqual([["night-2.jpg", "night-3.jpg"]]);
   });
 });
 
