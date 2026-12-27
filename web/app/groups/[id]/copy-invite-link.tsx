@@ -8,7 +8,7 @@ export function CopyInviteLink({ code }: { code: string }) {
   const { copied, manualUrl, field, copy } = useInviteLink(code);
   return (
     <>
-      <button type="button" className="btn btn-secondary mt-2 w-full sm:w-auto sm:self-start" onClick={copy}>
+      <button type="button" className="btn btn-secondary mt-2 w-full sm:w-auto sm:self-start" onClick={() => copy()}>
         {copied ? "Copied" : "Copy invite link"}
       </button>
       <InviteStatus copied={copied} manualUrl={manualUrl} field={field} />

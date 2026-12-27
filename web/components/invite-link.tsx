@@ -3,15 +3,19 @@
 // fallback (a selected read-only field when the clipboard is refused), one status line for screen readers.
 import { useEffect, useRef, useState } from "react";
 
-// `onTap` runs synchronously at the start of the tap (to unlock audio inside the gesture). `onCopied` runs after a successful copy (not after a share-sheet open): the sidebar uses it for the sound and flash.
-export function useInviteLink(code: string, onCopied?: () => void, onTap?: () => void) {
+// `onTap` runs synchronously at the start of the tap (to unlock audio inside the gesture). `onDone` runs once per invite:
+// after a successful copy, or as the share sheet opens on a phone (owner, 27 Dec: phones never copy, so waiting for a
+// copy meant phones never heard it). The sidebar uses it for the sound and flash.
+export function useInviteLink(code: string, onDone?: () => void, onTap?: () => void) {
   const [copied, setCopied] = useState(false);
   const [manualUrl, setManualUrl] = useState<string | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const url = () => `${window.location.origin}/join/${code}`;
 
-  async function copy() {
+  const done = () => { try { onDone?.(); } catch { /* the sound and flash are extras */ } };
+
+  async function copy(cue = true) {
     onTap?.();
     const link = url();
     let ok = false;
@@ -27,7 +31,7 @@ export function useInviteLink(code: string, onCopied?: () => void, onTap?: () =>
       setManualUrl(link);
     }
     // Outside the try: a throwing callback must not turn a good copy into the copy-by-hand fallback.
-    if (ok) try { onCopied?.(); } catch { /* the sound and flash are extras */ }
+    if (ok && cue) done();
   }
 
   // Share sheet only where it is the norm: a coarse pointer (phone or tablet) that also has navigator.share.
@@ -37,11 +41,13 @@ export function useInviteLink(code: string, onCopied?: () => void, onTap?: () =>
     onTap?.();
     const canShare = typeof navigator.share === "function" && window.matchMedia("(pointer: coarse)").matches;
     if (!canShare) return copy();
+    // The sound plays as the sheet opens, inside the tap; a later copy after a failed share doesn't play it twice.
+    done();
     try {
       await navigator.share({ url: url() });
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") return;
-      await copy();
+      await copy(false);
     }
   }
 

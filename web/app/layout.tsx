@@ -3,6 +3,7 @@ import { Barlow_Condensed, VT323 } from "next/font/google";
 import "./globals.css";
 import { APP_NAME } from "@/lib/config";
 import { ViewportDebug } from "@/components/viewport-debug";
+import { ReloadTop } from "@/components/reload-top";
 
 const barlow = Barlow_Condensed({
   variable: "--font-barlow",
@@ -30,7 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${barlow.variable} ${vt323.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}<ViewportDebug /></body>
+      <body className="min-h-full flex flex-col">{children}<ReloadTop /><ViewportDebug /></body>
     </html>
   );
 }
