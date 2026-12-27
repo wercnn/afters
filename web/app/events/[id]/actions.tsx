@@ -25,8 +25,10 @@ const noop = () => () => {};
 const note = "basis-full text-center text-sm lg:basis-auto";
 const noteLine = `${note} order-first text-ink-2 lg:order-none lg:text-left`;
 
-// Phone: one line per button, so labels never wrap; the buttons share the row.
+// Phone: one line per button, so labels never wrap. Upload always has the whole first row and the download button the
+// next, whatever is selected (owner pick A, 27 Dec: before, a short label squeezed in beside Upload and the buttons jumped).
 const grow = "flex-1 whitespace-nowrap max-lg:px-3 lg:flex-none";
+const uploadRow = "max-lg:basis-full";
 // A person's name or a long sentence may wrap on a phone.
 const growWrap = "flex-[1.5] max-lg:px-2 lg:flex-none";
 // A quiet text link on its own row on a phone (a 44 px tap target), inline from 1024 px.
@@ -79,7 +81,7 @@ function PersonDownload({ filter, requestSelectionZip }: { filter: { name: strin
     <form action={requestSelectionZip} className="contents">
       {filter.ids.map((id) => <input key={id} type="hidden" name="photo" value={id} />)}
       <SubmitButton className={`btn btn-secondary min-w-0 ${growWrap}`}>
-        <span className="max-lg:hidden"><DownloadIcon /></span>
+        <DownloadIcon />
         {/* A long name is cut with an ellipsis; the button's accessible name keeps all of it. */}
         <span className="min-w-0 truncate">Download {filter.name === null ? "your" : `${filter.name}’s`} {plural(filter.ids.length)}</span>
       </SubmitButton>
@@ -98,7 +100,7 @@ export function EventActions({ zip, hasReady, readyCount, eventId, requestZip, f
   return (
     <div data-testid="event-actions"
       className={EVENT_ACTIONS_BAR}>
-      <button type="button" className={`btn ${stale && !filter && !selection ? "btn-secondary" : "btn-primary"} ${grow}`}
+      <button type="button" className={`btn ${stale && !filter && !selection ? "btn-secondary" : "btn-primary"} ${grow} ${uploadRow}`}
         onClick={() => document.getElementById("photo-input")?.click()}>
         <UploadIcon />Upload photos
       </button>
