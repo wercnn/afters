@@ -1,7 +1,7 @@
 // Every button gets its look from web/components/button.tsx (1.8x, owner decision B; docs/design.md "Buttons"). So
 // outside that file (and submit-button.tsx, which builds on it) a plain <button> or a hand-written `btn` class is an
 // error: use Button, ButtonLink, SubmitButton or buttonClass(kind) instead, adding a kind there if none fits.
-const BTN = /(^|\s)btn(-[a-z]+)?(\s|$)/;
+const BTN = /(^|[\s:])btn(-[a-z]+)?(\s|$)/; // also Tailwind variants, e.g. lg:btn-primary
 
 const rule = {
   meta: {

@@ -14,7 +14,7 @@ tester.run("use-shared-button", rule, {
     { code: "const a = <a href=\"/x\" className={buttonClass(\"secondary\", \"grow\")}>Get</a>;" },
     // Words that merely contain "btn" are fine.
     { code: "const a = <div className=\"subtn btnx\" />;" },
-    { code: "const s = 'the btnless way';".replace("btnless", "button-less") },
+    { code: "const s = 'the btnless way';" },
   ],
   invalid: [
     { code: "const a = <button type=\"button\">Go</button>;", errors: [{ messageId: "button" }] },
@@ -23,5 +23,6 @@ tester.run("use-shared-button", rule, {
     { code: "const quiet = \"btn min-h-11\";", errors: [{ messageId: "btn" }] },
     { code: "const a = <a className={`btn-secondary ${x}`}>Go</a>;", errors: [{ messageId: "btn" }] },
     { code: "const a = <a className={`grow ${x} btn`}>Go</a>;", errors: [{ messageId: "btn" }] },
+    { code: "const a = <a className=\"lg:btn-primary\">Go</a>;", errors: [{ messageId: "btn" }] },
   ],
 });
