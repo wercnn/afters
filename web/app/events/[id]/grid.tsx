@@ -203,8 +203,8 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
             </p>
             {/* Phone: the ticked photos go to the share sheet (1.6lb); from 1024 px a selection zip, as before. */}
             {chosen.length > 0 && (
-              <div className="flex min-w-0 flex-1 flex-wrap gap-2 lg:hidden">
-                <SaveToPhone key="selection" eventId={eventId} label={`Save ${chosen.length} to your phone`}
+              <div className="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
+                <SaveToPhone key="selection" prefetch eventId={eventId} label={`Save ${chosen.length} to your phone`}
                   photos={viewable.filter((p) => chosen.includes(p.id)).map((p) => ({ id: p.id, name: p.name, bytes: p.bytes ?? null, mime: p.mime ?? null }))} />
               </div>
             )}

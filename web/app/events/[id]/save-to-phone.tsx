@@ -53,8 +53,10 @@ type Phase = { k: "idle" } | { k: "preparing"; i: number; got: number; of: numbe
 
 // The parent remounts this per scope (key: everyone, a person, or Select), so a run in progress is never mixed with
 // another album; within a scope new photos (the 3 s refresh) don't interrupt it.
-export function SaveToPhone({ eventId, photos, label, className = "" }: {
+export function SaveToPhone({ eventId, photos, label, className = "", prefetch = false }: {
   eventId: string; photos: SavePhoto[]; label: string; className?: string;
+  // Select mode: start fetching the ticked photos as they are ticked, so one tap opens the share sheet (owner, 27 Dec).
+  prefetch?: boolean;
 }) {
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
   const [savedTick, setSavedTick] = useState(0);
@@ -65,14 +67,40 @@ export function SaveToPhone({ eventId, photos, label, className = "" }: {
   const unsaved = photos.filter((p) => !saved.has(p.id));
   const allSaved = hydrated && photos.length > 0 && unsaved.length === 0;
   const [run, setRun] = useState<SavePhoto[][]>([]); // the batches being saved now
-  const [phase, setPhase] = useState<Phase>({ k: "idle" });
+  const [rawPhase, setPhase] = useState<Phase>({ k: "idle" });
+  const [runFor, setRunFor] = useState(""); // the ids a prefetched run was made for
   const [note, setNote] = useState("");
+  const [failedSignedOut, setFailedSignedOut] = useState(false);
   const files = useRef<File[]>([]);
   const abort = useRef<AbortController | null>(null);
   const alive = useRef(true);
   const share = useRef<boolean | null>(null);
   useEffect(() => { alive.current = true; return () => { alive.current = false; abort.current?.abort(); files.current = []; }; }, []);
   const total = run.flat().length;
+  const idsKey = photos.map((p) => p.id).join(",");
+  // In Select mode a run made for an earlier selection is never shared: until the new one is fetched, start from idle.
+  const phase: Phase = prefetch && runFor !== idsKey && rawPhase.k !== "done" ? { k: "idle" } : rawPhase;
+  // The selection now (for code that resumes after the share sheet closes).
+  const currentKey = useRef(idsKey);
+  useEffect(() => { currentKey.current = idsKey; }, [idsKey]);
+  useEffect(() => {
+    if (!prefetch || photos.length === 0) return;
+    // A short pause so a quick run of ticks fetches once; not when everything ticked is already on this phone.
+    const t = setTimeout(() => {
+      // Only the ticked photos this phone hasn't saved yet, so nothing lands in Photos twice.
+      const have = readSaved(eventId);
+      const todo = photos.filter((p) => !have.has(p.id));
+      if (todo.length === 0) return;
+      share.current ??= canShareFiles();
+      if (!share.current) return;
+      const batches = saveBatches(todo);
+      setRun(batches);
+      setRunFor(photos.map((p) => p.id).join(","));
+      void prepare(batches, 0);
+    }, 400);
+    return () => { clearTimeout(t); abort.current?.abort(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [prefetch, idsKey]);
   const markSaved = (ids: string[]) => { addSaved(eventId, ids); setSavedTick((t) => t + 1); };
   const finish = () => { setPhase({ k: "done" }); setNote(""); setRun([]); };
 
@@ -92,6 +120,7 @@ export function SaveToPhone({ eventId, photos, label, className = "" }: {
       }
     } catch (e) {
       if (ac.signal.aborted || !alive.current) return;
+      setFailedSignedOut((e as Error).message === "signed-out");
       setPhase({ k: "failed", i });
       setNote((e as Error).message === "signed-out" ? "You’re signed out. Sign in again, then try again." : "Couldn’t get all the photos. Check the connection and try again.");
       return;
@@ -114,8 +143,10 @@ export function SaveToPhone({ eventId, photos, label, className = "" }: {
       if ((e as DOMException).name === "AbortError") { setNote("Not saved. Tap to open the share sheet again."); return; }
       return void downloadFrom(run, i);
     }
-    files.current = [];
     markSaved(run[i].map((p) => p.id));
+    // In Select mode the selection may have changed while the sheet was open: leave the new selection's files alone.
+    if (prefetch && currentKey.current !== runFor) return;
+    files.current = [];
     if (i + 1 < run.length) void prepare(run, i + 1);
     else finish();
   }
@@ -149,6 +180,7 @@ export function SaveToPhone({ eventId, photos, label, className = "" }: {
     // A new run: everything again if all is saved ("save again"), otherwise only what this phone hasn't saved.
     const batches = saveBatches(allSaved ? photos : unsaved);
     setRun(batches);
+    setRunFor(idsKey);
     share.current ??= canShareFiles();
     void (share.current ? prepare(batches, 0) : downloadFrom(batches, 0));
   }
@@ -157,16 +189,17 @@ export function SaveToPhone({ eventId, photos, label, className = "" }: {
   const busy = phase.k === "preparing";
   const [a, b] = run.length > 0 && (phase.k === "ready" || phase.k === "preparing" || phase.k === "failed") ? batchRange(run, phase.i) : [1, photos.length];
   const resting = phase.k === "idle" || phase.k === "done";
-  const text = busy ? `${phase.got} of ${phase.of}…`
-    : phase.k === "ready" ? (run.length === 1 ? `Save ${plural(total)} now` : a === b ? `Save photo ${a}` : `Save photos ${a}–${b}`)
-    : phase.k === "failed" ? "Try again"
+  const text = busy ? `Getting ${phase.of === 1 ? "photo" : "photos"}… ${phase.got} of ${phase.of}`
+    : phase.k === "ready" ? (run.length === 1 ? `Tap to save ${plural(total)}` : a === b ? `Tap to save photo ${a}` : `Tap to save photos ${a}–${b}`)
+    : phase.k === "failed" ? (failedSignedOut ? "Signed out · sign in again" : "Couldn’t get them · try again")
     : allSaved ? `Saved all ${photos.length} · save again`
     : hydrated && unsaved.length < photos.length ? `Save the other ${plural(unsaved.length)}`
     : label;
   const done = resting && allSaved;
   return (
     <>
-      {note && <p role="status" className="basis-full order-first text-center text-sm text-ink-2">{note}</p>}
+      {/* Read out, not shown: the button's own text says what is happening, so the bar never changes height (owner, 27 Dec). */}
+      <p role="status" className="sr-only">{note}</p>
       <button type="button" onClick={tap} aria-disabled={busy || undefined}
         className={`btn ${phase.k === "ready" ? "btn-primary" : "btn-secondary"} min-w-0 flex-1 whitespace-nowrap max-lg:px-3 ${busy ? "opacity-60" : ""} ${className}`}>
         {done ? <Tick /> : <PhoneIcon />}<span className="min-w-0 truncate">{text}</span>
