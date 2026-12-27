@@ -111,7 +111,7 @@ One button, always in the same place (phone bottom bar, desktop header), that sa
 - There is no grey note box at the top and no separate "Download these" link. In Select mode the bottom selection bar keeps its own "Download N photos".
 
 ### Select photos
-"Select" sits above the grid as a quiet text button. In Select mode a ticked photo gets a pen-red frame and a filled tick in its top-right corner; an unticked one shows an empty ring. The bar at the bottom covers the action bar while selecting: "N selected", **Download N photos** (primary) and Cancel.
+"Select" sits above the grid as a quiet text button. On a phone, while selecting, the Select bar replaces the bottom action bar (the action bar is hidden, since its two rows are taller than the Select bar). In Select mode a ticked photo gets a pen-red frame and a filled tick in its top-right corner; an unticked one shows an empty ring. The bar at the bottom covers the action bar while selecting: "N selected", **Download N photos** (primary) and Cancel.
 
 ### Person albums
 "Photos by" (1.8o, owner's pick 3A): a label, then 44 px square buttons with a 2 px ink border: "Everyone N", then one per person (their initials and photo count, the full name as `title` and accessible label, "(you)" for the signed-in user, who comes first). The selected one is filled ink with its count in the `stamp` colour (`aria-current`). Each is a link to `?by=…`. Someone who marked "I was there" but has no photos gets a dashed square with 0 that does nothing (`aria-disabled`, "<name> was there, no photos"). The row wraps on a phone, and "+ I was there too" ends it.
