@@ -5,8 +5,8 @@
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
-import { expect, test, type Page } from "@playwright/test";
-import { finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+import { ANDROID, IPHONE, finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 const s3 = () => new S3Client({ endpoint: process.env.S3_ENDPOINT!, region: process.env.S3_REGION || "auto", forcePathStyle: true,
@@ -56,8 +56,18 @@ const stubShare = (page: Page) => page.addInitScript(() => {
 });
 const shares = (page: Page) => page.evaluate(() => (window as unknown as { __shares: { n: number; names: string[]; types: string[] }[] }).__shares);
 
+// A fallback download is never called "Saved" (1.8w, owner 27 Dec): it says the download started and where it went.
+async function expectDownloadNotSaved(bar: Locator) {
+  await expect(bar.getByRole("button", { name: "Download started (in Files)" })).toBeVisible({ timeout: 10_000 });
+  await expect(bar.getByRole("status")).toHaveText("Download started: 2 photos. This browser couldn’t save to Photos, so they went to Files instead.");
+  await expect(bar.getByText(/Saved/)).toHaveCount(0);
+  // Not remembered as saved: after a reload the button offers all of them again.
+  await bar.page().reload();
+  await expect(bar.getByRole("button", { name: "Save 2 photos to your phone" })).toBeVisible();
+}
+
 test.describe("phone", () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+  test.use(IPHONE);
 
   test("one row: + and Save; one tap fetches the photos and opens the share sheet", async ({ page }) => {
     await stubShare(page);
@@ -130,12 +140,13 @@ test.describe("phone", () => {
     await page.goto(`/events/${eventId}`);
     const got: string[] = [];
     page.on("download", (d) => got.push(d.suggestedFilename()));
-    await page.getByTestId("event-actions").getByRole("button", { name: "Save 2 photos to your phone" }).click();
-    await expect(page.getByTestId("event-actions").getByRole("button", { name: "Saved all 2 · save again" })).toBeVisible({ timeout: 10_000 });
+    const bar = page.getByTestId("event-actions");
+    await bar.getByRole("button", { name: "Save 2 photos to your phone" }).click();
+    await expectDownloadNotSaved(bar);
     await expect.poll(() => got.length).toBe(2);
   });
 
-  test("a browser that refuses the real files downloads them instead (e.g. HEIC on Android)", async ({ page }) => {
+  test("a browser that refuses the real files downloads them instead (a file type it can't take)", async ({ page }) => {
     await page.addInitScript(() => {
       navigator.canShare = (d?: ShareData) => (d?.files ?? []).every((f) => f.name === "test.jpg");
       navigator.share = async () => { throw new Error("should not be called"); };
@@ -146,7 +157,7 @@ test.describe("phone", () => {
     page.on("download", (d) => got.push(d.suggestedFilename()));
     const bar = page.getByTestId("event-actions");
     await bar.getByRole("button", { name: "Save 2 photos to your phone" }).click();
-    await expect(bar.getByRole("button", { name: "Saved all 2 · save again" })).toBeVisible({ timeout: 10_000 });
+    await expectDownloadNotSaved(bar);
     await expect.poll(() => got.length).toBe(2);
   });
 
@@ -161,7 +172,7 @@ test.describe("phone", () => {
     page.on("download", (d) => got.push(d.suggestedFilename()));
     const bar = page.getByTestId("event-actions");
     await bar.getByRole("button", { name: "Save 2 photos to your phone" }).click();
-    await expect(bar.getByRole("button", { name: "Saved all 2 · save again" })).toBeVisible({ timeout: 10_000 });
+    await expectDownloadNotSaved(bar);
     await expect.poll(() => got.length).toBe(2);
   });
 
@@ -211,7 +222,7 @@ test.describe("phone", () => {
 // Select mode on a phone (owner, 27 Dec): nothing is fetched while ticking; one tap fetches the ticked photos and opens
 // the share sheet; then Select mode ends. No "N selected" line: the button carries the count.
 test.describe("phone, Select mode", () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+  test.use(IPHONE);
 
   test("tick, untick, tick: nothing is fetched; one tap saves the ticked photos and leaves Select mode", async ({ page }) => {
     await stubShare(page);
@@ -280,7 +291,7 @@ test.describe("phone, Select mode", () => {
 // Owner, 27 Dec: on an iPhone the viewer's "Download original" landed in Files as a file. A phone now saves the open
 // photo into Photos through the share sheet; a computer keeps the download.
 test.describe("phone, photo viewer", () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+  test.use(IPHONE);
 
   test("Save to phone in the viewer shares that one photo", async ({ page }) => {
     await stubShare(page);
@@ -313,4 +324,67 @@ test("a computer keeps the zip", async ({ page }) => {
   await expect(bar.getByRole("button", { name: "Download all 2 photos" })).toBeVisible();
   await expect(bar.getByRole("button", { name: /to your phone/ })).toBeHidden();
   await expect(bar.getByRole("button", { name: "Upload photos" })).toContainText("Upload photos");
+});
+
+// 1.8w (owner decision A, 27 Dec): the device decides, not the window width.
+test.describe("Android", () => {
+  test.use(ANDROID);
+
+  test("plain downloads, never the share sheet, and never \"Saved\"", async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.canShare = () => true;
+      navigator.share = async () => { throw new Error("should not be called"); };
+    });
+    const { eventId } = await setup(page, 2);
+    await page.goto(`/events/${eventId}`);
+    const got: string[] = [];
+    page.on("download", (d) => got.push(d.suggestedFilename()));
+    const bar = page.getByTestId("event-actions");
+    await expect(bar.getByRole("button", { name: /Download all/ })).toBeHidden();
+    await bar.getByRole("button", { name: "Download 2 photos" }).click();
+    await expect(bar.getByRole("button", { name: "Download started" })).toBeVisible({ timeout: 10_000 });
+    await expect(bar.getByRole("status")).toHaveText("Download started: 2 photos.");
+    await expect(bar.getByText(/Saved/)).toHaveCount(0);
+    await expect.poll(() => got.length).toBe(2);
+    // Select mode and the viewer download too.
+    await page.reload();
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    const sel = page.getByTestId("selection-bar");
+    await expect(sel.getByRole("button", { name: "Tick photos to download them" })).toBeDisabled();
+    await page.getByRole("img", { name: /^night-1\.jpg/ }).click();
+    await expect(sel.getByRole("button", { name: "Download 1 photo" })).toBeVisible();
+    await sel.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("img", { name: /^night-2\.jpg/ }).click();
+    await expect(page.getByRole("dialog").getByRole("button", { name: "Download photo" })).toBeVisible();
+  });
+});
+
+test("a narrow laptop window still gets the computer download, not Save to phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { eventId } = await setup(page, 2);
+  await page.goto(`/events/${eventId}`);
+  const bar = page.getByTestId("event-actions");
+  await expect(bar.getByRole("button", { name: "Download all 2 photos" })).toBeVisible();
+  await expect(bar.getByRole("button", { name: /to your phone/ })).toBeHidden();
+  await page.getByRole("img", { name: /^night-1\.jpg/ }).click();
+  await expect(page.getByRole("dialog").getByRole("link", { name: "Download original" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Save to phone" })).toBeHidden();
+});
+
+test.describe("an iPad held sideways (its Safari reports a Mac)", () => {
+  test.use({ viewport: { width: 1180, height: 820 }, hasTouch: true,
+    userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15" });
+
+  test("gets Save to phone, not the zip", async ({ page }) => {
+    // A real iPad reports 5 touch points; Chromium's touch emulation leaves it at 0.
+    await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "maxTouchPoints", { get: () => 5 }));
+    await stubShare(page);
+    const { eventId } = await setup(page, 2);
+    await page.goto(`/events/${eventId}`);
+    const bar = page.getByTestId("event-actions");
+    await expect(bar.getByRole("button", { name: /Download all/ })).toBeHidden();
+    await bar.getByRole("button", { name: "Save 2 photos to your phone" }).click();
+    await expect(bar.getByRole("button", { name: "Saved all 2 · save again" })).toBeVisible({ timeout: 10_000 });
+    expect((await shares(page)).map((x) => x.n)).toEqual([2]);
+  });
 });

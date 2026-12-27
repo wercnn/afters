@@ -7,7 +7,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
+import { IPHONE, finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -351,11 +351,12 @@ test("a zip made before newer photos says how many are missing, and Make a new z
   }
 });
 
-test("phone action bar: no button text wraps in any zip state", async ({ page }) => {
+test("phone action bar: no button text wraps in any zip state", async ({ browser }) => {
   test.setTimeout(180_000);
   const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
   await admin.storage.createBucket(process.env.S3_BUCKET!);
-  await page.setViewportSize({ width: 390, height: 844 });
+  // An iPhone, not a desktop Chrome at phone width (1.8w: saving follows the device).
+  const page = await (await browser.newContext(IPHONE)).newPage();
   const eventId = await newZipEvent(page, "phone");
   const s3 = new S3Client({
     endpoint: process.env.S3_ENDPOINT!, region: process.env.S3_REGION || "auto", forcePathStyle: true,

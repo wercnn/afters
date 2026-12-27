@@ -4,7 +4,7 @@
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
-import { finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
+import { IPHONE, finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -219,7 +219,7 @@ test("one download button: Everyone, one person, Select, and every zip state sho
   }
 });
 
-test("one download button: over 500 photos for a person says to use Select on a computer; a phone saves them in batches", async ({ page }) => {
+test("one download button: over 500 photos for a person says to use Select on a computer; a phone saves them in batches", async ({ page, browser }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1280, height: 800 });
   const name = `Kit${Math.random().toString(36).slice(2, 6)}`;
@@ -228,12 +228,15 @@ test("one download button: over 500 photos for a person says to use Select on a 
     await page.goto(`/events/${eventId}?by=${SAM}`);
     const big = page.getByTestId("event-actions").getByRole("button", { name: "Too many to zip at once (500 max). Use Select." });
     await expect(big).toBeDisabled();
-    // A phone has no zip and no cap (1.6lb): the album holds up at 390 px, without sideways scroll.
-    await page.setViewportSize({ width: 390, height: 844 });
-    const save = page.getByTestId("event-actions").getByRole("button", { name: "Save Sam’s 501 photos" });
+    // A phone has no zip and no cap (1.6lb): the album holds up at 390 px, without sideways scroll. The same signed-in
+    // user on an iPhone (1.8w: the device decides, so a phone test needs a phone's identity).
+    const phone = await (await browser.newContext({ ...IPHONE, storageState: await page.context().storageState() })).newPage();
+    await phone.goto(`/events/${eventId}?by=${SAM}`);
+    const save = phone.getByTestId("event-actions").getByRole("button", { name: "Save Sam’s 501 photos" });
     await expect(save).toBeVisible();
     expect((await save.boundingBox())!.width).toBeLessThanOrEqual(362);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    expect(await phone.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await phone.context().close();
   } finally {
     await cleanup(db, eventId, groupId);
   }

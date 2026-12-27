@@ -2,7 +2,7 @@
 // are all duplicates gets a line instead of a blank album.
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
-import { finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
+import { IPHONE, finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -45,8 +45,9 @@ test("a signed-out reload of an event with ?by= keeps the filter through sign-in
   await expect(page.getByRole("group", { name: "Photos by" }).getByRole("link", { name: new RegExp(`^${LONG}`) })).toHaveAttribute("aria-current", "true");
 });
 
-test("a long name with no spaces never scrolls the page sideways at 390 px", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("a long name with no spaces never scrolls the page sideways at 390 px", async ({ browser }) => {
+  // An iPhone, not a desktop Chrome at phone width (1.8w: saving follows the device).
+  const page = await (await browser.newContext(IPHONE)).newPage();
   const { eventId, longId } = await setup(page);
   for (const path of [`/events/${eventId}`, `/events/${eventId}?by=${longId}`]) {
     await page.goto(path);
