@@ -2,6 +2,7 @@
 // "Delete event" for group owners (task 1.6j). Opens in place: it names how many photos go and needs the event
 // name typed. The button stays disabled until it matches; the server checks the name again.
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/components/button";
 import { SubmitButton } from "@/components/submit-button";
 import { namesMatch } from "@/lib/event-delete";
 
@@ -24,10 +25,9 @@ export function DeleteEvent({ title, photoCount, action }: {
 
   if (!open) {
     return (
-      <button ref={opener} type="button" onClick={() => setOpen(true)}
-        className="min-h-11 self-start font-semibold text-pen underline underline-offset-4">
+      <Button kind="danger" ref={opener} onClick={() => setOpen(true)} className="self-start">
         Delete event
-      </button>
+      </Button>
     );
   }
   return (
@@ -42,8 +42,8 @@ export function DeleteEvent({ title, photoCount, action }: {
           autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={200}
           className="h-12 w-full border-2 border-ink bg-white px-3 text-[17px]" />
         <div className="flex flex-wrap gap-2">
-          <SubmitButton disabled={!namesMatch(typed, title)} className="btn btn-primary">Delete event</SubmitButton>
-          <button type="button" onClick={close} className="btn btn-secondary">Keep it</button>
+          <SubmitButton kind="main" disabled={!namesMatch(typed, title)}>Delete event</SubmitButton>
+          <Button kind="secondary" onClick={close}>Keep it</Button>
         </div>
       </form>
     </section>

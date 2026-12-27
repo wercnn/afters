@@ -78,7 +78,7 @@ async function Group({ params, searchParams }: {
         <input name="date" type="date" required className={`${FIELD} aria-invalid:border-red-text`} defaultValue={keptDate && /^\d{4}-\d{2}-\d{2}$/.test(keptDate) ? keptDate : undefined}
           aria-invalid={error === "date" || undefined} aria-describedby={error === "date" ? "new-event-error" : undefined} />
       </label>
-      <SubmitButton className="btn btn-primary w-full">Create event</SubmitButton>
+      <SubmitButton kind="main" className="w-full">Create event</SubmitButton>
     </form>
   );
 

@@ -4,7 +4,7 @@
 // `?by=…`, so the filter lives in the address and works without JavaScript; with it, a tap switches at once (1.8qa,
 // use-filter.ts). Someone who marked "I was there" but has
 // no photos here gets a dashed square that does nothing. The attendance control ends the row.
-import Link from "next/link";
+import { Button, ButtonLink } from "@/components/button";
 import { SubmitButton } from "@/components/submit-button";
 import { byParam, eventPath } from "@/lib/selection";
 import { showFilter, useFilter } from "./use-filter";
@@ -30,35 +30,35 @@ export function PeopleFilter({ eventId, people, counts, total, currentUserId, up
   return (
     <div role="group" aria-label="Photos by" className="flex flex-wrap items-center gap-2">
       <span aria-hidden className="text-ink-2">Photos by</span>
-      <Link href={eventPath(eventId, null)} onClick={(e) => showFilter(e, eventId, null)} aria-current={filterId === null ? "true" : undefined}
+      <ButtonLink kind="bare" href={eventPath(eventId, null)} onClick={(e) => showFilter(e, eventId, null)} aria-current={filterId === null ? "true" : undefined}
         aria-label={`Everyone, ${plural(total)}`} className={item(filterId === null)}>
         <span aria-hidden>Everyone</span><span aria-hidden className={count(filterId === null)}>{total}</span>
-      </Link>
+      </ButtonLink>
       {ordered.map((person) => {
         const n = counts[person.id] ?? 0;
         const you = person.id === currentUserId;
         const full = `${person.name}${you ? " (you)" : ""}`;
         if (n === 0) {
           return (
-            <button key={person.id} type="button" aria-disabled="true" title={`${person.name} was there, no photos`}
+            <Button kind="bare" key={person.id} aria-disabled="true" title={`${person.name} was there, no photos`}
               aria-label={`${person.name} was there, no photos`}
               className={`${square} cursor-default border-dashed bg-table text-ink-2`}>
               <span aria-hidden>{initials(person.name)}</span><span aria-hidden className="font-medium">0</span>
-            </button>
+            </Button>
           );
         }
         const current = filterId === person.id;
         return (
-          <Link key={person.id} href={eventPath(eventId, byParam(person.id, currentUserId))} title={full}
+          <ButtonLink kind="bare" key={person.id} href={eventPath(eventId, byParam(person.id, currentUserId))} title={full}
             onClick={(e) => showFilter(e, eventId, byParam(person.id, currentUserId))}
             aria-current={current ? "true" : undefined} aria-label={`${full}, ${plural(n)}`} className={item(current)}>
             <span aria-hidden>{initials(person.name)}</span><span aria-hidden className={count(current)}>{n}</span>
-          </Link>
+          </ButtonLink>
         );
       })}
       {offerAttendance && (
         <form action={setAttendance}>
-          <SubmitButton className="min-h-11 text-ink-2 underline-offset-4 hover:underline">
+          <SubmitButton kind="subtle">
             {marked ? "I wasn't there" : "+ I was there too"}
           </SubmitButton>
         </form>

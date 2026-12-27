@@ -8,7 +8,7 @@
 // (zip) (or, when newer photos aren't in it, a note and Make a new zip as the main button), or the failure line.
 // The 3 s refresh while preparing lives in Grid.
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import Link from "next/link";
+import { Button, ButtonLink, buttonClass } from "@/components/button";
 import { EVENT_ACTIONS_BAR } from "@/lib/layout";
 import { SELECTION_MAX, byParam, eventPath, type SelectionState } from "@/lib/selection";
 import { useFilter } from "./use-filter";
@@ -36,8 +36,8 @@ const grow = "flex-1 whitespace-nowrap max-lg:px-3 lg:flex-none";
 const uploadSquare = "max-lg:size-12 max-lg:flex-none max-lg:!px-0";
 // A person's name or a long sentence may wrap on a phone.
 const growWrap = "flex-[1.5] max-lg:px-2 lg:flex-none";
-// A quiet text link on its own row on a phone (a 44 px tap target), inline from 1024 px.
-const quiet = "basis-full min-h-11 text-center text-base underline underline-offset-4 lg:basis-auto";
+// Layout of the `barLink` kind: its own row on a phone (a 44 px tap target), inline from 1024 px.
+const barLinkRow = "basis-full lg:basis-auto";
 
 // "Made 14:05 · original photos", in the viewer's own time zone. The time is empty on the server and while hydrating,
 // so both renders agree; the real time follows at once.
@@ -53,16 +53,16 @@ function SelectionDownload({ selection, eventId, backHref }: { selection: Select
     return (
       <>
         <p role="status" className={noteLine}>You can leave this page.</p>
-        <button type="button" disabled className={`btn btn-secondary ${grow} disabled:opacity-50`}><Spinner />Zipping {n}…</button>
+        <Button kind="secondary" disabled className={grow}><Spinner />Zipping {n}…</Button>
       </>
     );
   }
   if (selection.state === "ready") {
     return (
       <>
-        <a href={`/api/events/${eventId}/zip?job=${selection.jobId}`} className={`btn btn-secondary ${grow}`}><DownloadIcon />Save {n} (zip)</a>
+        <a href={`/api/events/${eventId}/zip?job=${selection.jobId}`} className={buttonClass("secondary", grow)}><DownloadIcon />Save {n} (zip)</a>
         <MadeNote at={selection.at} />
-        <Link href={backHref} className={quiet}>Choose again</Link>
+        <ButtonLink kind="barLink" href={backHref} className={barLinkRow}>Choose again</ButtonLink>
       </>
     );
   }
@@ -71,7 +71,7 @@ function SelectionDownload({ selection, eventId, backHref }: { selection: Select
   return (
     <>
       <p role={selection.state === "failed" ? "alert" : "status"} className={`${noteLine} ${selection.state === "failed" ? "text-red-text" : ""}`}>{text}</p>
-      <Link href={backHref} className={`btn btn-secondary ${grow}`}>Choose again</Link>
+      <ButtonLink kind="secondary" href={backHref} className={grow}>Choose again</ButtonLink>
     </>
   );
 }
@@ -80,12 +80,12 @@ function SelectionDownload({ selection, eventId, backHref }: { selection: Select
 function PersonDownload({ filter, requestSelectionZip }: { filter: { name: string | null; ids: string[] }; requestSelectionZip: (form: FormData) => Promise<void> }) {
   if (filter.ids.length === 0) return <p className={`${note} order-first text-ink-2 lg:order-none lg:text-base`}>Nothing to download yet</p>;
   if (filter.ids.length > SELECTION_MAX) {
-    return <button type="button" disabled className={`btn btn-secondary ${growWrap} disabled:opacity-50`}>Too many to zip at once ({SELECTION_MAX} max). Use Select.</button>;
+    return <Button kind="secondary" disabled className={growWrap}>Too many to zip at once ({SELECTION_MAX} max). Use Select.</Button>;
   }
   return (
     <form action={requestSelectionZip} className="contents">
       {filter.ids.map((id) => <input key={id} type="hidden" name="photo" value={id} />)}
-      <SubmitButton className={`btn btn-secondary min-w-0 ${growWrap}`}>
+      <SubmitButton kind="secondary" className={`min-w-0 ${growWrap}`}>
         <DownloadIcon />
         {/* A long name is cut with an ellipsis; the button's accessible name keeps all of it. */}
         <span className="min-w-0 truncate">Download {filter.name === null ? "your" : `${filter.name}’s`} {plural(filter.ids.length)}</span>
@@ -132,10 +132,10 @@ export function EventActions({ zip, hasReady, readyCount, eventId, requestZip, a
   return (
     <div data-testid="event-actions" ref={barRef}
       className={EVENT_ACTIONS_BAR}>
-      <button type="button" className={`btn ${stale && !filter && !selection ? "btn-secondary" : "btn-primary"} ${grow} ${uploadSquare}`}
+      <Button kind={stale && !filter && !selection ? "secondary" : "main"} className={`${grow} ${uploadSquare}`}
         aria-label="Upload photos" onClick={() => document.getElementById("photo-input")?.click()}>
         <span className="lg:hidden"><PlusIcon /></span><span className="contents max-lg:hidden"><UploadIcon />Upload photos</span>
-      </button>
+      </Button>
       {/* Phone or computer is the device's call, not the width's (1.8w): a computer gets the zip at any width. */}
       <ByDevice phone={<SaveToPhone key={filterId ?? "all"} eventId={eventId} photos={toSave} label={saveLabel} downloadLabel={downloadLabel} />} computer={<>
       {selection ? (
@@ -147,40 +147,40 @@ export function EventActions({ zip, hasReady, readyCount, eventId, requestZip, a
       ) : zip.state === "preparing" ? (
         <>
           <p role="status" className={`${note} order-first text-ink-2 lg:order-none`}>You can leave this page.</p>
-          <button type="button" disabled className={`btn btn-secondary ${grow} disabled:opacity-50`}><Spinner />Zipping {all}…</button>
+          <Button kind="secondary" disabled className={grow}><Spinner />Zipping {all}…</Button>
         </>
       ) : zip.state === "updating" ? (
         <>
           <p role="status" className={`${note} order-first text-ink-2 lg:order-none`}>Updating the zip after a photo was removed…</p>
-          <button type="button" disabled className={`btn btn-secondary ${grow} disabled:opacity-50`}><Spinner />Zipping {all}…</button>
+          <Button kind="secondary" disabled className={grow}><Spinner />Zipping {all}…</Button>
         </>
       ) : zip.state === "stuck" ? (
         <>
           <p role="status" className={noteLine}>Taking a while. Your photos are fine.</p>
-          <form action={requestZip} className="contents"><SubmitButton className={`btn btn-secondary ${grow}`}>Try again</SubmitButton></form>
+          <form action={requestZip} className="contents"><SubmitButton kind="secondary" className={grow}>Try again</SubmitButton></form>
         </>
       ) : zip.state === "ready" && zip.newer > 0 ? (
         <>
           <p role="status" className={noteLine}>
             This zip is missing {zip.newer} newer {zip.newer === 1 ? "photo" : "photos"}.
           </p>
-          <form action={requestZip} className="contents"><SubmitButton className={`btn btn-primary ${grow}`}>Make a new zip</SubmitButton></form>
-          <a href={`/api/events/${eventId}/zip`} className={quiet}>Save {inZip} (zip)</a>
+          <form action={requestZip} className="contents"><SubmitButton kind="main" className={grow}>Make a new zip</SubmitButton></form>
+          <a href={`/api/events/${eventId}/zip`} className={buttonClass("barLink", barLinkRow)}>Save {inZip} (zip)</a>
         </>
       ) : zip.state === "ready" ? (
         <>
-          <a href={`/api/events/${eventId}/zip`} className={`btn btn-secondary ${grow}`}><DownloadIcon />Save {inZip} (zip)</a>
+          <a href={`/api/events/${eventId}/zip`} className={buttonClass("secondary", grow)}><DownloadIcon />Save {inZip} (zip)</a>
           <MadeNote at={zip.at} />
-          <form action={requestZip} className="contents"><SubmitButton className={quiet}>Make a new zip</SubmitButton></form>
+          <form action={requestZip} className="contents"><SubmitButton kind="barLink" className={barLinkRow}>Make a new zip</SubmitButton></form>
         </>
       ) : zip.state === "failed" ? (
         <>
           <p role="alert" className={`${noteLine.replace("text-ink-2", "text-red-text")}`}>The zip didn’t finish. Your photos are fine.</p>
-          <form action={requestZip} className="contents"><SubmitButton className={`btn btn-secondary ${grow}`}>Try again</SubmitButton></form>
+          <form action={requestZip} className="contents"><SubmitButton kind="secondary" className={grow}>Try again</SubmitButton></form>
         </>
       ) : (
         <form action={requestZip} className="contents">
-          <SubmitButton className={`btn btn-secondary ${grow}`}><DownloadIcon />Download all {all}</SubmitButton>
+          <SubmitButton kind="secondary" className={grow}><DownloadIcon />Download all {all}</SubmitButton>
         </form>
       )}
       </>} />
