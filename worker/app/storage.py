@@ -1,6 +1,7 @@
 """The only module that talks to object storage (S3 API: local Supabase or Cloudflare R2)."""
 import boto3
 from botocore.client import Config
+from botocore.exceptions import ClientError
 
 from app.config import env
 
@@ -39,6 +40,16 @@ def put_bytes(key: str, data: bytes, content_type: str = "application/octet-stre
 
 def get_bytes(key: str) -> bytes:
     return client().get_object(Bucket=bucket(), Key=key)["Body"].read()
+
+
+def exists(key: str) -> bool:
+    try:
+        client().head_object(Bucket=bucket(), Key=key)
+    except ClientError as e:
+        if e.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
+            return False
+        raise
+    return True
 
 
 def delete(key: str) -> None:

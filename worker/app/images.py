@@ -14,6 +14,7 @@ pillow_heif.register_heif_opener()  # lets Pillow open HEIC/HEIF (iPhone photos)
 
 THUMB_MAX_SIDE = 1000
 THUMB_QUALITY = 80
+GRID_MAX_SIDE = 400  # the event grid shows ~120 px squares; the 1000 px thumbnail stays for the viewer
 BLUR_MAX_SIDE = 1000  # blur is measured at a fixed scale so big and small photos compare fairly
 NEAR_DUPLICATE_MAX_DISTANCE = 6  # pHash Hamming distance (of 64 bits) at or below which photos are near-duplicates
 
@@ -33,6 +34,7 @@ class Processed:
     width: int  # after EXIF rotation, i.e. as people see it
     height: int
     thumb_webp: bytes
+    grid_webp: bytes
     taken_at_local: datetime | None  # camera wall-clock time, no zone
     taken_at_offset: int | None  # minutes east of UTC, if the camera recorded it
     phash: str  # 16 hex chars
@@ -61,12 +63,20 @@ def upright_rgb(img: Image.Image) -> Image.Image:
     return img.convert("RGB")
 
 
-def thumbnail_webp(img: Image.Image) -> bytes:
-    thumb = img.copy()
-    thumb.thumbnail((THUMB_MAX_SIDE, THUMB_MAX_SIDE), Image.Resampling.LANCZOS)
+def resized_webp(img: Image.Image, max_side: int) -> bytes:
+    small = img.copy()
+    small.thumbnail((max_side, max_side), Image.Resampling.LANCZOS)
     out = io.BytesIO()
-    thumb.save(out, format="WEBP", quality=THUMB_QUALITY, method=4)
+    small.save(out, format="WEBP", quality=THUMB_QUALITY, method=4)
     return out.getvalue()
+
+
+def thumbnail_webp(img: Image.Image) -> bytes:
+    return resized_webp(img, THUMB_MAX_SIDE)
+
+
+def grid_webp(img: Image.Image) -> bytes:
+    return resized_webp(img, GRID_MAX_SIDE)
 
 
 def _parse_offset(value: object) -> int | None:
@@ -151,6 +161,7 @@ def process(data: bytes) -> Processed:
         width=img.width,
         height=img.height,
         thumb_webp=thumbnail_webp(img),
+        grid_webp=grid_webp(img),
         taken_at_local=when,
         taken_at_offset=offset,
         phash=phash(img),

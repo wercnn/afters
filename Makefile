@@ -62,12 +62,20 @@ eval:
 s3-check:
 	cd worker && uv run python -m app.s3_smoke
 
+# Make the 400 px grid thumbnails for older photos (task 1.8qb). Safe to rerun. ARGS="--dry-run --event <uuid>"
+backfill-grid:
+	cd worker && uv run python -m app.backfill_grid $(ARGS)
+
 # ---- Production (task 1.8). Values come from .env.production and are never printed. ----
 PROD = cd worker && uv run python ../scripts/with_prod_env.py --
 
 # Apply supabase/migrations to the hosted database (no seed data).
 deploy-db:
 	$(PROD) supabase db push --remote={DATABASE_URL} --yes
+
+# Same, against production. Needs the owner's OK first. Try ARGS=--dry-run before the real run.
+backfill-grid-prod:
+	$(PROD) uv run --directory worker python -m app.backfill_grid $(ARGS)
 
 # Allow browser uploads to R2 from PUBLIC_APP_URL. Prints the JSON to paste in Cloudflare if refused.
 r2-cors:
