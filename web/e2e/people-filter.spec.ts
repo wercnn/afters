@@ -219,16 +219,20 @@ test("one download button: Everyone, one person, Select, and every zip state sho
   }
 });
 
-test("one download button: over 500 photos for a person says to use Select; a person's album holds up on a phone", async ({ page }) => {
+test("one download button: over 500 photos for a person says to use Select on a computer; a phone saves them in batches", async ({ page }) => {
   test.setTimeout(180_000);
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1280, height: 800 });
   const name = `Kit${Math.random().toString(36).slice(2, 6)}`;
   const { db, eventId, groupId } = await setup(page, name, { alex: 1, sam: 501 });
   try {
     await page.goto(`/events/${eventId}?by=${SAM}`);
     const big = page.getByTestId("event-actions").getByRole("button", { name: "Too many to zip at once (500 max). Use Select." });
     await expect(big).toBeDisabled();
-    expect((await big.boundingBox())!.width).toBeLessThanOrEqual(362);
+    // A phone has no zip and no cap (1.6lb): the album holds up at 390 px, without sideways scroll.
+    await page.setViewportSize({ width: 390, height: 844 });
+    const save = page.getByTestId("event-actions").getByRole("button", { name: "Save Sam’s 501 photos" });
+    await expect(save).toBeVisible();
+    expect((await save.boundingBox())!.width).toBeLessThanOrEqual(362);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   } finally {
     await cleanup(db, eventId, groupId);

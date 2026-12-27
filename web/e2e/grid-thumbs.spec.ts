@@ -16,6 +16,8 @@ const exists = (key: string) => s3().send(new HeadObjectCommand({ Bucket: proces
 
 test("the grid uses the small thumbnail, falls back to the big one, and a delete removes both", async ({ page }) => {
   const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  // A fresh stack (CI) has no bucket until something creates it; this test mustn't depend on another having run first.
+  await db.storage.createBucket(process.env.S3_BUCKET!);
   const g = await makeGroup(db, `Grid ${Date.now()}`, [["Grid night", "2026-12-22", []]]);
   const eventId = g.eventIds[0];
   const email = `e2e-grid-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.com`;

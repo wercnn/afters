@@ -277,7 +277,7 @@ async function Event({ params, searchParams }: {
     supabase.from("photos").select("uploader_id, profiles(display_name)").eq("event_id", id),
     supabase
       .from("photos")
-      .select("id, status, thumb_key, original_filename, width, height, created_at, taken_at_local, uploader_id, profiles(display_name)")
+      .select("id, status, thumb_key, original_filename, mime_type, bytes, width, height, created_at, taken_at_local, uploader_id, profiles(display_name)")
       .eq("event_id", id)
       .neq("status", "duplicate")
       .order("created_at", { ascending: false }),
@@ -316,6 +316,8 @@ async function Event({ params, searchParams }: {
     id: p.id,
     status: p.status,
     name: p.original_filename,
+    bytes: (p.bytes as number | null) ?? null,
+    mime: (p.mime_type as string | null) ?? null,
     createdAt: p.created_at,
     takenAt: p.taken_at_local,
     processingSince: since.get(p.id) ?? null,
@@ -366,6 +368,7 @@ async function Event({ params, searchParams }: {
           </div>
           <EventActions zip={zip} hasReady={hasReady} readyCount={readyCount} eventId={id} requestZip={requestZip.bind(null, id)}
             albums={albums} userId={user.id} uploaderIds={uploaderIds}
+            phonePhotos={photos.filter((p) => p.status === "ready" && p.thumbUrl).map((p) => ({ id: p.id, name: p.name, bytes: p.bytes ?? null, mime: p.mime ?? null }))}
             selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id)} />
         </div>
       </header>
@@ -398,7 +401,7 @@ async function Event({ params, searchParams }: {
       )}
       <Uploader eventId={id} title={event.title} />
       {/* A new selection job remounts the grid, which leaves Select mode and clears the ticks (a different filter does too, in Grid). */}
-      <Grid key={selection?.jobId ?? "none"} photos={photos} uploaderIds={uploaderIds} names={names} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
+      <Grid key={selection?.jobId ?? "none"} eventId={id} photos={photos} uploaderIds={uploaderIds} names={names} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
         selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id)}
         currentUserId={user.id} isOwner={isOwner} deletePhoto={deletePhoto.bind(null, id)} />
       {/* Every photo row counts here, duplicates and failed ones included: all of them are deleted. */}

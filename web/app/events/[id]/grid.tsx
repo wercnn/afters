@@ -10,9 +10,10 @@ import { SubmitButton } from "@/components/submit-button";
 import { SELECT_ROW } from "@/lib/layout";
 import { SELECTION_MAX, byParam, toggleId, type SelectionState } from "@/lib/selection";
 import { useFilter } from "./use-filter";
+import { SaveToPhone } from "./save-to-phone";
 export { SubmitButton };
 
-export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; gridUrl?: string | null; createdAt: string; processingSince: string | null; uploaderId: string; uploaderName: string; takenAt: string | null };
+export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; gridUrl?: string | null; bytes?: number | null; mime?: string | null; createdAt: string; processingSince: string | null; uploaderId: string; uploaderName: string; takenAt: string | null };
 
 export type ZipState = { state: "none" | "preparing" | "updating" | "stuck" | "failed" } | { state: "ready"; at: string; newer: number };
 
@@ -52,7 +53,7 @@ const Tick = () => (
 const plural = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
 
 type GridProps = {
-  photos: GridPhoto[]; groupName: string; eventTitle: string; retry: (photoId: string) => Promise<void>;
+  eventId: string; photos: GridPhoto[]; groupName: string; eventTitle: string; retry: (photoId: string) => Promise<void>;
   zip: ZipState;
   currentUserId: string; isOwner: boolean; deletePhoto: (photoId: string) => Promise<void>;
   selection: SelectionState | null;
@@ -69,7 +70,7 @@ export function Grid({ uploaderIds, names, requestSelectionZip, ...props }: Grid
     requestSelectionZip={(form) => requestSelectionZip(by, form)} />;
 }
 
-function FilteredGrid({ photos, filterId, filterName, groupName, eventTitle, retry, zip, currentUserId, isOwner, deletePhoto, selection, requestSelectionZip }: GridProps & {
+function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventTitle, retry, zip, currentUserId, isOwner, deletePhoto, selection, requestSelectionZip }: GridProps & {
   filterId: string | null; filterName?: string; requestSelectionZip: (form: FormData) => Promise<void>;
 }) {
   const router = useRouter();
@@ -200,7 +201,14 @@ function FilteredGrid({ photos, filterId, filterName, groupName, eventTitle, ret
             <p role="status" className="basis-full text-center text-sm lg:basis-auto lg:text-base">
               {chosen.length === 0 ? "Tap photos to select them" : `${chosen.length} selected${chosen.length >= SELECTION_MAX ? ` (${SELECTION_MAX} at most)` : ""}`}
             </p>
-            <form action={requestSelectionZip} className="flex flex-1 gap-2 lg:flex-none">
+            {/* Phone: the ticked photos go to the share sheet (1.6lb); from 1024 px a selection zip, as before. */}
+            {chosen.length > 0 && (
+              <div className="flex min-w-0 flex-1 flex-wrap gap-2 lg:hidden">
+                <SaveToPhone key="selection" eventId={eventId} label={`Save ${chosen.length} to your phone`}
+                  photos={viewable.filter((p) => chosen.includes(p.id)).map((p) => ({ id: p.id, name: p.name, bytes: p.bytes ?? null, mime: p.mime ?? null }))} />
+              </div>
+            )}
+            <form action={requestSelectionZip} className="flex flex-1 gap-2 max-lg:hidden lg:flex-none">
               {chosen.map((id) => <input key={id} type="hidden" name="photo" value={id} />)}
               {chosen.length > 0 && (
                 <SubmitButton className="btn btn-primary flex-1 whitespace-nowrap lg:flex-none">Download {plural(chosen.length)}</SubmitButton>

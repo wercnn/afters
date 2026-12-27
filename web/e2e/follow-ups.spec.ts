@@ -57,7 +57,7 @@ test("a long name with no spaces never scrolls the page sideways at 390 px", asy
     const row = (await page.getByRole("group", { name: "Photos by" }).boundingBox())!;
     expect(row.x + row.width, path).toBeLessThanOrEqual(390);
     if (path.includes("by=")) {
-      const button = page.getByRole("button", { name: new RegExp(`^Download ${LONG}’s 1 photo$`) });
+      const button = page.getByRole("button", { name: new RegExp(`^Save ${LONG}’s 1 photo$`) });
       await expect(button).toBeVisible();
       const box = (await button.boundingBox())!;
       expect(box.x + box.width, path).toBeLessThanOrEqual(390);

@@ -1,5 +1,5 @@
-// Owner pick A (27 Dec): on a phone, Upload has the first row of the bottom bar and the download button the next,
-// whatever is selected. Before, "Download your 1 photo" fit beside Upload and the buttons jumped on a filter tap.
+// The phone's bottom bar stays put when a name is tapped (owner, 27 Dec). Since 1.6lb it is one row: a square "+" for
+// Upload and the wide Save to phone button, the same boxes on Everyone and on one person.
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 import { finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
@@ -7,7 +7,7 @@ import { finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers
 test.beforeAll(waitForCodeTemplate);
 test.use({ viewport: { width: 390, height: 844 } });
 
-test("the phone's Upload and download buttons stay put when a name is tapped", async ({ page }) => {
+test("the phone's Upload and Save buttons stay put when a name is tapped", async ({ page }) => {
   const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
   const g = await makeGroup(db, `Bar ${Date.now()}`, [["Bar night", "2026-12-22", []]]);
   const eventId = g.eventIds[0];
@@ -22,21 +22,21 @@ test("the phone's Upload and download buttons stay put when a name is tapped", a
   await page.waitForURL(/\/(groups|events)\/[0-9a-f-]{36}$/);
 
   const bar = page.getByTestId("event-actions");
-  const boxes = async (download: RegExp) => {
+  const boxes = async (save: RegExp) => {
     const up = (await bar.getByRole("button", { name: "Upload photos" }).boundingBox())!;
-    const down = (await bar.getByRole("button", { name: download }).boundingBox())!;
+    const down = (await bar.getByRole("button", { name: save }).boundingBox())!;
     return { up, down };
   };
   await page.goto(`/events/${eventId}`);
-  const all = await boxes(/^Download all 2 photos$/);
+  const all = await boxes(/^Save 2 photos to your phone$/);
   await page.getByRole("group", { name: "Photos by" }).getByRole("link", { name: /^Mo/ }).click();
   await expect(page).toHaveURL(/by=/);
-  const mine = await boxes(/^Download Mo’s 2 photos$/); // short enough to have fit beside Upload before
+  const mine = await boxes(/^Save Mo’s 2 photos$/);
   for (const b of [all, mine]) {
-    expect(b.down.y).toBeGreaterThan(b.up.y + b.up.height - 1); // download on its own row, below Upload
-    expect(Math.round(b.up.width)).toBe(Math.round(b.down.width)); // both full width
+    expect(Math.abs(b.down.y - b.up.y)).toBeLessThan(2); // one row
+    expect(Math.round(b.up.width)).toBe(Math.round(b.up.height)); // a square "+"
+    expect(b.down.x).toBeGreaterThan(b.up.x + b.up.width); // Save beside it
   }
   expect(mine.up).toEqual(all.up);
   expect(mine.down).toEqual(all.down);
-  await expect(bar.getByRole("button", { name: /^Download Mo’s/ }).locator("svg")).toHaveCount(1); // the icon shows on a phone now
 });

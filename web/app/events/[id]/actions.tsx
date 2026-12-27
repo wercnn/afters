@@ -12,9 +12,11 @@ import Link from "next/link";
 import { EVENT_ACTIONS_BAR } from "@/lib/layout";
 import { SELECTION_MAX, byParam, eventPath, type SelectionState } from "@/lib/selection";
 import { useFilter } from "./use-filter";
+import { SaveToPhone, type SavePhoto } from "./save-to-phone";
 import { SubmitButton, type ZipState } from "./grid";
 
 const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, "aria-hidden": true } as const;
+const PlusIcon = () => <svg {...icon} width={24} height={24} strokeWidth={2.4}><path d="M12 5v14M5 12h14" /></svg>;
 const UploadIcon = () => <svg {...icon}><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>;
 const DownloadIcon = () => <svg {...icon}><path d="M12 4v12M7 11l5 5 5-5M4 20h16" /></svg>;
 
@@ -29,7 +31,8 @@ const noteLine = `${note} order-first text-ink-2 lg:order-none lg:text-left`;
 // Phone: one line per button, so labels never wrap. Upload always has the whole first row and the download button the
 // next, whatever is selected (owner pick A, 27 Dec: before, a short label squeezed in beside Upload and the buttons jumped).
 const grow = "flex-1 whitespace-nowrap max-lg:px-3 lg:flex-none";
-const uploadRow = "max-lg:basis-full";
+// On a phone (1.6lb, owner pick 1): one row, a square "+" for Upload beside the wide Save to phone button.
+const uploadSquare = "max-lg:size-12 max-lg:flex-none max-lg:!px-0";
 // A person's name or a long sentence may wrap on a phone.
 const growWrap = "flex-[1.5] max-lg:px-2 lg:flex-none";
 // A quiet text link on its own row on a phone (a 44 px tap target), inline from 1024 px.
@@ -93,9 +96,9 @@ function PersonDownload({ filter, requestSelectionZip }: { filter: { name: strin
 // One person's album for the download button: their name (null for the viewer's own) and their ready photo ids.
 export type Album = { name: string | null; ids: string[] };
 
-export function EventActions({ zip, hasReady, readyCount, eventId, requestZip, albums, userId, uploaderIds, selection, requestSelectionZip }: {
+export function EventActions({ zip, hasReady, readyCount, eventId, requestZip, albums, userId, uploaderIds, selection, requestSelectionZip, phonePhotos }: {
   zip: ZipState; hasReady: boolean; readyCount: number; eventId: string; requestZip: () => Promise<void>;
-  albums: Record<string, Album>; userId: string; uploaderIds: string[]; selection: SelectionState | null;
+  albums: Record<string, Album>; userId: string; uploaderIds: string[]; selection: SelectionState | null; phonePhotos: SavePhoto[];
   requestSelectionZip: (by: string | null, form: FormData) => Promise<void>;
 }) {
   // The person shown comes from the address, so a "Photos by" tap updates this button at once (1.8qa).
@@ -107,6 +110,10 @@ export function EventActions({ zip, hasReady, readyCount, eventId, requestZip, a
   const stale = hasReady && zip.state === "ready" && zip.newer > 0;
   const inZip = plural(Math.max(readyCount - (zip.state === "ready" ? zip.newer : 0), 0));
   const all = plural(readyCount);
+  // Phone: Save to phone for what is shown (no zip on a phone, owner 27 Dec).
+  const shownIds = filter ? new Set(filter.ids) : null;
+  const toSave = shownIds ? phonePhotos.filter((p) => shownIds.has(p.id)) : phonePhotos;
+  const saveLabel = `Save ${filter ? `${filter.name === null ? "your" : `${filter.name}’s`} ` : ""}${plural(toSave.length)}${filter ? "" : " to your phone"}`;
   // On a phone the bar is fixed at the bottom and its height depends on its state (two button rows, sometimes a note or
   // "Choose again"). The page leaves exactly that much room below its last item (EVENT_MAIN reads --event-bar-h).
   const barRef = useRef<HTMLDivElement>(null);
@@ -123,10 +130,13 @@ export function EventActions({ zip, hasReady, readyCount, eventId, requestZip, a
   return (
     <div data-testid="event-actions" ref={barRef}
       className={EVENT_ACTIONS_BAR}>
-      <button type="button" className={`btn ${stale && !filter && !selection ? "btn-secondary" : "btn-primary"} ${grow} ${uploadRow}`}
-        onClick={() => document.getElementById("photo-input")?.click()}>
-        <UploadIcon />Upload photos
+      <button type="button" className={`btn ${stale && !filter && !selection ? "btn-secondary" : "btn-primary"} ${grow} ${uploadSquare}`}
+        aria-label="Upload photos" onClick={() => document.getElementById("photo-input")?.click()}>
+        <span className="lg:hidden"><PlusIcon /></span><span className="contents max-lg:hidden"><UploadIcon />Upload photos</span>
       </button>
+      <div className="contents lg:hidden"><SaveToPhone key={filterId ?? "all"} eventId={eventId} photos={toSave} label={saveLabel} /></div>
+      {/* From 1024 px: the zip, as before. */}
+      <div className="contents max-lg:hidden">
       {selection ? (
         <SelectionDownload selection={selection} eventId={eventId} backHref={backHref} />
       ) : filter ? (
@@ -172,6 +182,7 @@ export function EventActions({ zip, hasReady, readyCount, eventId, requestZip, a
           <SubmitButton className={`btn btn-secondary ${grow}`}><DownloadIcon />Download all {all}</SubmitButton>
         </form>
       )}
+      </div>
     </div>
   );
 }
