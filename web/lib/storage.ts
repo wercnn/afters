@@ -58,9 +58,10 @@ export function presignGet(key: string, opts: { expiresIn: number; downloadName?
   return getSignedUrl(client(), cmd, { expiresIn: opts.expiresIn, signingDate: opts.signingDate });
 }
 
-// 1.8qc: thumbnails never change once written (a new photo gets a new id), so the browser may keep one for as long as
-// its link is valid. "private": only this browser, never a shared cache; the link itself still expires (ADR-0017).
-export const THUMB_CACHE_CONTROL = `private, max-age=${THUMB_EXPIRES_SECONDS}, immutable`;
+// 1.8qc: thumbnails never change once written (a new photo gets a new id), so the browser may keep one. For one hour:
+// a link is signed at the start of the hour and lives two, so a copy fetched at any time in its hour is gone before the
+// link expires. "private": only this browser, never a shared cache (ADR-0017).
+export const THUMB_CACHE_CONTROL = `private, max-age=${HOUR_MS / 1000}, immutable`;
 
 /** Presigned GET for a thumbnail. Same URL for the whole UTC hour (ADR-0017), cached by the browser meanwhile. */
 export function presignThumb(key: string): Promise<string> {

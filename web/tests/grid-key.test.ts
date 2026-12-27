@@ -11,7 +11,7 @@ describe("gridKeyFor (1.8q)", () => {
       expect(gridKeyFor(k)).toBeNull();
     }
   });
-  it("lets only this browser cache a thumbnail, for as long as its link lives", () => {
-    expect(THUMB_CACHE_CONTROL).toBe("private, max-age=7200, immutable");
+  it("lets only this browser cache a thumbnail, and never longer than its link lives", () => {
+    expect(THUMB_CACHE_CONTROL).toBe("private, max-age=3600, immutable");
   });
 });
