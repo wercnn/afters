@@ -170,10 +170,11 @@ export function SaveToPhone({ eventId, photos, label, className = "", selection 
   const text = busy ? `Getting ${phase.of === 1 ? "photo" : "photos"}… ${phase.got} of ${phase.of}`
     : phase.k === "ready" ? (run.length === 1 ? `Tap to save ${plural(total)}` : a === b ? `Tap to save photo ${a}` : `Tap to save photos ${a}–${b}`)
     : phase.k === "failed" ? (failedSignedOut ? "Signed out · sign in again" : "Couldn’t get them · try again")
+    : selection && phase.k === "done" ? "Saved"
     : allSaved ? `Saved all ${photos.length} · save again`
     : hydrated && unsaved.length < photos.length ? `Save the other ${plural(unsaved.length)}`
     : label;
-  const done = resting && allSaved;
+  const done = resting && (allSaved || (selection && phase.k === "done"));
   return (
     <>
       {/* Read out, not shown: the button's own text says what is happening, so the bar never changes height (owner, 27 Dec). */}

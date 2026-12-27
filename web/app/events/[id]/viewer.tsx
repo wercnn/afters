@@ -6,6 +6,7 @@ import type { GridPhoto } from "./grid";
 import { SprocketRow } from "@/components/film-strip";
 import { SubmitButton } from "@/components/submit-button";
 import { useFullScreen } from "@/components/use-full-screen";
+import { SaveToPhone } from "./save-to-phone";
 
 const iconBtn = "flex size-11 items-center justify-center border border-white/40 bg-ink/70 text-white";
 const outlineBtn = "btn border-2 border-white text-white";
@@ -16,8 +17,8 @@ export function clockTime(local: string | null): string | null {
   return m ? `${m[1]}:${m[2]}` : null;
 }
 
-export function Viewer({ photos, index, eventTitle, currentUserId, isOwner, deletePhoto, onMove, onClose, opener }: {
-  photos: GridPhoto[]; index: number; eventTitle: string; currentUserId: string; isOwner: boolean;
+export function Viewer({ eventId, photos, index, eventTitle, currentUserId, isOwner, deletePhoto, onMove, onClose, opener }: {
+  eventId: string; photos: GridPhoto[]; index: number; eventTitle: string; currentUserId: string; isOwner: boolean;
   deletePhoto: (photoId: string) => Promise<void>;
   onMove: (index: number) => void; onClose: () => void;
   opener: React.RefObject<HTMLElement | null>;
@@ -104,7 +105,13 @@ export function Viewer({ photos, index, eventTitle, currentUserId, isOwner, dele
           {time && <span className="lg:hidden"> · Taken at {time}</span>}
         </p>
         <div className="flex flex-wrap gap-3">
-          <a href={`/api/photos/${photo.id}/download`} className="btn bg-white text-ink">Download original</a>
+          {/* A phone saves into Photos through the share sheet (a plain download lands in Files on an iPhone; owner,
+              27 Dec); a computer downloads the original. */}
+          <span className="contents lg:hidden">
+            <SaveToPhone key={photo.id} selection eventId={eventId} label="Save to phone" className="!flex-none !border-white !bg-white !text-ink"
+              photos={[{ id: photo.id, name: photo.name, bytes: photo.bytes ?? null, mime: photo.mime ?? null }]} />
+          </span>
+          <a href={`/api/photos/${photo.id}/download`} className="btn bg-white text-ink max-lg:hidden">Download original</a>
           {canDelete && (confirming ? (
             <>
               <form action={deletePhoto.bind(null, photo.id)}>
