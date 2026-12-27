@@ -26,10 +26,14 @@ Handlers must be safe to run twice: if `complete()` fails after a handler succee
 3. Recomputes the sha256. If it doesn't match the browser's value, the photo is marked `failed` (ADR-0014).
 4. Runs `images.process`. An unreadable or oversized file marks the photo `failed` straight away, because retrying can't fix it.
 5. Uploads the thumbnail to `events/<event_id>/thumbs/<photo_id>.webp`. If the row was deleted meanwhile, the thumbnail is deleted again.
+   Next to it goes a 400 px grid thumbnail at `events/<event_id>/grid/<photo_id>.webp` (WebP quality 80; the event grid shows ~120 px squares, the 1000 px thumbnail stays for the viewer). It has no column: the web derives its key from `thumb_key` by replacing `/thumbs/` with `/grid/`, and falls back to the 1000 px thumbnail if it is missing. A failed grid write is logged and does not fail the photo. It is deleted with the thumbnail if the row vanished, and `purge_event` removes it with the rest of the event prefix.
 6. Near-duplicates: if another `ready` photo in the event is within pHash distance 6, the new photo becomes `duplicate` with `duplicate_of` pointing at the earliest such photo. Low-detail hashes, such as flat or black frames, never match.
 7. Updates the row: thumb_key, width, height, taken_at_local, taken_at_offset, phash, blur_score, and status `ready` or `duplicate`.
 
 There is one worker, so near-duplicate marking runs one photo at a time. If two workers ever ran, two near-identical photos processed at the same moment could both end up `ready` (ADR-0016). Tests: `worker/tests/test_process_photo.py` runs against local Postgres and S3.
+
+### Grid thumbnail backfill (1.8qb)
+Photos processed before the grid thumbnail existed get one with `make backfill-grid` (local) or `make backfill-grid-prod` (production; **needs the owner's OK before it runs**). Pass `ARGS="--dry-run"` to count only, `ARGS="--event <uuid>"` for one event. For each `ready` or `duplicate` photo with a `thumb_key` and no grid object it reads the existing 1000 px thumbnail (never the original) and writes the 400 px copy. Idempotent and safe to stop and rerun; one failing photo is counted and skipped. It prints `checked / made / skipped / failed`. Tests: `worker/tests/test_backfill_grid.py`.
 
 ## build_zip
 `worker/app/build_zip.py`, registered in `HANDLERS` (task 1.5c1, ADR-0018). Payload `{event_id}`, plus `after_delete: true` when the web queues it 60 s after a photo delete (1.6k):
@@ -65,6 +69,7 @@ Tests: `worker/tests/test_purge_event.py` (another event's objects are kept; a l
 |---|---|
 | width, height | After EXIF rotation, i.e. as displayed |
 | thumb_webp | Upright, RGB, longest side 1000 px, WebP quality 80 |
+| grid_webp | Same, longest side 400 px |
 | taken_at_local, taken_at_offset | EXIF DateTimeOriginal (or Digitized), and OffsetTimeOriginal converted to minutes east of UTC. Null if missing or malformed. |
 | phash | 64-bit DCT perceptual hash as 16 hex characters. `hamming(a, b) <= 6` counts as a near-duplicate. |
 | blur_score | Variance of the Laplacian at a 1000 px scale. Higher is sharper. |

@@ -48,7 +48,7 @@ def add_photo(conn):
 
     yield add
     for pid, key in created:
-        for k in (key, process_photo.thumb_key(EVENT, pid)):
+        for k in (key, process_photo.thumb_key(EVENT, pid), process_photo.grid_key(EVENT, pid)):
             try:
                 storage.delete(k)
             except Exception:  # noqa: BLE001 - best-effort cleanup
@@ -156,3 +156,38 @@ def test_running_twice_is_harmless(conn, add_photo):
 
 def test_deleted_photo_is_a_no_op(conn):
     run(str(uuid.uuid4()))
+
+
+def test_grid_object_is_written_at_400px(conn, add_photo):
+    pid = add_photo(jpeg(scene(1600, 1200)))
+    run(pid)
+    grid = Image.open(io.BytesIO(storage.get_bytes(process_photo.grid_key(EVENT, pid))))
+    assert grid.format == "WEBP" and grid.size == (400, 300)
+    assert photo(conn, pid)["thumb_key"].replace("/thumbs/", "/grid/") == process_photo.grid_key(EVENT, pid)
+
+
+def test_grid_write_failure_still_makes_the_photo_ready(conn, add_photo, monkeypatch):
+    pid = add_photo(jpeg(scene(seed=11)))
+    real_put = storage.put_bytes
+
+    def put(key, data, content_type="application/octet-stream"):
+        if "/grid/" in key:
+            raise RuntimeError("grid write failed")
+        real_put(key, data, content_type)
+
+    monkeypatch.setattr(storage, "put_bytes", put)
+    run(pid, attempts=1)
+    assert photo(conn, pid)["status"] == "ready"
+    assert not storage.exists(process_photo.grid_key(EVENT, pid))
+
+
+def test_photo_deleted_while_working_removes_thumb_and_grid(conn, add_photo, monkeypatch):
+    pid = add_photo(jpeg(scene(seed=12)))
+
+    def delete_row(c, *_a):
+        c.execute("delete from public.photos where id = %s", (pid,))
+
+    monkeypatch.setattr(process_photo, "_near_duplicate_of", lambda c, *_a: delete_row(c))
+    run(pid)
+    assert not storage.exists(process_photo.thumb_key(EVENT, pid))
+    assert not storage.exists(process_photo.grid_key(EVENT, pid))

@@ -14,6 +14,11 @@ def thumb_key(event_id: str, photo_id: str) -> str:
     return f"events/{event_id}/thumbs/{photo_id}.webp"
 
 
+def grid_key(event_id: str, photo_id: str) -> str:
+    """Small (400 px) copy for the event grid. The web derives it from thumb_key by swapping /thumbs/ for /grid/."""
+    return f"events/{event_id}/grid/{photo_id}.webp"
+
+
 def _mark_failed(conn, photo_id: str, why: str) -> None:
     conn.execute("update public.photos set status = 'failed' where id = %s and status = 'processing'", (photo_id,))
     print(f"photo {photo_id} failed: {why}", flush=True)
@@ -70,6 +75,11 @@ def _process(conn, photo: dict) -> None:
 
     key = thumb_key(str(photo["event_id"]), photo_id)
     storage.put_bytes(key, p.thumb_webp, "image/webp")
+    gkey = grid_key(str(photo["event_id"]), photo_id)
+    try:
+        storage.put_bytes(gkey, p.grid_webp, "image/webp")
+    except Exception as e:  # noqa: BLE001 - the grid is an optimisation; the web falls back to the thumbnail
+        print(f"photo {photo_id}: grid thumbnail not written: {e}", flush=True)
     dup_of = _near_duplicate_of(conn, photo, p.phash)
     cur = conn.execute(
         """update public.photos
@@ -81,3 +91,7 @@ def _process(conn, photo: dict) -> None:
     )
     if cur.rowcount == 0:  # deleted (or changed) while we worked: don't leave an orphaned thumbnail
         storage.delete(key)
+        try:
+            storage.delete(gkey)
+        except Exception as e:  # noqa: BLE001 - purge_event clears the prefix later anyway
+            print(f"photo {photo_id}: grid cleanup failed: {e}", flush=True)
