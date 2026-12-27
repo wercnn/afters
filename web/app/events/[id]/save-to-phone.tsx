@@ -11,6 +11,7 @@
 // ("Download 6 photos"). A download is never called "Saved" (owner, 27 Dec): it ends on "Download started", and if an
 // iPhone fell back to downloading it says the photos went to Files, not Photos. Downloads aren't remembered as saved.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Button } from "@/components/button";
 import { batchRange, saveBatches } from "@/lib/save-batches";
 import { useSaveMethod } from "./by-device";
 
@@ -58,9 +59,9 @@ type Phase = { k: "idle" } | { k: "preparing"; i: number; got: number; of: numbe
 
 // The parent remounts this per scope (key: everyone, a person, or Select), so a run in progress is never mixed with
 // another album; within a scope new photos (the 3 s refresh) don't interrupt it.
-export function SaveToPhone({ eventId, photos, label, downloadLabel, className = "", selection = false, onDone }: {
+export function SaveToPhone({ eventId, photos, label, downloadLabel, className = "", onDark = false, selection = false, onDone }: {
   // label: on an iPhone or iPad ("Save 6 photos to your phone"); downloadLabel: on Android ("Download 6 photos").
-  eventId: string; photos: SavePhoto[]; label: string; downloadLabel: string; className?: string;
+  eventId: string; photos: SavePhoto[]; label: string; downloadLabel: string; className?: string; onDark?: boolean;
   // Select mode (owner, 27 Dec): save exactly the ticked photos, then onDone (the grid leaves Select mode).
   selection?: boolean; onDone?: () => void;
 }) {
@@ -195,10 +196,10 @@ export function SaveToPhone({ eventId, photos, label, downloadLabel, className =
     <>
       {/* Read out, not shown: the button's own text says what is happening, so the bar never changes height (owner, 27 Dec). */}
       <p role="status" className="sr-only">{note}</p>
-      <button type="button" onClick={tap} aria-disabled={busy || undefined}
-        className={`btn ${phase.k === "ready" ? "btn-primary" : "btn-secondary"} min-w-0 flex-1 whitespace-nowrap max-lg:px-3 ${busy ? "opacity-60" : ""} ${className}`}>
+      <Button kind={onDark ? (phase.k === "ready" ? "onDark" : "onDarkSave") : phase.k === "ready" ? "main" : "secondary"} onClick={tap} aria-disabled={busy || undefined}
+        className={`min-w-0 flex-1 whitespace-nowrap max-lg:px-3 ${busy ? "opacity-60" : ""} ${className}`}>
         {done ? <Tick /> : downloadOnly ? <DownIcon /> : <PhoneIcon />}<span className="min-w-0 truncate">{text}</span>
-      </button>
+      </Button>
     </>
   );
 }

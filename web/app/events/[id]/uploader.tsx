@@ -2,7 +2,7 @@
 // Photo uploader: hash in the browser, ask the server for a presigned URL, PUT the original straight to
 // storage, then tell the server to record it (see docs/architecture.md, "Uploading photos").
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { Button, ButtonLink } from "@/components/button";
 import { useEffect, useRef, useState } from "react";
 import { setUploadsInProgress } from "@/lib/upload-activity";
 import { API_TIMEOUT_MS, classifyUploadError, PUT_IDLE_MS, UploadError } from "@/lib/upload-client";
@@ -287,10 +287,10 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
       />
       {n > 0 && hidden && (failed > 0 || going > 0) && (
         // After Close, a later failure or an upload still going must not stay invisible: this pill reopens the list.
-        <button type="button" className="btn btn-secondary fixed right-[calc(1rem+env(safe-area-inset-right,0px))] bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-30 bg-table lg:right-7 lg:bottom-7"
+        <Button kind="secondaryFilled" className="fixed right-[calc(1rem+env(safe-area-inset-right,0px))] bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-30 lg:right-7 lg:bottom-7"
           style={phone && barH ? { bottom: barH + 12 } : undefined} onClick={() => setHidden(false)}>
           {failed === 0 ? `Uploading ${going}…` : failed === 1 ? "1 needs a retry" : `${failed} need a retry`}
-        </button>
+        </Button>
       )}
       {open && (
         <section ref={panel} aria-label="Uploads" style={!phone && maxH ? { maxHeight: maxH } : undefined}
@@ -299,9 +299,9 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
           <div className="flex flex-col gap-2 p-[14px] lg:p-4">
             <div className="flex items-start justify-between gap-2">
               <p className="text-ink-2">{title}</p>
-              <button data-autofocus type="button" aria-label="Close" onClick={fullScreen.close} className="-mt-2 -mr-3 flex size-11 items-center justify-center">
+              <Button kind="icon" data-autofocus aria-label="Close" onClick={fullScreen.close} className="-mt-2 -mr-3">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
-              </button>
+              </Button>
             </div>
             <h2 className="text-[46px] leading-none font-bold lg:text-[32px]">
               {going ? `Uploading ${n} ${n === 1 ? "photo" : "photos"}` : failed ? `${failed} didn’t upload` : "Upload finished"}
@@ -310,7 +310,7 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
               <div className="h-full bg-red" style={{ width: `${overall}%` }} />
             </div>
             <p aria-live="polite">{summary}{summary && "."}{going > 0 && " Keep this page open."}</p>
-            {retryable >= 2 && <button type="button" className="btn btn-secondary self-start" onClick={retryAll}>Retry all</button>}
+            {retryable >= 2 && <Button kind="secondary" className="self-start" onClick={retryAll}>Retry all</Button>}
           </div>
           <ul className="flex-1 overflow-y-auto border-t border-rule px-[14px] lg:px-4">
             {items.map((i) => (
@@ -329,18 +329,18 @@ export function Uploader({ eventId, title }: { eventId: string; title: string })
                   )}
                 </div>
                 {i.status === "failed" && i.signedOut && (
-                  <Link className="btn btn-secondary" href={`/signin?next=/events/${eventId}`}>Sign in again</Link>
+                  <ButtonLink kind="secondary" href={`/signin?next=/events/${eventId}`}>Sign in again</ButtonLink>
                 )}
                 {i.status === "failed" && !i.signedOut && (
-                  <button type="button" className="btn btn-secondary" onClick={() => void run(i.id)}>Retry</button>
+                  <Button kind="secondary" onClick={() => void run(i.id)}>Retry</Button>
                 )}
               </li>
             ))}
           </ul>
           <div className="border-t border-rule p-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] lg:hidden">
-            <button type="button" className="btn btn-primary w-full" onClick={() => document.getElementById("photo-input")?.click()}>
+            <Button kind="main" className="w-full" onClick={() => document.getElementById("photo-input")?.click()}>
               Add more photos
-            </button>
+            </Button>
           </div>
         </section>
       )}

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { FilmStrip } from "@/components/film-strip";
 import { Viewer } from "./viewer";
 import { frameNumbers, newestFirst } from "@/lib/frames";
+import { Button } from "@/components/button";
 import { SubmitButton } from "@/components/submit-button";
 import { SELECT_ROW } from "@/lib/layout";
 import { SELECTION_MAX, byParam, toggleId, type SelectionState } from "@/lib/selection";
@@ -44,7 +45,6 @@ const STUCK_AFTER_MS = 2 * 60 * 1000; // show "Try again" only after this long i
 
 
 const tile = "relative flex h-full w-full flex-col items-center justify-center gap-1 p-1 text-center";
-const whiteBtn = "min-h-11 bg-white px-3 text-sm font-semibold text-ink";
 
 const Tick = () => (
   <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={3}>
@@ -132,10 +132,10 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
     <section aria-label="Photos">
       {viewable.length > 0 && (
         <div className={SELECT_ROW}>
-          <button type="button" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
-            className="ml-auto min-h-11 px-2 font-semibold underline underline-offset-4">
+          <Button kind="underlined" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+            className="ml-auto">
             {selecting ? "Cancel" : "Select"}
-          </button>
+          </Button>
         </div>
       )}
       {shown.length === 0 && filterId !== null ? (
@@ -154,17 +154,17 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
           children: (
             <div data-status={p.status} className="h-full w-full">
               {p.status === "ready" && p.thumbUrl && selecting ? (
-                <button type="button" aria-pressed={chosen.includes(p.id)} onClick={() => toggle(p.id)}
+                <Button kind="bare" aria-pressed={chosen.includes(p.id)} onClick={() => toggle(p.id)}
                   className={`relative h-full w-full ${chosen.includes(p.id) ? "outline outline-4 -outline-offset-4 outline-pen" : ""}`}>
                   <GridImg photo={p} {...imgLoading(i)} className={`h-full w-full object-cover ${chosen.includes(p.id) ? "opacity-80" : ""}`} />
                   <span aria-hidden="true" className={`absolute top-2 right-2 flex size-8 items-center justify-center rounded-full border-2 border-white ${chosen.includes(p.id) ? "bg-pen text-white" : "bg-black/30 text-transparent"}`}>
                     <Tick />
                   </span>
-                </button>
+                </Button>
               ) : p.status === "ready" && p.thumbUrl ? (
-                <button type="button" className="h-full w-full" onClick={(e) => { openerRef.current = e.currentTarget; setOpenId(p.id); }}>
+                <Button kind="bare" className="h-full w-full" onClick={(e) => { openerRef.current = e.currentTarget; setOpenId(p.id); }}>
                   <GridImg photo={p} {...imgLoading(i)} className="h-full w-full object-cover" />
-                </button>
+                </Button>
               ) : p.status === "failed" || p.status === "ready" ? (
                 // A ready photo with no thumbnail never gets an image, so it is shown (and retried) as failed.
                 <form action={retry.bind(null, p.id)} className={tile}>
@@ -172,7 +172,7 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
                     <path d="M52 5C25 3 6 14 6 30c0 17 22 26 46 25 26-1 43-12 41-28C91 13 70 4 40 8" vectorEffect="non-scaling-stroke" />
                   </svg>
                   <p className="relative text-sm font-semibold text-white">Failed</p>
-                  <SubmitButton className={whiteBtn}>Retry<span className="sr-only"> {p.name ?? "photo"}</span></SubmitButton>
+                  <SubmitButton kind="tileWhite">Retry<span className="sr-only"> {p.name ?? "photo"}</span></SubmitButton>
                 </form>
               ) : (
                 <div className={tile}>
@@ -180,7 +180,7 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
                     <>
                       <p className="text-sm text-white">Taking a while</p>
                       <form action={retry.bind(null, p.id)}>
-                        <SubmitButton className={whiteBtn}>Try again<span className="sr-only"> {p.name ?? "photo"}</span></SubmitButton>
+                        <SubmitButton kind="tileWhite">Try again<span className="sr-only"> {p.name ?? "photo"}</span></SubmitButton>
                       </form>
                     </>
                   ) : (
@@ -219,13 +219,13 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
               <form action={requestSelectionZip} className="flex flex-1 gap-2 lg:flex-none">
                 {chosen.map((id) => <input key={id} type="hidden" name="photo" value={id} />)}
                 {chosen.length > 0 ? (
-                  <SubmitButton className="btn btn-primary flex-1 whitespace-nowrap lg:flex-none">Download {plural(chosen.length)}</SubmitButton>
+                  <SubmitButton kind="main" className="flex-1 whitespace-nowrap lg:flex-none">Download {plural(chosen.length)}</SubmitButton>
                 ) : (
-                  <button type="button" disabled className="btn btn-secondary whitespace-nowrap opacity-60">Tick photos to download them</button>
+                  <Button kind="secondary" disabled className="whitespace-nowrap opacity-60">Tick photos to download them</Button>
                 )}
               </form>
             } />
-            <button type="button" onClick={stopSelecting} className="btn btn-secondary whitespace-nowrap">Cancel</button>
+            <Button kind="secondary" onClick={stopSelecting} className="whitespace-nowrap">Cancel</Button>
           </div>
         </div>
       )}
@@ -242,5 +242,5 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
 // With nothing ticked: "Tick photos to save them" on an iPhone or iPad, "… to download them" on Android.
 function SelectHint() {
   const verb = useSaveMethod() === "download" ? "download" : "save";
-  return <button type="button" disabled className="btn btn-secondary min-w-0 flex-1 whitespace-nowrap opacity-60">Tick photos to {verb} them</button>;
+  return <Button kind="secondary" disabled className="min-w-0 flex-1 whitespace-nowrap opacity-60">Tick photos to {verb} them</Button>;
 }
