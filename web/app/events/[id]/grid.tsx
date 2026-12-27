@@ -198,20 +198,26 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
         <div data-testid="selection-bar"
           className="fixed inset-x-0 bottom-0 z-[6] border-t border-rule bg-table lg:left-64 pl-[calc(14px+env(safe-area-inset-left,0px))] pr-[calc(14px+env(safe-area-inset-right,0px))] pt-[14px] pb-[calc(14px+env(safe-area-inset-bottom))]">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2">
-            <p role="status" className="basis-full text-center text-sm lg:basis-auto lg:text-base">
+            {/* The count is in the button (owner, 27 Dec); this line is read out only. */}
+            <p role="status" className="sr-only">
               {chosen.length === 0 ? "Tap photos to select them" : `${chosen.length} selected${chosen.length >= SELECTION_MAX ? ` (${SELECTION_MAX} at most)` : ""}`}
             </p>
-            {/* Phone: the ticked photos go to the share sheet (1.6lb); from 1024 px a selection zip, as before. */}
-            {chosen.length > 0 && (
-              <div className="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
-                <SaveToPhone key="selection" prefetch eventId={eventId} label={`Save ${chosen.length} to your phone`}
+            {/* Phone: one tap saves the ticked photos to the phone and leaves Select mode (1.6lb, 1.6le); from 1024 px a
+                selection zip, as before. */}
+            <div className="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
+              {chosen.length > 0 ? (
+                <SaveToPhone key={`selection:${chosen.join(",")}`} selection onDone={stopSelecting} eventId={eventId} label={`Save ${plural(chosen.length)} to your phone`}
                   photos={viewable.filter((p) => chosen.includes(p.id)).map((p) => ({ id: p.id, name: p.name, bytes: p.bytes ?? null, mime: p.mime ?? null }))} />
-              </div>
-            )}
+              ) : (
+                <button type="button" disabled className="btn btn-secondary min-w-0 flex-1 whitespace-nowrap opacity-60">Tick photos to save them</button>
+              )}
+            </div>
             <form action={requestSelectionZip} className="flex flex-1 gap-2 max-lg:hidden lg:flex-none">
               {chosen.map((id) => <input key={id} type="hidden" name="photo" value={id} />)}
-              {chosen.length > 0 && (
+              {chosen.length > 0 ? (
                 <SubmitButton className="btn btn-primary flex-1 whitespace-nowrap lg:flex-none">Download {plural(chosen.length)}</SubmitButton>
+              ) : (
+                <button type="button" disabled className="btn btn-secondary whitespace-nowrap opacity-60">Tick photos to download them</button>
               )}
             </form>
             <button type="button" onClick={stopSelecting} className="btn btn-secondary whitespace-nowrap">Cancel</button>

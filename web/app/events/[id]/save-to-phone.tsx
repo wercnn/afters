@@ -1,9 +1,9 @@
 "use client";
 // Save to phone (1.6lb, owner picks 27 Dec, ADR-0023): on a phone the originals go straight to Photos through the share
 // sheet instead of a zip. They are fetched through the access-checked download route (/api/photos/<id>/download, a 60 s
-// signed link), in batches of about 150 MB (lib/save-batches.ts). A browser opens the share sheet only straight after a
-// tap, so each batch is one tap: the first tap gets batch 1 ready, the next opens the sheet, and once the sheet closes
-// the next batch is fetched. Where the share sheet can't take the files (some Android browsers, or HEIC there), they
+// signed link), in batches of about 150 MB (lib/save-batches.ts). One tap fetches the batch and opens the share sheet
+// (owner, 27 Dec). A browser opens the sheet only shortly after a tap, so if the fetch took too long it refuses and the
+// button asks for one more tap; each further batch is one tap. Nothing is fetched before a tap. Where the share sheet can't take the files (some Android browsers, or HEIC there), they
 // download one by one instead. Saved photos are remembered on this phone: when everything is saved the button says so
 // where it happened (owner pick A), "✓ Saved all 46 · save again"; if some are saved (a refresh halfway, or new
 // uploads later), it offers only the others.
@@ -53,10 +53,10 @@ type Phase = { k: "idle" } | { k: "preparing"; i: number; got: number; of: numbe
 
 // The parent remounts this per scope (key: everyone, a person, or Select), so a run in progress is never mixed with
 // another album; within a scope new photos (the 3 s refresh) don't interrupt it.
-export function SaveToPhone({ eventId, photos, label, className = "", prefetch = false }: {
+export function SaveToPhone({ eventId, photos, label, className = "", selection = false, onDone }: {
   eventId: string; photos: SavePhoto[]; label: string; className?: string;
-  // Select mode: start fetching the ticked photos as they are ticked, so one tap opens the share sheet (owner, 27 Dec).
-  prefetch?: boolean;
+  // Select mode (owner, 27 Dec): save exactly the ticked photos, then onDone (the grid leaves Select mode).
+  selection?: boolean; onDone?: () => void;
 }) {
   const hydrated = useSyncExternalStore(noop, () => true, () => false);
   const [savedTick, setSavedTick] = useState(0);
@@ -64,11 +64,10 @@ export function SaveToPhone({ eventId, photos, label, className = "", prefetch =
   const saved = useMemo(() => (hydrated ? readSaved(eventId) : new Set<string>()),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [hydrated, eventId, savedTick]);
-  const unsaved = photos.filter((p) => !saved.has(p.id));
-  const allSaved = hydrated && photos.length > 0 && unsaved.length === 0;
+  const unsaved = selection ? photos : photos.filter((p) => !saved.has(p.id));
+  const allSaved = !selection && hydrated && photos.length > 0 && unsaved.length === 0;
   const [run, setRun] = useState<SavePhoto[][]>([]); // the batches being saved now
-  const [rawPhase, setPhase] = useState<Phase>({ k: "idle" });
-  const [runFor, setRunFor] = useState(""); // the ids a prefetched run was made for
+  const [phase, setPhase] = useState<Phase>({ k: "idle" });
   const [note, setNote] = useState("");
   const [failedSignedOut, setFailedSignedOut] = useState(false);
   const files = useRef<File[]>([]);
@@ -77,41 +76,17 @@ export function SaveToPhone({ eventId, photos, label, className = "", prefetch =
   const share = useRef<boolean | null>(null);
   useEffect(() => { alive.current = true; return () => { alive.current = false; abort.current?.abort(); files.current = []; }; }, []);
   const total = run.flat().length;
-  const idsKey = photos.map((p) => p.id).join(",");
-  // In Select mode a run made for an earlier selection is never shared: until the new one is fetched, start from idle.
-  const phase: Phase = prefetch && runFor !== idsKey && rawPhase.k !== "done" ? { k: "idle" } : rawPhase;
-  // The selection now (for code that resumes after the share sheet closes).
-  const currentKey = useRef(idsKey);
-  useEffect(() => { currentKey.current = idsKey; }, [idsKey]);
-  useEffect(() => {
-    if (!prefetch || photos.length === 0) return;
-    // A short pause so a quick run of ticks fetches once; not when everything ticked is already on this phone.
-    const t = setTimeout(() => {
-      // Only the ticked photos this phone hasn't saved yet, so nothing lands in Photos twice.
-      const have = readSaved(eventId);
-      const todo = photos.filter((p) => !have.has(p.id));
-      if (todo.length === 0) return;
-      share.current ??= canShareFiles();
-      if (!share.current) return;
-      const batches = saveBatches(todo);
-      setRun(batches);
-      setRunFor(photos.map((p) => p.id).join(","));
-      void prepare(batches, 0);
-    }, 400);
-    return () => { clearTimeout(t); abort.current?.abort(); };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [prefetch, idsKey]);
   const markSaved = (ids: string[]) => { addSaved(eventId, ids); setSavedTick((t) => t + 1); };
-  const finish = () => { setPhase({ k: "done" }); setNote(""); setRun([]); };
+  const finish = () => { setPhase({ k: "done" }); setNote(""); setRun([]); onDone?.(); };
 
-  async function prepare(batches: SavePhoto[][], i: number) {
+  // Fetch batch i. Returns true when its files are ready.
+  async function prepare(batches: SavePhoto[][], i: number): Promise<boolean> {
     abort.current?.abort();
     const ac = new AbortController();
     abort.current = ac;
-    const [a, b] = batchRange(batches, i);
     const n = batches.flat().length;
     setPhase({ k: "preparing", i, got: 0, of: batches[i].length });
-    setNote(batches.length === 1 ? `Getting ${plural(n)} ready…` : a === b ? `Getting photo ${a} of ${n} ready…` : `Getting photos ${a}–${b} of ${n} ready…`);
+    setNote(`Getting ${plural(batches[i].length)}${batches.length > 1 ? ` (${n} in all)` : ""}…`);
     const out: File[] = [];
     try {
       for (const p of batches[i]) {
@@ -119,36 +94,39 @@ export function SaveToPhone({ eventId, photos, label, className = "", prefetch =
         setPhase({ k: "preparing", i, got: out.length, of: batches[i].length });
       }
     } catch (e) {
-      if (ac.signal.aborted || !alive.current) return;
+      if (ac.signal.aborted || !alive.current) return false;
       setFailedSignedOut((e as Error).message === "signed-out");
       setPhase({ k: "failed", i });
       setNote((e as Error).message === "signed-out" ? "You’re signed out. Sign in again, then try again." : "Couldn’t get all the photos. Check the connection and try again.");
-      return;
+      return false;
     }
     files.current = out;
-    setPhase({ k: "ready", i });
-    setNote(i === 0 ? "Ready. Tap to open the share sheet, then choose “Save”." : `${a - 1} of ${n} saved. Next: ${a === b ? a : `${a}–${b}`}.`);
+    return true;
   }
 
-  async function openSheet(i: number) {
+  // Open the share sheet for batch i. Straight after the fetch the tap usually still counts, so one tap is enough; if
+  // the browser says it no longer does (NotAllowedError: the fetch took too long), the button asks for one more tap.
+  async function openSheet(batches: SavePhoto[][], i: number) {
     const batch = files.current;
-    // canShare is synchronous, so the tap still counts for share(). A browser that refuses these files (an Android one
-    // with HEIC, say) downloads them instead, this batch and the rest.
     let can = false;
     try { can = navigator.canShare({ files: batch }); } catch { can = false; }
-    if (!can) return void downloadFrom(run, i);
+    // A browser that refuses these files (an Android one with HEIC, say) downloads them instead, this batch and the rest.
+    if (!can) return void downloadFrom(batches, i);
     try {
-      await navigator.share({ files: batch }); // straight from the tap: nothing awaited before it
+      await navigator.share({ files: batch });
     } catch (e) {
-      if ((e as DOMException).name === "AbortError") { setNote("Not saved. Tap to open the share sheet again."); return; }
-      return void downloadFrom(run, i);
+      const name = (e as DOMException).name;
+      setPhase({ k: "ready", i });
+      if (name === "AbortError") { setNote("Not saved. Tap to open the share sheet again."); return; }
+      if (name === "NotAllowedError") { setNote("Ready. Tap to open the share sheet, then choose “Save”."); return; }
+      return void downloadFrom(batches, i);
     }
-    markSaved(run[i].map((p) => p.id));
-    // In Select mode the selection may have changed while the sheet was open: leave the new selection's files alone.
-    if (prefetch && currentKey.current !== runFor) return;
     files.current = [];
-    if (i + 1 < run.length) void prepare(run, i + 1);
-    else finish();
+    markSaved(batches[i].map((p) => p.id));
+    if (i + 1 < batches.length) {
+      const [a, b] = batchRange(batches, i + 1);
+      if (await prepare(batches, i + 1)) { setPhase({ k: "ready", i: i + 1 }); setNote(`${a - 1} saved. Next: ${a === b ? a : `${a}–${b}`}.`); }
+    } else finish();
   }
 
   // Plain downloads, one by one (the browser may ask once to allow several), from batch i on. Stops if the page goes.
@@ -173,16 +151,16 @@ export function SaveToPhone({ eventId, photos, label, className = "", prefetch =
     if (alive.current) finish();
   }
 
-  function tap() {
+  async function tap() {
     if (phase.k === "preparing") return;
-    if (phase.k === "ready") return void openSheet(phase.i);
-    if (phase.k === "failed") return void prepare(run, phase.i);
-    // A new run: everything again if all is saved ("save again"), otherwise only what this phone hasn't saved.
-    const batches = saveBatches(allSaved ? photos : unsaved);
+    if (phase.k === "ready") return void openSheet(run, phase.i);
+    // A new run (or a retry after a failed fetch): fetch, then open the share sheet in the same tap.
+    const batches = phase.k === "failed" ? run : saveBatches(allSaved ? photos : unsaved);
+    const i = phase.k === "failed" ? phase.i : 0;
     setRun(batches);
-    setRunFor(idsKey);
     share.current ??= canShareFiles();
-    void (share.current ? prepare(batches, 0) : downloadFrom(batches, 0));
+    if (!share.current) return void downloadFrom(batches, i);
+    if (await prepare(batches, i)) await openSheet(batches, i);
   }
 
   if (photos.length === 0) return <p className={`basis-full text-center text-sm text-ink-2 ${className}`}>Nothing to save yet</p>;

@@ -39,12 +39,16 @@ async function setup(page: Page, n: number, bytes = 2 * MB) {
     created_at: new Date(Date.now() - (n - i) * 1000).toISOString() })));
   return { eventId, keys };
 }
-// A share sheet that records what it was given; `__shareMode` "abort" makes it act like a cancelled sheet.
+// A share sheet that records what it was given. Like Safari it refuses without a recent tap (NotAllowedError);
+// `__shareMode` "abort" makes it act like a cancelled sheet.
 const stubShare = (page: Page) => page.addInitScript(() => {
-  const w = window as unknown as { __shares: { n: number; names: string[]; types: string[] }[]; __shareMode: string };
-  w.__shares = []; w.__shareMode = "ok";
+  const w = window as unknown as { __shares: { n: number; names: string[]; types: string[] }[]; __shareMode: string; __tapMs: number };
+  w.__shares = []; w.__shareMode = "ok"; w.__tapMs = 5000;
+  let lastTap = 0;
+  addEventListener("pointerdown", () => { lastTap = Date.now(); }, true);
   navigator.canShare = () => true;
   navigator.share = async (d?: ShareData) => {
+    if (Date.now() - lastTap > w.__tapMs) throw new DOMException("no recent tap", "NotAllowedError");
     if (w.__shareMode === "abort") throw new DOMException("cancelled", "AbortError");
     const files = d?.files ?? [];
     w.__shares.push({ n: files.length, names: files.map((f) => f.name), types: files.map((f) => f.type) });
@@ -55,7 +59,7 @@ const shares = (page: Page) => page.evaluate(() => (window as unknown as { __sha
 test.describe("phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("one row: + and Save; the photos go to the share sheet and the button says they're saved", async ({ page }) => {
+  test("one row: + and Save; one tap fetches the photos and opens the share sheet", async ({ page }) => {
     await stubShare(page);
     const { eventId } = await setup(page, 3);
     await page.goto(`/events/${eventId}`);
@@ -63,36 +67,48 @@ test.describe("phone", () => {
     const up = bar.getByRole("button", { name: "Upload photos" });
     const save = bar.getByRole("button", { name: "Save 3 photos to your phone" });
     await expect(save).toBeVisible();
-    // One row, and no zip on a phone.
     const [u, s] = [(await up.boundingBox())!, (await save.boundingBox())!];
     expect(Math.abs(u.y - s.y)).toBeLessThan(2);
     await expect(bar.getByRole("button", { name: /Download all|zip/ })).toHaveCount(0);
 
     await save.click();
-    const now = bar.getByRole("button", { name: "Tap to save 3 photos" });
-    await expect(now).toBeVisible();
-    await now.click();
     await expect(bar.getByRole("button", { name: "Saved all 3 · save again" })).toBeVisible();
     expect(await shares(page)).toEqual([{ n: 3, names: ["night-3.jpg", "night-2.jpg", "night-1.jpg"], types: ["image/jpeg", "image/jpeg", "image/jpeg"] }]);
-    // Remembered on this phone.
     await page.reload();
     await expect(bar.getByRole("button", { name: "Saved all 3 · save again" })).toBeVisible();
   });
 
-  test("big photos go in batches, one tap each", async ({ page }) => {
+  test("big photos go in batches: the first in the same tap, then one tap each", async ({ page }) => {
     await stubShare(page);
     const { eventId } = await setup(page, 3, 100 * MB); // 100 MB each: one per 150 MB batch
     await page.goto(`/events/${eventId}`);
     const bar = page.getByTestId("event-actions");
     await bar.getByRole("button", { name: "Save 3 photos to your phone" }).click();
-    for (const k of [1, 2, 3]) {
+    for (const k of [2, 3]) {
       const b = bar.getByRole("button", { name: `Tap to save photo ${k}` });
       await expect(b).toBeVisible();
-      if (k > 1) await expect(bar.getByRole("status")).toHaveText(`${k - 1} of 3 saved. Next: ${k}.`);
+      await expect(bar.getByRole("status")).toHaveText(`${k - 1} saved. Next: ${k}.`);
       await b.click();
     }
     await expect(bar.getByRole("button", { name: "Saved all 3 · save again" })).toBeVisible();
     expect((await shares(page)).map((s) => s.n)).toEqual([1, 1, 1]);
+  });
+
+  test("a slow fetch: the share sheet needs one more tap", async ({ page }) => {
+    await stubShare(page);
+    const { eventId } = await setup(page, 1);
+    // The fetch takes longer than the browser counts a tap for (here 300 ms).
+    await page.route(/\/api\/photos\/.*\/download/, async (r) => { await new Promise((x) => setTimeout(x, 900)); await r.continue(); });
+    await page.goto(`/events/${eventId}`);
+    await page.evaluate(() => { (window as unknown as { __tapMs: number }).__tapMs = 300; });
+    const bar = page.getByTestId("event-actions");
+    await bar.getByRole("button", { name: "Save 1 photo to your phone" }).click();
+    const again = bar.getByRole("button", { name: "Tap to save 1 photo" });
+    await expect(again).toBeVisible({ timeout: 15_000 });
+    expect(await shares(page)).toEqual([]);
+    await again.click();
+    await expect(bar.getByRole("button", { name: "Saved all 1 · save again" })).toBeVisible();
+    expect((await shares(page)).map((s) => s.n)).toEqual([1]);
   });
 
   test("a cancelled share sheet saves nothing and can be opened again", async ({ page }) => {
@@ -102,7 +118,6 @@ test.describe("phone", () => {
     const bar = page.getByTestId("event-actions");
     await page.evaluate(() => { (window as unknown as { __shareMode: string }).__shareMode = "abort"; });
     await bar.getByRole("button", { name: "Save 2 photos to your phone" }).click();
-    await bar.getByRole("button", { name: "Tap to save 2 photos" }).click();
     await expect(bar.getByRole("status")).toHaveText("Not saved. Tap to open the share sheet again.");
     await expect(bar.getByRole("button", { name: "Tap to save 2 photos" })).toBeVisible();
     await page.reload();
@@ -120,49 +135,7 @@ test.describe("phone", () => {
     await expect.poll(() => got.length).toBe(2);
   });
 
-  test("a missing original stops with a clear message and a retry", async ({ page }) => {
-    await stubShare(page);
-    const { eventId, keys } = await setup(page, 2);
-    await s3().send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: keys[0] }));
-    await page.goto(`/events/${eventId}`);
-    const bar = page.getByTestId("event-actions");
-    await bar.getByRole("button", { name: "Save 2 photos to your phone" }).click();
-    await expect(bar.getByRole("status")).toHaveText("Couldn’t get all the photos. Check the connection and try again.");
-    await expect(bar.getByRole("button", { name: "Try again" })).toBeVisible();
-    expect(await shares(page)).toEqual([]);
-  });
-
-  test("Select mode saves the ticked photos to the phone", async ({ page }) => {
-    await stubShare(page);
-    const { eventId } = await setup(page, 3);
-    await page.goto(`/events/${eventId}`);
-    await page.getByRole("button", { name: "Select", exact: true }).click();
-    for (const n of ["night-3.jpg", "night-1.jpg"]) await page.getByRole("img", { name: new RegExp(`^${n}`) }).click();
-    const sel = page.getByTestId("selection-bar");
-    // The ticked photos are fetched while ticking (owner, 27 Dec): one tap opens the share sheet.
-    const one = sel.getByRole("button", { name: "Tap to save 2 photos" });
-    await expect(one).toBeVisible();
-    await one.click();
-    await expect(sel.getByRole("button", { name: "Saved all 2 · save again" })).toBeVisible();
-    expect((await shares(page))[0].names.sort()).toEqual(["night-1.jpg", "night-3.jpg"]);
-  });
-});
-
-test("a computer keeps the zip", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  const { eventId } = await setup(page, 2);
-  await page.goto(`/events/${eventId}`);
-  const bar = page.getByTestId("event-actions");
-  await expect(bar.getByRole("button", { name: "Download all 2 photos" })).toBeVisible();
-  await expect(bar.getByRole("button", { name: /to your phone/ })).toBeHidden();
-  await expect(bar.getByRole("button", { name: "Upload photos" })).toContainText("Upload photos");
-});
-
-test.describe("phone, more", () => {
-  test.use({ viewport: { width: 390, height: 844 } });
-
   test("a browser that refuses the real files downloads them instead (e.g. HEIC on Android)", async ({ page }) => {
-    // canShare accepts the tiny test JPEG but refuses the real photos.
     await page.addInitScript(() => {
       navigator.canShare = (d?: ShareData) => (d?.files ?? []).every((f) => f.name === "test.jpg");
       navigator.share = async () => { throw new Error("should not be called"); };
@@ -173,9 +146,35 @@ test.describe("phone, more", () => {
     page.on("download", (d) => got.push(d.suggestedFilename()));
     const bar = page.getByTestId("event-actions");
     await bar.getByRole("button", { name: "Save 2 photos to your phone" }).click();
-    await bar.getByRole("button", { name: "Tap to save 2 photos" }).click();
     await expect(bar.getByRole("button", { name: "Saved all 2 · save again" })).toBeVisible({ timeout: 10_000 });
     await expect.poll(() => got.length).toBe(2);
+  });
+
+  test("a share that fails for another reason downloads the photos instead", async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.canShare = () => true;
+      navigator.share = async () => { throw new TypeError("share failed"); };
+    });
+    const { eventId } = await setup(page, 2);
+    await page.goto(`/events/${eventId}`);
+    const got: string[] = [];
+    page.on("download", (d) => got.push(d.suggestedFilename()));
+    const bar = page.getByTestId("event-actions");
+    await bar.getByRole("button", { name: "Save 2 photos to your phone" }).click();
+    await expect(bar.getByRole("button", { name: "Saved all 2 · save again" })).toBeVisible({ timeout: 10_000 });
+    await expect.poll(() => got.length).toBe(2);
+  });
+
+  test("a missing original stops with a clear message and a retry", async ({ page }) => {
+    await stubShare(page);
+    const { eventId, keys } = await setup(page, 2);
+    await s3().send(new DeleteObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: keys[0] }));
+    await page.goto(`/events/${eventId}`);
+    const bar = page.getByTestId("event-actions");
+    await bar.getByRole("button", { name: "Save 2 photos to your phone" }).click();
+    await expect(bar.getByRole("status")).toHaveText("Couldn’t get all the photos. Check the connection and try again.");
+    await expect(bar.getByRole("button", { name: "Couldn’t get them · try again" })).toBeVisible();
+    expect(await shares(page)).toEqual([]);
   });
 
   test("halfway through, a reload offers only the photos not saved yet", async ({ page }) => {
@@ -184,22 +183,13 @@ test.describe("phone, more", () => {
     await page.goto(`/events/${eventId}`);
     const bar = page.getByTestId("event-actions");
     await bar.getByRole("button", { name: "Save 3 photos to your phone" }).click();
-    await bar.getByRole("button", { name: "Tap to save photo 1" }).click();
     await expect(bar.getByRole("button", { name: "Tap to save photo 2" })).toBeVisible();
     await page.reload();
     await bar.getByRole("button", { name: "Save the other 2 photos" }).click();
-    await bar.getByRole("button", { name: "Tap to save photo 1" }).click();
     await bar.getByRole("button", { name: "Tap to save photo 2" }).click();
     await expect(bar.getByRole("button", { name: "Saved all 3 · save again" })).toBeVisible();
-    // The page's share stub is fresh after the reload: two more shares, of the two photos not saved before.
     expect((await shares(page)).flatMap((s) => s.names).sort()).toEqual(["night-1.jpg", "night-2.jpg"]);
   });
-});
-
-// Owner, 27 Dec: a line appeared above the button while it worked and pushed it down; the Select bar's Save and Cancel
-// ended up out of line. The bars now keep their height and the buttons stay in one row in every state.
-test.describe("phone, nothing moves", () => {
-  test.use({ viewport: { width: 390, height: 844 } });
 
   test("the bottom bar keeps its height from idle to saved", async ({ page }) => {
     await stubShare(page);
@@ -213,56 +203,86 @@ test.describe("phone, nothing moves", () => {
     await start.click();
     await expect(bar.getByRole("button", { name: /^Getting photos… \d of 2$/ })).toBeVisible();
     expect((await bar.boundingBox())!.height).toBe(h0);
-    await bar.getByRole("button", { name: "Tap to save 2 photos" }).click();
     await expect(bar.getByRole("button", { name: "Saved all 2 · save again" })).toBeVisible();
     expect((await bar.boundingBox())!.height).toBe(h0);
   });
+});
 
-  test("in Select mode a change of selection never shares the photos fetched for the earlier one", async ({ page }) => {
+// Select mode on a phone (owner, 27 Dec): nothing is fetched while ticking; one tap fetches the ticked photos and opens
+// the share sheet; then Select mode ends. No "N selected" line: the button carries the count.
+test.describe("phone, Select mode", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("tick, untick, tick: nothing is fetched; one tap saves the ticked photos and leaves Select mode", async ({ page }) => {
     await stubShare(page);
     const { eventId } = await setup(page, 3);
     await page.goto(`/events/${eventId}`);
+    const fetched: string[] = [];
+    page.on("request", (r) => { if (/\/api\/photos\/.*\/download/.test(r.url())) fetched.push(r.url()); });
     await page.getByRole("button", { name: "Select", exact: true }).click();
     const sel = page.getByTestId("selection-bar");
-    await page.getByRole("img", { name: /^night-3\.jpg/ }).click();
-    await expect(sel.getByRole("button", { name: "Tap to save 1 photo" })).toBeVisible();
-    // Tick another and tap at once, before the new selection is fetched (downloads stalled): nothing is shared yet.
-    await page.route(/\/api\/photos\/.*\/download/, async (r) => { await new Promise((x) => setTimeout(x, 700)); await r.continue(); });
-    await page.getByRole("img", { name: /^night-2\.jpg/ }).click();
-    await sel.getByRole("button", { name: /to your phone|Getting/ }).click();
-    expect(await shares(page)).toEqual([]);
-    await sel.getByRole("button", { name: "Tap to save 2 photos" }).click();
-    expect((await shares(page)).map((x) => x.names.sort())).toEqual([["night-2.jpg", "night-3.jpg"]]);
-  });
-
-  test("in Select mode photos already saved aren't shared again", async ({ page }) => {
-    await stubShare(page);
-    const { eventId } = await setup(page, 3);
-    await page.goto(`/events/${eventId}`);
-    await page.getByRole("button", { name: "Select", exact: true }).click();
-    const sel = page.getByTestId("selection-bar");
-    await page.getByRole("img", { name: /^night-3\.jpg/ }).click();
-    await sel.getByRole("button", { name: "Tap to save 1 photo" }).click();
-    await expect(sel.getByRole("button", { name: "Saved all 1 · save again" })).toBeVisible();
-    await page.getByRole("img", { name: /^night-2\.jpg/ }).click();
-    await sel.getByRole("button", { name: "Tap to save 1 photo" }).click();
-    expect((await shares(page)).map((x) => x.names)).toEqual([["night-3.jpg"], ["night-2.jpg"]]);
-  });
-
-  test("in Select mode Save and Cancel stay in one row, also after a cancelled sheet", async ({ page }) => {
-    await stubShare(page);
-    const { eventId } = await setup(page, 3);
-    await page.goto(`/events/${eventId}`);
-    await page.getByRole("button", { name: "Select", exact: true }).click();
-    for (const n of ["night-3.jpg", "night-2.jpg"]) await page.getByRole("img", { name: new RegExp(`^${n}`) }).click();
-    const sel = page.getByTestId("selection-bar");
-    await page.evaluate(() => { (window as unknown as { __shareMode: string }).__shareMode = "abort"; });
-    const save = sel.getByRole("button", { name: "Tap to save 2 photos" });
-    await save.click();
-    await expect(sel.getByRole("status").filter({ hasText: "Not saved" })).toBeAttached();
+    await expect(sel.getByRole("button", { name: "Tick photos to save them" })).toBeDisabled();
+    const tick = (n: string) => page.getByRole("img", { name: new RegExp(`^${n}`) }).click();
+    await tick("night-3.jpg"); await tick("night-1.jpg"); await tick("night-1.jpg"); await tick("night-2.jpg"); // one by accident, unticked
+    // No visible "N selected" line: it is read out only (a 1 px sr-only box), the button carries the count.
+    const status = sel.getByRole("status").filter({ hasText: /selected/ });
+    await expect(status).toHaveText("2 selected");
+    expect((await status.boundingBox())!.height).toBeLessThanOrEqual(1);
+    await page.waitForTimeout(800);
+    expect(fetched).toEqual([]);
+    const save = sel.getByRole("button", { name: "Save 2 photos to your phone" });
     const cancel = sel.getByRole("button", { name: "Cancel" });
     const [s1, c1] = [(await save.boundingBox())!, (await cancel.boundingBox())!];
+    expect(Math.abs(s1.y - c1.y)).toBeLessThan(2); // one row
+    await save.click();
+    await expect(sel).toBeHidden(); // Select mode ends
+    expect((await shares(page)).map((x) => x.names.sort())).toEqual([["night-2.jpg", "night-3.jpg"]]);
+    expect(fetched).toHaveLength(2);
+    await expect(page.getByRole("button", { name: "Select", exact: true })).toBeVisible();
+  });
+
+  test("a cancelled sheet keeps Select mode, the ticks, and Save and Cancel in one row", async ({ page }) => {
+    await stubShare(page);
+    const { eventId } = await setup(page, 2);
+    await page.goto(`/events/${eventId}`);
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await page.getByRole("img", { name: /^night-2\.jpg/ }).click();
+    const sel = page.getByTestId("selection-bar");
+    await page.evaluate(() => { (window as unknown as { __shareMode: string }).__shareMode = "abort"; });
+    await sel.getByRole("button", { name: "Save 1 photo to your phone" }).click();
+    const again = sel.getByRole("button", { name: "Tap to save 1 photo" });
+    await expect(again).toBeVisible();
+    await expect(page.getByRole("button", { name: /^night-2\.jpg/ })).toHaveAttribute("aria-pressed", "true");
+    const [s1, c1] = [(await again.boundingBox())!, (await sel.getByRole("button", { name: "Cancel" }).boundingBox())!];
     expect(Math.abs(s1.y - c1.y)).toBeLessThan(2);
     expect(Math.abs(s1.height - c1.height)).toBeLessThan(2);
   });
+
+  test("after a cancelled sheet, a changed selection saves exactly what is ticked now", async ({ page }) => {
+    await stubShare(page);
+    const { eventId } = await setup(page, 3);
+    await page.goto(`/events/${eventId}`);
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    const sel = page.getByTestId("selection-bar");
+    await page.getByRole("img", { name: /^night-3\.jpg/ }).click();
+    await page.evaluate(() => { (window as unknown as { __shareMode: string }).__shareMode = "abort"; });
+    await sel.getByRole("button", { name: "Save 1 photo to your phone" }).click();
+    await expect(sel.getByRole("button", { name: "Tap to save 1 photo" })).toBeVisible();
+    // Tick one more, keeping night-3 ticked: the bar must offer the new selection, not share the earlier file alone.
+    await page.getByRole("img", { name: /^night-2\.jpg/ }).click();
+    await page.evaluate(() => { (window as unknown as { __shareMode: string }).__shareMode = "ok"; });
+    await sel.getByRole("button", { name: "Save 2 photos to your phone" }).click();
+    await expect(sel).toBeHidden();
+    expect((await shares(page)).map((x) => x.names.sort())).toEqual([["night-2.jpg", "night-3.jpg"]]);
+  });
+});
+
+test("a computer keeps the zip", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const { eventId } = await setup(page, 2);
+  await page.goto(`/events/${eventId}`);
+  const bar = page.getByTestId("event-actions");
+  await expect(bar.getByRole("button", { name: "Download all 2 photos" })).toBeVisible();
+  await expect(bar.getByRole("button", { name: /to your phone/ })).toBeHidden();
+  await expect(bar.getByRole("button", { name: "Upload photos" })).toContainText("Upload photos");
 });
