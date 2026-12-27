@@ -36,7 +36,7 @@ test("the phone top bar stays reachable when the page is scrolled, and stays und
   await expect(page.getByRole("dialog")).toBeHidden();
 
   // The photo viewer covers it.
-  await page.getByRole("button", { name: /p\d+\.jpg/ }).first().click().catch(async () => { await page.locator('[aria-label="Photos"] button').first().click(); });
+  await page.getByRole("img", { name: /^p\d+\.jpg, by Viewer$/ }).first().click();
   await expect(page.getByRole("dialog")).toBeVisible();
   const covered = await bar.evaluate((el) => {
     const b = el.getBoundingClientRect();
