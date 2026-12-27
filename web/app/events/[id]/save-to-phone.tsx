@@ -80,6 +80,9 @@ export function SaveToPhone({ eventId, photos, label, className = "", prefetch =
   const idsKey = photos.map((p) => p.id).join(",");
   // In Select mode a run made for an earlier selection is never shared: until the new one is fetched, start from idle.
   const phase: Phase = prefetch && runFor !== idsKey && rawPhase.k !== "done" ? { k: "idle" } : rawPhase;
+  // The selection now (for code that resumes after the share sheet closes).
+  const currentKey = useRef(idsKey);
+  useEffect(() => { currentKey.current = idsKey; }, [idsKey]);
   useEffect(() => {
     if (!prefetch || photos.length === 0) return;
     // A short pause so a quick run of ticks fetches once; not when everything ticked is already on this phone.
@@ -139,6 +142,8 @@ export function SaveToPhone({ eventId, photos, label, className = "", prefetch =
     }
     files.current = [];
     markSaved(run[i].map((p) => p.id));
+    // In Select mode the selection may have changed while the sheet was open: don't carry on with the old run.
+    if (prefetch && currentKey.current !== runFor) return;
     if (i + 1 < run.length) void prepare(run, i + 1);
     else finish();
   }
