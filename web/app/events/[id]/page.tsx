@@ -2,7 +2,7 @@
 // can only add or remove their own attendance row (ADR-0013).
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { deleteObject, deletePrefix, headObject, presignThumb } from "@/lib/storage";
+import { deleteObject, deletePrefix, gridKeyFor, headObject, presignThumb } from "@/lib/storage";
 import { readListOrThrow, readOrThrow } from "@/lib/read";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
 import { GroupShell } from "../../group-shell";
@@ -228,6 +228,7 @@ async function deletePhoto(eventId: string, photoId: string) {
   const results = await Promise.allSettled([
     deleteObject(photo.storage_key),
     photo.thumb_key ? deleteObject(photo.thumb_key) : Promise.resolve(),
+    photo.thumb_key && gridKeyFor(photo.thumb_key) ? deleteObject(gridKeyFor(photo.thumb_key)!) : Promise.resolve(),
     deletePrefix(`events/${eventId}/zips/`),
   ]);
   for (const r of results) if (r.status === "rejected") console.error("storage delete failed", r.reason);
@@ -322,6 +323,9 @@ async function Event({ params, searchParams }: {
     uploaderName: (p.profiles as unknown as { display_name: string | null } | null)?.display_name || "Someone",
     thumbUrl: p.status === "ready" && p.thumb_key
       ? await presignThumb(p.thumb_key) : null,
+    // The grid's 400 px version (1.8q). A photo from before 1.8qb may not have one yet: the grid falls back to thumbUrl.
+    gridUrl: p.status === "ready" && p.thumb_key && gridKeyFor(p.thumb_key)
+      ? await presignThumb(gridKeyFor(p.thumb_key)!) : null,
   })));
 
   const [zip, selection] = await Promise.all([zipState(id, rows), selectionFor(id, user.id, selectionParam)]);

@@ -12,7 +12,7 @@ import { SELECTION_MAX, byParam, toggleId, type SelectionState } from "@/lib/sel
 import { useFilter } from "./use-filter";
 export { SubmitButton };
 
-export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; createdAt: string; processingSince: string | null; uploaderId: string; uploaderName: string; takenAt: string | null };
+export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; gridUrl?: string | null; createdAt: string; processingSince: string | null; uploaderId: string; uploaderName: string; takenAt: string | null };
 
 export type ZipState = { state: "none" | "preparing" | "updating" | "stuck" | "failed" } | { state: "ready"; at: string; newer: number };
 
@@ -23,6 +23,21 @@ const FIRST_ROW = 5;
 const imgLoading = (i: number) => (i < FIRST_ROW
   ? { loading: "eager" as const, fetchPriority: "high" as const }
   : { loading: "lazy" as const, fetchPriority: "auto" as const });
+// The grid's 400 px thumbnail (1.8q), or the viewer's 1000 px one if there is no small one (a photo from before
+// 1.8qb that the backfill hasn't reached, or a failed write): one error, then the big one.
+function GridImg({ photo, className, ...rest }: { photo: GridPhoto; className: string } & ReturnType<typeof imgLoading>) {
+  const [failed, setFailed] = useState(false);
+  const ref = useRef<HTMLImageElement>(null);
+  const src = !failed && photo.gridUrl ? photo.gridUrl : photo.thumbUrl!;
+  // The first images load with the server's HTML and can fail before React is listening, so check once on mount too.
+  useEffect(() => {
+    const img = ref.current;
+    if (img && photo.gridUrl && img.complete && img.naturalWidth === 0) setFailed(true);
+  }, [photo.gridUrl]);
+  // eslint-disable-next-line @next/next/no-img-element -- presigned storage URL; no image optimizer for it
+  return <img ref={ref} src={src} alt={`${photo.name ?? "Photo"}, by ${photo.uploaderName}`} {...rest} className={className}
+    onError={() => { if (!failed && photo.gridUrl) setFailed(true); }} />;
+}
 const STUCK_AFTER_MS = 2 * 60 * 1000; // show "Try again" only after this long in processing (ADR-0017)
 
 
@@ -132,17 +147,14 @@ function FilteredGrid({ photos, filterId, filterName, groupName, eventTitle, ret
               {p.status === "ready" && p.thumbUrl && selecting ? (
                 <button type="button" aria-pressed={chosen.includes(p.id)} onClick={() => toggle(p.id)}
                   className={`relative h-full w-full ${chosen.includes(p.id) ? "outline outline-4 -outline-offset-4 outline-pen" : ""}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL; no image optimizer for it */}
-                  <img src={p.thumbUrl} alt={`${p.name ?? "Photo"}, by ${p.uploaderName}`} {...imgLoading(i)}
-                    className={`h-full w-full object-cover ${chosen.includes(p.id) ? "opacity-80" : ""}`} />
+                  <GridImg photo={p} {...imgLoading(i)} className={`h-full w-full object-cover ${chosen.includes(p.id) ? "opacity-80" : ""}`} />
                   <span aria-hidden="true" className={`absolute top-2 right-2 flex size-8 items-center justify-center rounded-full border-2 border-white ${chosen.includes(p.id) ? "bg-pen text-white" : "bg-black/30 text-transparent"}`}>
                     <Tick />
                   </span>
                 </button>
               ) : p.status === "ready" && p.thumbUrl ? (
                 <button type="button" className="h-full w-full" onClick={(e) => { openerRef.current = e.currentTarget; setOpenId(p.id); }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- presigned storage URL; no image optimizer for it */}
-                  <img src={p.thumbUrl} alt={`${p.name ?? "Photo"}, by ${p.uploaderName}`} {...imgLoading(i)} className="h-full w-full object-cover" />
+                  <GridImg photo={p} {...imgLoading(i)} className="h-full w-full object-cover" />
                 </button>
               ) : p.status === "failed" || p.status === "ready" ? (
                 // A ready photo with no thumbnail never gets an image, so it is shown (and retried) as failed.

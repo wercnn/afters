@@ -50,18 +50,30 @@ export async function headObject(key: string): Promise<number | null> {
 }
 
 /** Presigned GET. With downloadName the browser saves the object under that name (attachment). */
-export function presignGet(key: string, opts: { expiresIn: number; downloadName?: string; signingDate?: Date }): Promise<string> {
+export function presignGet(key: string, opts: { expiresIn: number; downloadName?: string; signingDate?: Date; cacheControl?: string }): Promise<string> {
   const disposition = opts.downloadName === undefined ? undefined : contentDispositionFor(opts.downloadName);
   const cmd = new GetObjectCommand({
-    Bucket: process.env.S3_BUCKET!, Key: key, ResponseContentDisposition: disposition,
+    Bucket: process.env.S3_BUCKET!, Key: key, ResponseContentDisposition: disposition, ResponseCacheControl: opts.cacheControl,
   });
   return getSignedUrl(client(), cmd, { expiresIn: opts.expiresIn, signingDate: opts.signingDate });
 }
 
-/** Presigned GET for a thumbnail. Same URL for the whole UTC hour (ADR-0017). */
+// 1.8qc: thumbnails never change once written (a new photo gets a new id), so the browser may keep one for as long as
+// its link is valid. "private": only this browser, never a shared cache; the link itself still expires (ADR-0017).
+export const THUMB_CACHE_CONTROL = `private, max-age=${THUMB_EXPIRES_SECONDS}, immutable`;
+
+/** Presigned GET for a thumbnail. Same URL for the whole UTC hour (ADR-0017), cached by the browser meanwhile. */
 export function presignThumb(key: string): Promise<string> {
   const signingDate = new Date(Math.floor(Date.now() / HOUR_MS) * HOUR_MS);
-  return presignGet(key, { expiresIn: THUMB_EXPIRES_SECONDS, signingDate });
+  return presignGet(key, { expiresIn: THUMB_EXPIRES_SECONDS, signingDate, cacheControl: THUMB_CACHE_CONTROL });
+}
+
+/**
+ * The 400 px grid thumbnail next to a 1000 px one (1.8q): `events/<e>/thumbs/<p>.webp` → `events/<e>/grid/<p>.webp`,
+ * written by the worker since 1.8qb (no column: the key follows from thumb_key). null for any other layout.
+ */
+export function gridKeyFor(thumbKey: string): string | null {
+  return /^events\/[^/]+\/thumbs\/[^/]+\.webp$/.test(thumbKey) ? thumbKey.replace("/thumbs/", "/grid/") : null;
 }
 
 /** Delete one object. Deleting a missing key is not an error in S3. */
