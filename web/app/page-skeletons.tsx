@@ -6,7 +6,7 @@ import { FilmStrip } from "@/components/film-strip";
 import {
   EVENT_ACTIONS_BAR, EVENT_MAIN, EVENT_TITLE, FIELD, GROUP_MAIN, HOME_MAIN, HOME_TITLE, MEMBERS_HEADING, MEMBER_BADGE,
   MEMBER_ROW, NAV_ROW, NAV_ROW_SUBTITLE, NAV_ROW_TITLE, PAGE_TITLE, SELECT_ROW, SHELL_ROOT, SIDEBAR_ASIDE, SIDEBAR_BODY,
-  SIDEBAR_FOOTER, SIDEBAR_NAME, TOPBAR, TOPBAR_NAME,
+  SIDEBAR_FOOTER, SIDEBAR_NAME, TOPBAR, TOPBAR_NAME, TOPBAR_PIN,
 } from "@/lib/layout";
 
 // One line of text set in `text` classes, drawn as a bar (70% of the line, centred, so stacked lines stay apart).
@@ -44,7 +44,7 @@ function ShellSkeleton({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="lg:hidden" aria-hidden="true">
+        <div className={`lg:hidden ${TOPBAR_PIN}`} aria-hidden="true">
           <div data-testid="topbar" className={TOPBAR}>
             <div className="size-11 shrink-0" />
             <div className="min-w-0 flex-1"><Line text={TOPBAR_NAME} width="w-40" /></div>

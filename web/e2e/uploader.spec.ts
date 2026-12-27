@@ -245,3 +245,25 @@ test("on a phone, the upload pill sits above the bottom bar", withEvent(async (p
   await pill.click();
   await expect(page.locator('li[data-status="done"]')).toHaveCount(1, { timeout: 30_000 });
 }));
+
+// 1.8u: the phone top bar is pinned (its own stacking context); the open menu must still cover the upload pill.
+test("on a phone the open menu covers the upload pill", withEvent(async (page) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(PUTS, async (route) => {
+    if (route.request().method() !== "PUT") return route.continue();
+    await new Promise((r) => setTimeout(r, 6000));
+    await route.continue();
+  });
+  await page.getByLabel("Choose photos").setInputFiles([pic("m1.png", 81)]);
+  await page.getByRole("button", { name: "Close" }).click();
+  const pill = page.getByRole("button", { name: "Uploading 1…" });
+  await expect(pill).toBeVisible();
+  await page.getByRole("button", { name: "All events" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  const onTop = await pill.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+    return !!hit && !!hit.closest(".fixed.inset-0.z-50") && !el.contains(hit);
+  });
+  expect(onTop).toBe(true);
+}));

@@ -9,7 +9,7 @@ import { InviteStatus, useInviteLink } from "@/components/invite-link";
 import { SignOutRow } from "./sign-out-form";
 import { playCue, unlockAudio } from "@/lib/sound";
 import {
-  NAV_ROW, NAV_ROW_SUBTITLE, NAV_ROW_TITLE, SIDEBAR_BODY, SIDEBAR_FOOTER, SIDEBAR_NAME, TOPBAR, TOPBAR_NAME,
+  NAV_ROW, NAV_ROW_SUBTITLE, NAV_ROW_TITLE, SIDEBAR_BODY, SIDEBAR_FOOTER, SIDEBAR_NAME, TOPBAR, TOPBAR_NAME, TOPBAR_PIN,
 } from "@/lib/layout";
 
 export type NavEvent = { id: string; title: string; subtitle: string };
@@ -101,8 +101,11 @@ export function MobileNav({ initials, ...side }: {
   // Back, Escape, focus in and out, and the Tab trap come from the shared helper (components/use-full-screen.ts).
   const { close, closeThen } = useFullScreen({ active: open, onClose: () => setOpen(false), container: panel, initialFocus: "[data-close]", opener: menuBtn });
 
+  // The bar is pinned (sticky, its own stacking context), so the open menu is a sibling, not inside it: inside, its
+  // z-50 would only count within the bar's z-[7], and the upload pill (z-30) would paint over the open menu.
   return (
-    <div className="lg:hidden">
+    <>
+    <div className={`lg:hidden ${TOPBAR_PIN}`}>
       <div data-testid="topbar" className={TOPBAR}>
         <button ref={menuBtn} type="button" aria-label="All events" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}
           className="flex size-11 shrink-0 items-center justify-center">
@@ -113,8 +116,9 @@ export function MobileNav({ initials, ...side }: {
         </p>
         <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center bg-ink text-sm font-bold text-white">{initials}</span>
       </div>
+    </div>
       {open && (
-        <div className="fixed inset-0 z-50">
+        <div className="fixed inset-0 z-50 lg:hidden">
           <div className="absolute inset-0 bg-ink/60" onClick={close} />
           <div ref={panel} role="dialog" aria-modal="true" aria-labelledby="menu-group-name"
             className="pt-safe pl-[env(safe-area-inset-left,0px)] relative h-full w-[312px] max-w-full animate-[slide-in_200ms_ease-out] bg-table-2 shadow-xl">
@@ -122,6 +126,6 @@ export function MobileNav({ initials, ...side }: {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }
