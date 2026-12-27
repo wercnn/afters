@@ -23,3 +23,6 @@ The event grid shows thumbnails from private storage, lets members download orig
 
 ## Consequences
 A thumbnail link stays usable for up to 2 hours after a member loads it, even if they leave the group in the meantime. That is acceptable for 1000 px previews, because originals always go through the access-checked route.
+
+## Amendment (27 Dec 2026, 1.8qc): browser caching and the grid size
+Thumbnail links now also set `response-cache-control: private, max-age=3600, immutable`, so the browser reuses a thumbnail without asking again for an hour. A link is signed at the start of its UTC hour and lives 2 hours, so a cached copy, fetched at any point in that hour, never outlives its link (7200 would have, by up to an hour). `private` keeps it out of shared caches; the link still expires, so a removed member's old links stop working as before. The grid shows a 400 px version next to the 1000 px one (key derived from `thumb_key`, no migration), falling back to the 1000 px one when it is missing.
