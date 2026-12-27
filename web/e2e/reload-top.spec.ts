@@ -29,7 +29,6 @@ test("a reload far down a long page keeps its place, and a first visit is left a
   await page.goto("/signin");
   await page.waitForTimeout(500);
   expect(await page.evaluate(() => window.scrollY)).toBe(60); // not a reload
-  await page.evaluate(() => { addEventListener("pagehide", () => {}); });
   await page.addInitScript(() => { addEventListener("DOMContentLoaded", () => scrollTo(0, 900)); });
   await page.reload();
   await page.waitForTimeout(500);
