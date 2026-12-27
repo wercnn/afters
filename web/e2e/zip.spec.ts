@@ -363,7 +363,8 @@ test("phone action bar: no button text wraps in any zip state", async ({ page })
   });
   // Every control in the bar fits on one line and is a comfortable tap target.
   const fits = async () => {
-    const boxes = await page.getByTestId("event-actions").locator("button, a, p").evaluateAll((els) => els.map((el) => {
+    // Only what is shown: since 1.6lb the zip states are computer-only (hidden on a phone, which saves to the phone instead).
+    const boxes = await page.getByTestId("event-actions").locator("button, a, p").evaluateAll((els) => els.filter((el) => el.getClientRects().length > 0).map((el) => {
       const r = el.getBoundingClientRect();
       const lineHeight = parseFloat(getComputedStyle(el).lineHeight) || 28;
       return { tag: el.tagName, text: el.textContent, h: r.height, w: r.width, wraps: el.scrollHeight > el.clientHeight + 1,
@@ -381,7 +382,7 @@ test("phone action bar: no button text wraps in any zip state", async ({ page })
     }
   };
   try {
-    await expect(page.getByText("Nothing to download yet")).toBeVisible();
+    await expect(page.getByText("Nothing to save yet")).toBeVisible();
     await fits();
 
     await page.getByLabel("Choose photos").setInputFiles([{ name: "p.png", mimeType: "image/png", buffer: png(70, 70, 70) }]);
@@ -394,14 +395,16 @@ test("phone action bar: no button text wraps in any zip state", async ({ page })
     const { data: ready } = await admin.from("jobs").insert({ type: "build_zip", status: "done", payload: { event_id: eventId } }).select("id").single();
     await s3.send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: `events/${eventId}/zips/${ready!.id}.zip`, Body: Buffer.from("zip") }));
     await page.reload();
-    await expect(page.getByRole("link", { name: /^Save \d+ photos? \(zip\)$/ })).toBeVisible();
-    await expect(page.getByText(/This zip is missing/)).toHaveCount(0);
+    // Since 1.6lb a phone never shows the zip states: the Save to phone button stays, and the bar still fits.
+    await expect(page.getByRole("button", { name: "Save 1 photo to your phone" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Save \d+ photos? \(zip\)$/ })).toBeHidden();
     await fits();
 
     // stale: the latest done job is older than the photo.
     await admin.from("jobs").update({ created_at: new Date(Date.now() - 3600_000).toISOString() }).eq("id", ready!.id);
     await page.reload();
-    await expect(page.getByText("This zip is missing 1 newer photo.")).toBeVisible();
+    await expect(page.getByText("This zip is missing 1 newer photo.")).toBeHidden();
+    await expect(page.getByRole("button", { name: "Save 1 photo to your phone" })).toBeVisible();
     await fits();
   } finally {
     await cleanup(admin, eventId);
