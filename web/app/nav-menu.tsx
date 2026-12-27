@@ -9,7 +9,7 @@ import { InviteStatus, useInviteLink } from "@/components/invite-link";
 import { SignOutRow } from "./sign-out-form";
 import { playCue, unlockAudio } from "@/lib/sound";
 import {
-  NAV_ROW, NAV_ROW_SUBTITLE, NAV_ROW_TITLE, SIDEBAR_BODY, SIDEBAR_FOOTER, SIDEBAR_NAME, TOPBAR, TOPBAR_NAME,
+  NAV_ROW, NAV_ROW_SUBTITLE, NAV_ROW_TITLE, SIDEBAR_BODY, SIDEBAR_FOOTER, SIDEBAR_NAME, TOPBAR, TOPBAR_NAME, TOPBAR_PIN,
 } from "@/lib/layout";
 
 export type NavEvent = { id: string; title: string; subtitle: string };
@@ -102,7 +102,7 @@ export function MobileNav({ initials, ...side }: {
   const { close, closeThen } = useFullScreen({ active: open, onClose: () => setOpen(false), container: panel, initialFocus: "[data-close]", opener: menuBtn });
 
   return (
-    <div className="lg:hidden">
+    <div className={`lg:hidden ${TOPBAR_PIN}`}>
       <div data-testid="topbar" className={TOPBAR}>
         <button ref={menuBtn} type="button" aria-label="All events" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}
           className="flex size-11 shrink-0 items-center justify-center">

@@ -11,6 +11,10 @@ export const NAV_ROW = "flex min-h-11 flex-col justify-center px-3 py-2 leading-
 export const NAV_ROW_TITLE = "text-xl font-semibold";
 export const NAV_ROW_SUBTITLE = "text-[17px]";
 export const TOPBAR = "flex h-14 items-center gap-2 px-1.5 pr-3.5";
+// The phone top bar stays at the top while the page scrolls (1.8u, owner pick 27 Dec): the Google app on iOS 26 can
+// leave a reloaded page scrolled 60 px down where it can't be dragged back, and the menu button must stay reachable.
+// Above the page and its bottom bars, below the viewer (z-10), the uploader (z-30) and the menu (z-50).
+export const TOPBAR_PIN = "sticky top-[env(safe-area-inset-top,0px)] z-[7] border-b border-rule bg-table";
 export const TOPBAR_NAME = "text-xl font-semibold";
 
 // Event page.

@@ -73,7 +73,7 @@ Used in the photo grid, the empty event, invite and sign-in pages, and the viewe
 - all events, newest first: title, then date and photo count; the current one is white on `ink`
 - pinned to the bottom: member count and "Invite friends"
 
-**Phone and tablet:** a 56 px top bar (menu button, group name, your initials), and nothing else. The event chips row was removed by owner choice, so the menu is the only event list on phone (New event, events, members, Invite friends). The menu button slides in the same sidebar, 312 px wide, over a dark overlay. It closes with its button, Escape or a tap outside, and focus returns to the menu button.
+**Phone and tablet:** a 56 px top bar (menu button, group name, your initials), and nothing else. It stays at the top while the page scrolls, with a hairline under it (owner pick, 27 Dec), so the menu is always one tap away. The event chips row was removed by owner choice, so the menu is the only event list on phone (New event, events, members, Invite friends). The menu button slides in the same sidebar, 312 px wide, over a dark overlay. It closes with its button, Escape or a tap outside, and focus returns to the menu button.
 
 **Pinned bar (phone):** "Upload photos" on the first row and the one download button (see "Download button") on the row below, both full width, whatever is selected, so the buttons never move when a name is tapped (owner pick A, 27 Dec). Notes such as "Made 14:05" sit above them. The bar is at the bottom, above the safe area (`env(safe-area-inset-bottom)`). The page leaves room below its last item for the bar's real height (the bar sets `--event-bar-h`, read by `EVENT_MAIN` and the Delete event panel's scroll margin), so nothing is hidden behind it whatever state the bar is in.
 
