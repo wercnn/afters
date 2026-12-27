@@ -7,7 +7,7 @@
 // Event zip states: idle, Zipping (disabled), "Taking a while" with Try again (pending over 10 minutes), Save N photos
 // (zip) (or, when newer photos aren't in it, a note and Make a new zip as the main button), or the failure line.
 // The 3 s refresh while preparing lives in Grid.
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { EVENT_ACTIONS_BAR } from "@/lib/layout";
 import { SELECTION_MAX, byParam, eventPath, type SelectionState } from "@/lib/selection";
@@ -26,8 +26,10 @@ const noop = () => () => {};
 const note = "basis-full text-center text-sm lg:basis-auto";
 const noteLine = `${note} order-first text-ink-2 lg:order-none lg:text-left`;
 
-// Phone: one line per button, so labels never wrap; the buttons share the row.
+// Phone: one line per button, so labels never wrap. Upload always has the whole first row and the download button the
+// next, whatever is selected (owner pick A, 27 Dec: before, a short label squeezed in beside Upload and the buttons jumped).
 const grow = "flex-1 whitespace-nowrap max-lg:px-3 lg:flex-none";
+const uploadRow = "max-lg:basis-full";
 // A person's name or a long sentence may wrap on a phone.
 const growWrap = "flex-[1.5] max-lg:px-2 lg:flex-none";
 // A quiet text link on its own row on a phone (a 44 px tap target), inline from 1024 px.
@@ -80,7 +82,7 @@ function PersonDownload({ filter, requestSelectionZip }: { filter: { name: strin
     <form action={requestSelectionZip} className="contents">
       {filter.ids.map((id) => <input key={id} type="hidden" name="photo" value={id} />)}
       <SubmitButton className={`btn btn-secondary min-w-0 ${growWrap}`}>
-        <span className="max-lg:hidden"><DownloadIcon /></span>
+        <DownloadIcon />
         {/* A long name is cut with an ellipsis; the button's accessible name keeps all of it. */}
         <span className="min-w-0 truncate">Download {filter.name === null ? "your" : `${filter.name}’s`} {plural(filter.ids.length)}</span>
       </SubmitButton>
@@ -105,10 +107,23 @@ export function EventActions({ zip, hasReady, readyCount, eventId, requestZip, a
   const stale = hasReady && zip.state === "ready" && zip.newer > 0;
   const inZip = plural(Math.max(readyCount - (zip.state === "ready" ? zip.newer : 0), 0));
   const all = plural(readyCount);
+  // On a phone the bar is fixed at the bottom and its height depends on its state (two button rows, sometimes a note or
+  // "Choose again"). The page leaves exactly that much room below its last item (EVENT_MAIN reads --event-bar-h).
+  const barRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const set = () => root.style.setProperty("--event-bar-h", `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => { ro.disconnect(); root.style.removeProperty("--event-bar-h"); };
+  }, []);
   return (
-    <div data-testid="event-actions"
+    <div data-testid="event-actions" ref={barRef}
       className={EVENT_ACTIONS_BAR}>
-      <button type="button" className={`btn ${stale && !filter && !selection ? "btn-secondary" : "btn-primary"} ${grow}`}
+      <button type="button" className={`btn ${stale && !filter && !selection ? "btn-secondary" : "btn-primary"} ${grow} ${uploadRow}`}
         onClick={() => document.getElementById("photo-input")?.click()}>
         <UploadIcon />Upload photos
       </button>

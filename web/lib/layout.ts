@@ -14,7 +14,7 @@ export const TOPBAR = "flex h-14 items-center gap-2 px-1.5 pr-3.5";
 export const TOPBAR_NAME = "text-xl font-semibold";
 
 // Event page.
-export const EVENT_MAIN = "mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-[14px] pb-[calc(110px+env(safe-area-inset-bottom))] lg:p-7";
+export const EVENT_MAIN = "mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-[14px] pb-[calc(var(--event-bar-h,140px)+16px)] lg:p-7";
 export const EVENT_TITLE = "font-bold leading-none lg:text-[72px]";
 export const EVENT_ACTIONS_BAR =
   "fixed inset-x-0 bottom-0 z-[5] flex flex-wrap items-center gap-2 border-t border-rule bg-table pl-[calc(14px+env(safe-area-inset-left,0px))] pr-[calc(14px+env(safe-area-inset-right,0px))] pt-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] lg:static lg:border-0 lg:bg-transparent lg:p-0";

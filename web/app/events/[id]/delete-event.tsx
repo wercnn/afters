@@ -32,7 +32,7 @@ export function DeleteEvent({ title, photoCount, action }: {
   }
   return (
     <section ref={panel} aria-labelledby="delete-event-heading"
-      className="flex max-w-xl scroll-mb-[calc(130px+env(safe-area-inset-bottom))] flex-col gap-3 border-2 border-pen p-4 lg:scroll-mb-6"
+      className="flex max-w-xl scroll-mb-[calc(var(--event-bar-h,140px)+16px)] flex-col gap-3 border-2 border-pen p-4 lg:scroll-mb-6"
       onKeyDown={(e) => { if (e.key === "Escape") close(); }}>
       <h2 id="delete-event-heading" className="text-2xl font-bold">Delete this event?</h2>
       <p>This deletes “{title}” for everyone in the group. {photos} It can’t be undone.</p>
