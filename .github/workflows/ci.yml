@@ -31,11 +31,15 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: 3.8.0
-      # The start twice failed with port 54322 in use (#61, #68; cause unknown, passed on rerun). Stopping first is
-      # harmless on a fresh runner and clears anything that holds the ports.
+      # Stopping first is harmless on a fresh runner and clears any leftover containers (see the port note below).
       - name: Stop any leftover Supabase
         run: supabase stop --no-backup || true
       # Keep auth, db, rest, storage, kong and mailpit; skip the rest.
+      # The local Supabase ports (54320-54329) are inside Linux's ephemeral port range, so an outgoing connection made
+      # while the images download can take one, and the start fails with "address already in use" (seen on 4 main runs
+      # on 27 Dec, and #61, #68). Reserving them keeps the kernel from handing them out.
+      - name: Reserve the Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Start Supabase
         run: supabase start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - name: Write .env from supabase status
@@ -69,6 +73,11 @@ jobs:
           version: 3.8.0
       - name: Stop any leftover Supabase
         run: supabase stop --no-backup || true
+      # The local Supabase ports (54320-54329) are inside Linux's ephemeral port range, so an outgoing connection made
+      # while the images download can take one, and the start fails with "address already in use" (seen on 4 main runs
+      # on 27 Dec, and #61, #68). Reserving them keeps the kernel from handing them out.
+      - name: Reserve the Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - name: Start Supabase
         run: supabase start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
       - name: Write .env from supabase status
