@@ -204,13 +204,13 @@ Owner's list of 2026-12-26 (work in this order; if one waits for the owner, carr
 - [x] **1.8s Phone fixes from the owner's check (27 Dec).** The invite sound plays as the share sheet opens on a phone; a reload near the top starts at the top (Google app on iOS 26).
 - [x] **1.8t Phone bottom bar in two rows** (owner pick A): Upload on top, download below, whatever is selected; the page leaves room for the bar's real height.
 - [ ] **1.8r Polish follow-ups.** (a) Check whether "Event deleted" and the error banners can get stuck in the address the way the sign-out note did (a server-action redirect writing the URL after the banner cleared it). (b) Remove the temporary `?debug=viewport` diagnostic (#92) once the Google-app reload issue is understood. (c) The sweep's low-priority items (findings in the 1.8o sweep page).
-- [ ] **1.11 Videos.** Owner, 27 Dec: friends will send videos with their photos (last year's events too), so they must go into the same event, not somewhere else. Today they are refused at upload ("Not added, photos only") and nothing is stored. Steps, each its own PR:
+- [ ] **1.10 [YOU] Real use.** Test on your phone, then use it at a real event.
+- [ ] **1.11 Videos (after real use; owner: not needed right now).** Owner, 27 Dec: friends will send videos with their photos (last year's events too), so they must go into the same event, not somewhere else. Today they are refused at upload ("Not added, photos only") and nothing is stored. Steps, each its own PR:
   - [ ] **1.11a Options page first. {opus}** Show at phone and desktop size: how a video looks in the grid (poster frame, a play mark, its length) and in the viewer; the size limit (phone videos are often 100–400 MB a minute in 4K); whether zips include videos. Write an ADR (amends ADR-0014) with the owner's picks, storage use against R2's free 10 GB, and the data-model change (a media type and duration on `photos`, or a separate table).
   - [ ] **1.11b Upload.** Accept common phone video types (MP4/MOV/HEVC) up to the agreed limit, straight to R2 like photos (`events/<id>/originals/`), with resumable or multipart upload if the limit needs it; sha256 duplicate skip as for photos.
   - [ ] **1.11c Worker.** A poster frame (and its 400 px grid copy) and the duration, with a video tool added to the worker image; no other processing.
   - [ ] **1.11d Grid and viewer.** The poster with a play mark and length in the grid; the viewer plays it (no autoplay with sound); Download original works.
   - [ ] **1.11e Zips, deletes, awards.** Zips follow the owner's pick; photo/event/account deletes remove the video and its poster; awards and faces ignore videos for now.
-- [ ] **1.10 [YOU] Real use.** Test on your phone, then use it at a real event.
 
 ## M2 — Faces ("who is this?" instead of tagging)
 
