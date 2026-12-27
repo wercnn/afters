@@ -45,26 +45,25 @@ test("a signed-out reload of an event with ?by= keeps the filter through sign-in
   await expect(page.getByRole("group", { name: "Photos by" }).getByRole("link", { name: new RegExp(`^${LONG}`) })).toHaveAttribute("aria-current", "true");
 });
 
-test.describe("an iPhone", () => {
-  test.use(IPHONE);
-  test("a long name with no spaces never scrolls the page sideways at 390 px", async ({ page }) => {
-    const { eventId, longId } = await setup(page);
-    for (const path of [`/events/${eventId}`, `/events/${eventId}?by=${longId}`]) {
-      await page.goto(path);
-      await expect(page.getByRole("group", { name: "Photos by" })).toBeVisible();
-      const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-      expect(over, path).toBeLessThanOrEqual(0);
-      // The page may hide sideways overflow, so also check the row and the download button stay inside the window.
-      const row = (await page.getByRole("group", { name: "Photos by" }).boundingBox())!;
-      expect(row.x + row.width, path).toBeLessThanOrEqual(390);
-      if (path.includes("by=")) {
-        const button = page.getByRole("button", { name: new RegExp(`^Save ${LONG}’s 1 photo$`) });
-        await expect(button).toBeVisible();
-        const box = (await button.boundingBox())!;
-        expect(box.x + box.width, path).toBeLessThanOrEqual(390);
-      }
+test("a long name with no spaces never scrolls the page sideways at 390 px", async ({ browser }) => {
+  // An iPhone, not a desktop Chrome at phone width (1.8w: saving follows the device).
+  const page = await (await browser.newContext(IPHONE)).newPage();
+  const { eventId, longId } = await setup(page);
+  for (const path of [`/events/${eventId}`, `/events/${eventId}?by=${longId}`]) {
+    await page.goto(path);
+    await expect(page.getByRole("group", { name: "Photos by" })).toBeVisible();
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    expect(over, path).toBeLessThanOrEqual(0);
+    // The page may hide sideways overflow, so also check the row and the download button stay inside the window.
+    const row = (await page.getByRole("group", { name: "Photos by" }).boundingBox())!;
+    expect(row.x + row.width, path).toBeLessThanOrEqual(390);
+    if (path.includes("by=")) {
+      const button = page.getByRole("button", { name: new RegExp(`^Save ${LONG}’s 1 photo$`) });
+      await expect(button).toBeVisible();
+      const box = (await button.boundingBox())!;
+      expect(box.x + box.width, path).toBeLessThanOrEqual(390);
     }
-  });
+  }
 });
 
 test("someone whose photos are all duplicates gets a line, not a blank album", async ({ page }) => {

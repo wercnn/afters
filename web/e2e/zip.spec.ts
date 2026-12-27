@@ -351,67 +351,66 @@ test("a zip made before newer photos says how many are missing, and Make a new z
   }
 });
 
-test.describe("an iPhone", () => {
-  test.use(IPHONE);
-  test("phone action bar: no button text wraps in any zip state", async ({ page }) => {
-    test.setTimeout(180_000);
-    const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
-    await admin.storage.createBucket(process.env.S3_BUCKET!);
-    const eventId = await newZipEvent(page, "phone");
-    const s3 = new S3Client({
-      endpoint: process.env.S3_ENDPOINT!, region: process.env.S3_REGION || "auto", forcePathStyle: true,
-      credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID!, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY! },
-    });
-    // Every control in the bar fits on one line and is a comfortable tap target.
-    const fits = async () => {
-      // Only what is shown: since 1.6lb the zip states are computer-only (hidden on a phone, which saves to the phone
-      // instead), and the Save button's progress line is for screen readers only (sr-only).
-      const boxes = await page.getByTestId("event-actions").locator("button, a, p").evaluateAll((els) => els.filter((el) => el.getClientRects().length > 0 && !(el.getAttribute("role") === "status" && el.classList.contains("sr-only"))).map((el) => {
-        const r = el.getBoundingClientRect();
-        const lineHeight = parseFloat(getComputedStyle(el).lineHeight) || 28;
-        return { tag: el.tagName, text: el.textContent, h: r.height, w: r.width, wraps: el.scrollHeight > el.clientHeight + 1,
-          overflows: el.scrollWidth > el.clientWidth + 1,
-          lines: el.tagName === "P" ? Math.round(r.height / lineHeight) : 1 };
-      }));
-      expect(boxes.length).toBeGreaterThan(1);
-      for (const b of boxes) {
-        expect(b.wraps, `${b.text} wraps`).toBe(false);
-        expect(b.overflows, `${b.text} runs off sideways`).toBe(false);
-        expect(b.lines, `${b.text} is one line`).toBe(1);
-        expect(b.h, `${b.text} height`).toBeLessThanOrEqual(56);
-        if (b.tag !== "P") expect(b.h, `${b.text} tap target`).toBeGreaterThanOrEqual(44);
-        expect(b.w, `${b.text} within the screen`).toBeLessThanOrEqual(362);
-      }
-    };
-    try {
-      await expect(page.getByText("Nothing to save yet")).toBeVisible();
-      await fits();
-
-      await page.getByLabel("Choose photos").setInputFiles([{ name: "p.png", mimeType: "image/png", buffer: png(70, 70, 70) }]);
-      await expect(page.locator('li[data-status="done"]')).toHaveCount(1);
-      await page.reload();
-      await expect(page.getByRole("img", { name: "p.png" })).toBeVisible({ timeout: 60_000 });
-      await fits(); // none
-
-      // ready: a done job made after the photo, with its zip in storage.
-      const { data: ready } = await admin.from("jobs").insert({ type: "build_zip", status: "done", payload: { event_id: eventId } }).select("id").single();
-      await s3.send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: `events/${eventId}/zips/${ready!.id}.zip`, Body: Buffer.from("zip") }));
-      await page.reload();
-      // Since 1.6lb a phone never shows the zip states: the Save to phone button stays, and the bar still fits.
-      await expect(page.getByRole("button", { name: "Save 1 photo to your phone" })).toBeVisible();
-      await expect(page.getByRole("link", { name: /^Save \d+ photos? \(zip\)$/ })).toBeHidden();
-      await fits();
-
-      // stale: the latest done job is older than the photo.
-      await admin.from("jobs").update({ created_at: new Date(Date.now() - 3600_000).toISOString() }).eq("id", ready!.id);
-      await page.reload();
-      await expect(page.getByText("This zip is missing 1 newer photo.")).toBeHidden();
-      await expect(page.getByRole("button", { name: "Save 1 photo to your phone" })).toBeVisible();
-      await fits();
-    } finally {
-      await cleanup(admin, eventId);
-    }
+test("phone action bar: no button text wraps in any zip state", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  await admin.storage.createBucket(process.env.S3_BUCKET!);
+  // An iPhone, not a desktop Chrome at phone width (1.8w: saving follows the device).
+  const page = await (await browser.newContext(IPHONE)).newPage();
+  const eventId = await newZipEvent(page, "phone");
+  const s3 = new S3Client({
+    endpoint: process.env.S3_ENDPOINT!, region: process.env.S3_REGION || "auto", forcePathStyle: true,
+    credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID!, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY! },
   });
+  // Every control in the bar fits on one line and is a comfortable tap target.
+  const fits = async () => {
+    // Only what is shown: since 1.6lb the zip states are computer-only (hidden on a phone, which saves to the phone
+    // instead), and the Save button's progress line is for screen readers only (sr-only).
+    const boxes = await page.getByTestId("event-actions").locator("button, a, p").evaluateAll((els) => els.filter((el) => el.getClientRects().length > 0 && !(el.getAttribute("role") === "status" && el.classList.contains("sr-only"))).map((el) => {
+      const r = el.getBoundingClientRect();
+      const lineHeight = parseFloat(getComputedStyle(el).lineHeight) || 28;
+      return { tag: el.tagName, text: el.textContent, h: r.height, w: r.width, wraps: el.scrollHeight > el.clientHeight + 1,
+        overflows: el.scrollWidth > el.clientWidth + 1,
+        lines: el.tagName === "P" ? Math.round(r.height / lineHeight) : 1 };
+    }));
+    expect(boxes.length).toBeGreaterThan(1);
+    for (const b of boxes) {
+      expect(b.wraps, `${b.text} wraps`).toBe(false);
+      expect(b.overflows, `${b.text} runs off sideways`).toBe(false);
+      expect(b.lines, `${b.text} is one line`).toBe(1);
+      expect(b.h, `${b.text} height`).toBeLessThanOrEqual(56);
+      if (b.tag !== "P") expect(b.h, `${b.text} tap target`).toBeGreaterThanOrEqual(44);
+      expect(b.w, `${b.text} within the screen`).toBeLessThanOrEqual(362);
+    }
+  };
+  try {
+    await expect(page.getByText("Nothing to save yet")).toBeVisible();
+    await fits();
+
+    await page.getByLabel("Choose photos").setInputFiles([{ name: "p.png", mimeType: "image/png", buffer: png(70, 70, 70) }]);
+    await expect(page.locator('li[data-status="done"]')).toHaveCount(1);
+    await page.reload();
+    await expect(page.getByRole("img", { name: "p.png" })).toBeVisible({ timeout: 60_000 });
+    await fits(); // none
+
+    // ready: a done job made after the photo, with its zip in storage.
+    const { data: ready } = await admin.from("jobs").insert({ type: "build_zip", status: "done", payload: { event_id: eventId } }).select("id").single();
+    await s3.send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: `events/${eventId}/zips/${ready!.id}.zip`, Body: Buffer.from("zip") }));
+    await page.reload();
+    // Since 1.6lb a phone never shows the zip states: the Save to phone button stays, and the bar still fits.
+    await expect(page.getByRole("button", { name: "Save 1 photo to your phone" })).toBeVisible();
+    await expect(page.getByRole("link", { name: /^Save \d+ photos? \(zip\)$/ })).toBeHidden();
+    await fits();
+
+    // stale: the latest done job is older than the photo.
+    await admin.from("jobs").update({ created_at: new Date(Date.now() - 3600_000).toISOString() }).eq("id", ready!.id);
+    await page.reload();
+    await expect(page.getByText("This zip is missing 1 newer photo.")).toBeHidden();
+    await expect(page.getByRole("button", { name: "Save 1 photo to your phone" })).toBeVisible();
+    await fits();
+  } finally {
+    await cleanup(admin, eventId);
+  }
 });
 
 test("Select 2 of 3 photos: the selection zip holds exactly those 2; Cancel and Escape clear the ticks", async ({ page, browser }) => {
