@@ -2,10 +2,10 @@
 // Upload and the wide Save to phone button, the same boxes on Everyone and on one person.
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
-import { finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
+import { IPHONE, finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
-test.use({ viewport: { width: 390, height: 844 } });
+test.use(IPHONE);
 
 test("the phone's Upload and Save buttons stay put when a name is tapped", async ({ page }) => {
   const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);

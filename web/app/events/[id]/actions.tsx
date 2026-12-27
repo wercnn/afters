@@ -13,6 +13,7 @@ import { EVENT_ACTIONS_BAR } from "@/lib/layout";
 import { SELECTION_MAX, byParam, eventPath, type SelectionState } from "@/lib/selection";
 import { useFilter } from "./use-filter";
 import { SaveToPhone, type SavePhoto } from "./save-to-phone";
+import { ByDevice } from "./by-device";
 import { SubmitButton, type ZipState } from "./grid";
 
 const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, "aria-hidden": true } as const;
@@ -113,6 +114,7 @@ export function EventActions({ zip, hasReady, readyCount, eventId, requestZip, a
   // Phone: Save to phone for what is shown (no zip on a phone, owner 27 Dec).
   const shownIds = filter ? new Set(filter.ids) : null;
   const toSave = shownIds ? phonePhotos.filter((p) => shownIds.has(p.id)) : phonePhotos;
+  const downloadLabel = `Download ${filter ? `${filter.name === null ? "your" : `${filter.name}’s`} ` : ""}${plural(toSave.length)}`;
   const saveLabel = `Save ${filter ? `${filter.name === null ? "your" : `${filter.name}’s`} ` : ""}${plural(toSave.length)}${filter ? "" : " to your phone"}`;
   // On a phone the bar is fixed at the bottom and its height depends on its state (two button rows, sometimes a note or
   // "Choose again"). The page leaves exactly that much room below its last item (EVENT_MAIN reads --event-bar-h).
@@ -134,9 +136,8 @@ export function EventActions({ zip, hasReady, readyCount, eventId, requestZip, a
         aria-label="Upload photos" onClick={() => document.getElementById("photo-input")?.click()}>
         <span className="lg:hidden"><PlusIcon /></span><span className="contents max-lg:hidden"><UploadIcon />Upload photos</span>
       </button>
-      <div className="contents lg:hidden"><SaveToPhone key={filterId ?? "all"} eventId={eventId} photos={toSave} label={saveLabel} /></div>
-      {/* From 1024 px: the zip, as before. */}
-      <div className="contents max-lg:hidden">
+      {/* Phone or computer is the device's call, not the width's (1.8w): a computer gets the zip at any width. */}
+      <ByDevice phone={<SaveToPhone key={filterId ?? "all"} eventId={eventId} photos={toSave} label={saveLabel} downloadLabel={downloadLabel} />} computer={<>
       {selection ? (
         <SelectionDownload selection={selection} eventId={eventId} backHref={backHref} />
       ) : filter ? (
@@ -182,7 +183,7 @@ export function EventActions({ zip, hasReady, readyCount, eventId, requestZip, a
           <SubmitButton className={`btn btn-secondary ${grow}`}><DownloadIcon />Download all {all}</SubmitButton>
         </form>
       )}
-      </div>
+      </>} />
     </div>
   );
 }

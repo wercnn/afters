@@ -11,6 +11,7 @@ import { SELECT_ROW } from "@/lib/layout";
 import { SELECTION_MAX, byParam, toggleId, type SelectionState } from "@/lib/selection";
 import { useFilter } from "./use-filter";
 import { SaveToPhone } from "./save-to-phone";
+import { ByDevice, useSaveMethod } from "./by-device";
 export { SubmitButton };
 
 export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; gridUrl?: string | null; bytes?: number | null; mime?: string | null; createdAt: string; processingSince: string | null; uploaderId: string; uploaderName: string; takenAt: string | null };
@@ -202,24 +203,28 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
             <p role="status" className="sr-only">
               {chosen.length === 0 ? "Tap photos to select them" : `${chosen.length} selected${chosen.length >= SELECTION_MAX ? ` (${SELECTION_MAX} at most)` : ""}`}
             </p>
-            {/* Phone: one tap saves the ticked photos to the phone and leaves Select mode (1.6lb, 1.6le); from 1024 px a
-                selection zip, as before. */}
-            <div className="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
-              {chosen.length > 0 ? (
-                <SaveToPhone key={`selection:${chosen.join(",")}`} selection onDone={stopSelecting} eventId={eventId} label={`Save ${plural(chosen.length)} to your phone`}
-                  photos={viewable.filter((p) => chosen.includes(p.id)).map((p) => ({ id: p.id, name: p.name, bytes: p.bytes ?? null, mime: p.mime ?? null }))} />
-              ) : (
-                <button type="button" disabled className="btn btn-secondary min-w-0 flex-1 whitespace-nowrap opacity-60">Tick photos to save them</button>
-              )}
-            </div>
-            <form action={requestSelectionZip} className="flex flex-1 gap-2 max-lg:hidden lg:flex-none">
-              {chosen.map((id) => <input key={id} type="hidden" name="photo" value={id} />)}
-              {chosen.length > 0 ? (
-                <SubmitButton className="btn btn-primary flex-1 whitespace-nowrap lg:flex-none">Download {plural(chosen.length)}</SubmitButton>
-              ) : (
-                <button type="button" disabled className="btn btn-secondary whitespace-nowrap opacity-60">Tick photos to download them</button>
-              )}
-            </form>
+            {/* Phone (by device, 1.8w): one tap saves the ticked photos to the phone and leaves Select mode (1.6lb, 1.6le);
+                a computer, at any width, gets a selection zip, as before. */}
+            <ByDevice phone={
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                {chosen.length > 0 ? (
+                  <SaveToPhone key={`selection:${chosen.join(",")}`} selection onDone={stopSelecting} eventId={eventId} label={`Save ${plural(chosen.length)} to your phone`}
+                    downloadLabel={`Download ${plural(chosen.length)}`}
+                    photos={viewable.filter((p) => chosen.includes(p.id)).map((p) => ({ id: p.id, name: p.name, bytes: p.bytes ?? null, mime: p.mime ?? null }))} />
+                ) : (
+                  <SelectHint />
+                )}
+              </div>
+            } computer={
+              <form action={requestSelectionZip} className="flex flex-1 gap-2 lg:flex-none">
+                {chosen.map((id) => <input key={id} type="hidden" name="photo" value={id} />)}
+                {chosen.length > 0 ? (
+                  <SubmitButton className="btn btn-primary flex-1 whitespace-nowrap lg:flex-none">Download {plural(chosen.length)}</SubmitButton>
+                ) : (
+                  <button type="button" disabled className="btn btn-secondary whitespace-nowrap opacity-60">Tick photos to download them</button>
+                )}
+              </form>
+            } />
             <button type="button" onClick={stopSelecting} className="btn btn-secondary whitespace-nowrap">Cancel</button>
           </div>
         </div>
@@ -232,4 +237,10 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
       )}
     </section>
   );
+}
+
+// With nothing ticked: "Tick photos to save them" on an iPhone or iPad, "… to download them" on Android.
+function SelectHint() {
+  const verb = useSaveMethod() === "download" ? "download" : "save";
+  return <button type="button" disabled className="btn btn-secondary min-w-0 flex-1 whitespace-nowrap opacity-60">Tick photos to {verb} them</button>;
 }

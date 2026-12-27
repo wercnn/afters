@@ -2,7 +2,7 @@
 
 - Status: accepted
 - Date: 2026-12-27
-- Tasks: 1.6l, 1.6la, 1.6lb
+- Tasks: 1.6l, 1.6la, 1.6lb, 1.8w (amendment)
 - PRs: #99 (device test page), #113
 - Docs affected: docs/design.md, docs/architecture.md
 
@@ -24,3 +24,13 @@ On a phone (below 1024 px) the bottom bar is one row: a square "+" for Upload an
 - HEIC originals are shared as HEIC (fine on iPhone; an Android browser that refuses them falls back to downloads).
 - "Saved" is per phone and per browser; clearing site data shows Save again. It is a convenience, not a record.
 - The 500-photo zip cap applies on computers only; a phone saves any number in batches.
+
+## Amendment (1.8w, 27 Dec): by device, not width
+Owner decision A. Width was a guess at the device: a sideways iPad got the zip and a narrow laptop window got "Save to phone". The device now decides, in one place (`web/lib/device.ts`, used through `ByDevice` / `useSaveMethod` in `app/events/[id]/by-device.tsx` by the action bar, the Select bar and the viewer). Layout still follows width.
+- iPhone and iPad: the share sheet into Photos, as above. iPadOS Safari reports a Mac, so a "Macintosh" with more than one touch point counts as an iPad (no Mac has a touch screen).
+- Android: plain downloads from the first tap ("Download 6 photos", "Download photo"), no share sheet: its share sheet often has no plain save, while downloads land in the gallery. **Not tested on a real Android phone.**
+- Computers, at any window width: the computer download (zip, or the original in the viewer).
+- Before hydration the page can't know the device and falls back to width, as before; both sides stay mounted, so the correction remounts nothing.
+- A download is never called "Saved": it ends on "Download started". When an iPhone or iPad falls back to downloading (no share sheet for files, refused files, a failed share), the button says "Download started (in Files)" and the status line says the photos went to Files, not Photos. Downloads aren't remembered as saved, so the button offers them again.
+
+Alternatives: a server-side guess from the User-Agent header (can't see an iPad's touch screen, so it would still need the client check); `pointer: coarse` media queries (true on touch laptops too).

@@ -106,3 +106,10 @@ export async function expectVisible(locator: Locator) {
   });
   expect(covered, "another element covers the centre of this one").toBe(false);
 }
+
+// Device identities for phone tests (1.8w): saving follows the device, not the width, so a phone test must look like
+// a phone, not a desktop Chrome at phone width (which is a narrow laptop window, and gets the computer download).
+export const IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1";
+export const ANDROID_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
+export const IPHONE = { viewport: { width: 390, height: 844 }, userAgent: IPHONE_UA, hasTouch: true };
+export const ANDROID = { viewport: { width: 390, height: 844 }, userAgent: ANDROID_UA, hasTouch: true };
