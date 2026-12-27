@@ -8,7 +8,8 @@ import { Viewer } from "./viewer";
 import { frameNumbers, newestFirst } from "@/lib/frames";
 import { SubmitButton } from "@/components/submit-button";
 import { SELECT_ROW } from "@/lib/layout";
-import { SELECTION_MAX, toggleId, type SelectionState } from "@/lib/selection";
+import { SELECTION_MAX, byParam, toggleId, type SelectionState } from "@/lib/selection";
+import { useFilter } from "./use-filter";
 export { SubmitButton };
 
 export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; createdAt: string; processingSince: string | null; uploaderId: string; uploaderName: string; takenAt: string | null };
@@ -35,11 +36,26 @@ const Tick = () => (
 );
 const plural = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
 
-export function Grid({ photos, filterId, filterName, groupName, eventTitle, retry, zip, currentUserId, isOwner, deletePhoto, selection, requestSelectionZip }: {
-  photos: GridPhoto[]; filterId: string | null; filterName?: string; groupName: string; eventTitle: string; retry: (photoId: string) => Promise<void>;
+type GridProps = {
+  photos: GridPhoto[]; groupName: string; eventTitle: string; retry: (photoId: string) => Promise<void>;
   zip: ZipState;
   currentUserId: string; isOwner: boolean; deletePhoto: (photoId: string) => Promise<void>;
-  selection: SelectionState | null; requestSelectionZip: (form: FormData) => Promise<void>;
+  selection: SelectionState | null;
+};
+
+// The person shown comes from the address (1.8qa), so a "Photos by" tap filters at once. A different person remounts
+// the grid, which leaves Select mode and clears the ticks, as a page load did before.
+export function Grid({ uploaderIds, names, requestSelectionZip, ...props }: GridProps & {
+  uploaderIds: string[]; names: Record<string, string>; requestSelectionZip: (by: string | null, form: FormData) => Promise<void>;
+}) {
+  const filterId = useFilter(props.currentUserId, uploaderIds);
+  const by = byParam(filterId, props.currentUserId);
+  return <FilteredGrid key={filterId ?? "all"} {...props} filterId={filterId} filterName={filterId ? names[filterId] : undefined}
+    requestSelectionZip={(form) => requestSelectionZip(by, form)} />;
+}
+
+function FilteredGrid({ photos, filterId, filterName, groupName, eventTitle, retry, zip, currentUserId, isOwner, deletePhoto, selection, requestSelectionZip }: GridProps & {
+  filterId: string | null; filterName?: string; requestSelectionZip: (form: FormData) => Promise<void>;
 }) {
   const router = useRouter();
   // Frame numbers are the event's: counted over all photos, then the person filter (1.6h) picks what is shown.

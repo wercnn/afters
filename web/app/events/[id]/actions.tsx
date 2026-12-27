@@ -10,7 +10,8 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { EVENT_ACTIONS_BAR } from "@/lib/layout";
-import { SELECTION_MAX, type SelectionState } from "@/lib/selection";
+import { SELECTION_MAX, byParam, eventPath, type SelectionState } from "@/lib/selection";
+import { useFilter } from "./use-filter";
 import { SubmitButton, type ZipState } from "./grid";
 
 const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, "aria-hidden": true } as const;
@@ -89,11 +90,20 @@ function PersonDownload({ filter, requestSelectionZip }: { filter: { name: strin
   );
 }
 
-export function EventActions({ zip, hasReady, readyCount, eventId, requestZip, filter, selection, requestSelectionZip, backHref }: {
+// One person's album for the download button: their name (null for the viewer's own) and their ready photo ids.
+export type Album = { name: string | null; ids: string[] };
+
+export function EventActions({ zip, hasReady, readyCount, eventId, requestZip, albums, userId, uploaderIds, selection, requestSelectionZip }: {
   zip: ZipState; hasReady: boolean; readyCount: number; eventId: string; requestZip: () => Promise<void>;
-  filter: { name: string | null; ids: string[] } | null; selection: SelectionState | null;
-  requestSelectionZip: (form: FormData) => Promise<void>; backHref: string;
+  albums: Record<string, Album>; userId: string; uploaderIds: string[]; selection: SelectionState | null;
+  requestSelectionZip: (by: string | null, form: FormData) => Promise<void>;
 }) {
+  // The person shown comes from the address, so a "Photos by" tap updates this button at once (1.8qa).
+  const filterId = useFilter(userId, uploaderIds);
+  const by = byParam(filterId, userId);
+  const filter = filterId === null ? null : albums[filterId] ?? { name: "Someone", ids: [] };
+  const backHref = eventPath(eventId, by);
+  const requestThese = (form: FormData) => requestSelectionZip(by, form);
   const stale = hasReady && zip.state === "ready" && zip.newer > 0;
   const inZip = plural(Math.max(readyCount - (zip.state === "ready" ? zip.newer : 0), 0));
   const all = plural(readyCount);
@@ -120,7 +130,7 @@ export function EventActions({ zip, hasReady, readyCount, eventId, requestZip, f
       {selection ? (
         <SelectionDownload selection={selection} eventId={eventId} backHref={backHref} />
       ) : filter ? (
-        <PersonDownload filter={filter} requestSelectionZip={requestSelectionZip} />
+        <PersonDownload filter={filter} requestSelectionZip={requestThese} />
       ) : !hasReady ? (
         <p className={`${note} order-first text-ink-2 lg:order-none lg:text-base`}>Nothing to download yet</p>
       ) : zip.state === "preparing" ? (
