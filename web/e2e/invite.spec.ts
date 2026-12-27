@@ -162,29 +162,43 @@ test("desktop: a browser without audio copies in silence (no error)", async ({ p
 test.describe("phone cue", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("a successful share plays no cue and no flash; the copy fallback does", async ({ page, context }) => {
+  // Owner, 27 Dec: phones open the share sheet and never copy, so the cue plays as the sheet opens (before, it waited
+  // for a copy and phones never heard it). A failed share that copies instead doesn't play it a second time.
+  test("the cue and flash play as the share sheet opens, once even when a failed share copies instead", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.addInitScript(stubAudio);
-    await page.addInitScript(() => { navigator.share = async () => {}; });
+    await page.addInitScript(() => {
+      const w = window as unknown as { __fail: boolean; __shares: number };
+      w.__fail = false; w.__shares = 0;
+      navigator.share = async () => { w.__shares++; if (w.__fail) throw new DOMException("no", "NotAllowedError"); };
+    });
     await setup(page, "cue-share");
     await page.getByRole("button", { name: "All events" }).click();
     const menu = page.getByRole("dialog");
     await menu.getByRole("button", { name: "Invite friends" }).tap();
-    await page.waitForTimeout(400);
-    expect(await cues(page)).toBe(0);
-    await expect(page.getByTestId("flash")).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __shares: number }).__shares)).toBe(1);
+    await expect(menu.getByTestId("flash")).toBeAttached();
+    await page.waitForTimeout(300);
+    const one = await cues(page);
+    expect(one).toBeGreaterThan(0);
+    await page.evaluate(() => { (window as unknown as { __fail: boolean }).__fail = true; });
+    await menu.getByRole("button", { name: "Invite friends" }).tap();
+    await expect(menu.getByRole("button", { name: "Link copied" })).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(await cues(page)).toBe(one * 2);
   });
 
-  test("when the share fails and it copies instead, the cue plays and the menu flashes", async ({ page, context }) => {
+  test("cancelling the share sheet still played the cue once, and nothing else happens", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await page.addInitScript(stubAudio);
-    await page.addInitScript(() => { navigator.share = async () => { throw new DOMException("no", "NotAllowedError"); }; });
-    await setup(page, "cue-fallback");
+    await page.addInitScript(() => { navigator.share = async () => { throw new DOMException("cancel", "AbortError"); }; });
+    await setup(page, "cue-cancel");
     await page.getByRole("button", { name: "All events" }).click();
     const menu = page.getByRole("dialog");
     await menu.getByRole("button", { name: "Invite friends" }).tap();
-    await expect(menu.getByRole("button", { name: "Link copied" })).toBeVisible();
+    await page.waitForTimeout(400);
     expect(await cues(page)).toBeGreaterThan(0);
-    await expect(menu.getByTestId("flash")).toBeAttached();
+    await expect(menu.getByRole("button", { name: "Link copied" })).toHaveCount(0);
+    await expect(page.getByLabel("Invite link")).toHaveCount(0);
   });
 });

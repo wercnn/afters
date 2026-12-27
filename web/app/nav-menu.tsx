@@ -31,7 +31,7 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
     e.preventDefault();
     onNavigate(href);
   };
-  // Sound and a white flash over the sidebar/menu when the link is copied (not when the share sheet opens). The flash is skipped
+  // Sound and a white flash over the sidebar/menu on each invite: after a copy, or as the share sheet opens on a phone. The flash is skipped
   // for reduced motion; each copy bumps the key, so the animation restarts. 90 ms in, so it lands with the shutter click.
   const [flash, setFlash] = useState(0);
   const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);

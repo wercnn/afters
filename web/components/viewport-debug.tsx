@@ -16,6 +16,7 @@ function measure(probe: HTMLElement | null) {
     `visual: ${vv ? `${Math.round(vv.width)}×${Math.round(vv.height)} at top ${Math.round(vv.offsetTop)}` : "n/a"}`,
     `top bar top: ${bar ? Math.round(bar.top) : "none"}`,
     `restoration: ${history.scrollRestoration}`,
+    `reload to top: ${document.documentElement.dataset.reloadTop ?? "not needed"}`,
   ];
 }
 
