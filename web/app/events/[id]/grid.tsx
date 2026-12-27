@@ -206,7 +206,7 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
                 selection zip, as before. */}
             <div className="flex min-w-0 flex-1 items-center gap-2 lg:hidden">
               {chosen.length > 0 ? (
-                <SaveToPhone key="selection" selection onDone={stopSelecting} eventId={eventId} label={`Save ${plural(chosen.length)} to your phone`}
+                <SaveToPhone key={`selection:${chosen.join(",")}`} selection onDone={stopSelecting} eventId={eventId} label={`Save ${plural(chosen.length)} to your phone`}
                   photos={viewable.filter((p) => chosen.includes(p.id)).map((p) => ({ id: p.id, name: p.name, bytes: p.bytes ?? null, mime: p.mime ?? null }))} />
               ) : (
                 <button type="button" disabled className="btn btn-secondary min-w-0 flex-1 whitespace-nowrap opacity-60">Tick photos to save them</button>

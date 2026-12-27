@@ -86,7 +86,7 @@ export function SaveToPhone({ eventId, photos, label, className = "", selection 
     abort.current = ac;
     const n = batches.flat().length;
     setPhase({ k: "preparing", i, got: 0, of: batches[i].length });
-    setNote(`Getting ${plural(n)}…`);
+    setNote(`Getting ${plural(batches[i].length)}${batches.length > 1 ? ` (${n} in all)` : ""}…`);
     const out: File[] = [];
     try {
       for (const p of batches[i]) {

@@ -150,6 +150,21 @@ test.describe("phone", () => {
     await expect.poll(() => got.length).toBe(2);
   });
 
+  test("a share that fails for another reason downloads the photos instead", async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.canShare = () => true;
+      navigator.share = async () => { throw new TypeError("share failed"); };
+    });
+    const { eventId } = await setup(page, 2);
+    await page.goto(`/events/${eventId}`);
+    const got: string[] = [];
+    page.on("download", (d) => got.push(d.suggestedFilename()));
+    const bar = page.getByTestId("event-actions");
+    await bar.getByRole("button", { name: "Save 2 photos to your phone" }).click();
+    await expect(bar.getByRole("button", { name: "Saved all 2 · save again" })).toBeVisible({ timeout: 10_000 });
+    await expect.poll(() => got.length).toBe(2);
+  });
+
   test("a missing original stops with a clear message and a retry", async ({ page }) => {
     await stubShare(page);
     const { eventId, keys } = await setup(page, 2);
@@ -207,9 +222,12 @@ test.describe("phone, Select mode", () => {
     await page.getByRole("button", { name: "Select", exact: true }).click();
     const sel = page.getByTestId("selection-bar");
     await expect(sel.getByRole("button", { name: "Tick photos to save them" })).toBeDisabled();
-    await expect(sel.getByText(/selected/)).toBeHidden(); // no visible "N selected" line
     const tick = (n: string) => page.getByRole("img", { name: new RegExp(`^${n}`) }).click();
     await tick("night-3.jpg"); await tick("night-1.jpg"); await tick("night-1.jpg"); await tick("night-2.jpg"); // one by accident, unticked
+    // No visible "N selected" line: it is read out only (a 1 px sr-only box), the button carries the count.
+    const status = sel.getByRole("status").filter({ hasText: /selected/ });
+    await expect(status).toHaveText("2 selected");
+    expect((await status.boundingBox())!.height).toBeLessThanOrEqual(1);
     await page.waitForTimeout(800);
     expect(fetched).toEqual([]);
     const save = sel.getByRole("button", { name: "Save 2 photos to your phone" });
@@ -223,7 +241,7 @@ test.describe("phone, Select mode", () => {
     await expect(page.getByRole("button", { name: "Select", exact: true })).toBeVisible();
   });
 
-  test("a cancelled sheet keeps Select mode and the ticks", async ({ page }) => {
+  test("a cancelled sheet keeps Select mode, the ticks, and Save and Cancel in one row", async ({ page }) => {
     await stubShare(page);
     const { eventId } = await setup(page, 2);
     await page.goto(`/events/${eventId}`);
@@ -232,8 +250,32 @@ test.describe("phone, Select mode", () => {
     const sel = page.getByTestId("selection-bar");
     await page.evaluate(() => { (window as unknown as { __shareMode: string }).__shareMode = "abort"; });
     await sel.getByRole("button", { name: "Save 1 photo to your phone" }).click();
-    await expect(sel.getByRole("button", { name: "Tap to save 1 photo" })).toBeVisible();
+    const again = sel.getByRole("button", { name: "Tap to save 1 photo" });
+    await expect(again).toBeVisible();
     await expect(page.getByRole("button", { name: /^night-2\.jpg/ })).toHaveAttribute("aria-pressed", "true");
+    const [s1, c1] = [(await again.boundingBox())!, (await sel.getByRole("button", { name: "Cancel" }).boundingBox())!];
+    expect(Math.abs(s1.y - c1.y)).toBeLessThan(2);
+    expect(Math.abs(s1.height - c1.height)).toBeLessThan(2);
+  });
+
+  test("after a cancelled sheet, a changed selection saves exactly what is ticked now", async ({ page }) => {
+    await stubShare(page);
+    const { eventId } = await setup(page, 3);
+    await page.goto(`/events/${eventId}`);
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    const sel = page.getByTestId("selection-bar");
+    await page.getByRole("img", { name: /^night-3\.jpg/ }).click();
+    await page.evaluate(() => { (window as unknown as { __shareMode: string }).__shareMode = "abort"; });
+    await sel.getByRole("button", { name: "Save 1 photo to your phone" }).click();
+    await expect(sel.getByRole("button", { name: "Tap to save 1 photo" })).toBeVisible();
+    // Untick it, tick two others: the earlier files are never shared.
+    await page.getByRole("img", { name: /^night-3\.jpg/ }).click();
+    await page.getByRole("img", { name: /^night-2\.jpg/ }).click();
+    await page.getByRole("img", { name: /^night-1\.jpg/ }).click();
+    await page.evaluate(() => { (window as unknown as { __shareMode: string }).__shareMode = "ok"; });
+    await sel.getByRole("button", { name: "Save 2 photos to your phone" }).click();
+    await expect(sel).toBeHidden();
+    expect((await shares(page)).map((x) => x.names.sort())).toEqual([["night-1.jpg", "night-2.jpg"]]);
   });
 });
 

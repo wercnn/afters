@@ -442,7 +442,7 @@ test("Select 2 of 3 photos: the selection zip holds exactly those 2; Cancel and 
     await page.getByRole("button", { name: "Select", exact: true }).click();
     await photo("one.png").click();
     await expect(photo("one.png")).toHaveAttribute("aria-pressed", "true");
-    await expect(page.getByTestId("selection-bar").getByRole("status")).toHaveText("1 selected"); // read out, not shown (1.6le)
+    await expect(page.getByTestId("selection-bar").getByRole("status").filter({ hasText: /selected/ })).toHaveText("1 selected"); // read out, not shown (1.6le)
     await page.getByTestId("selection-bar").getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByTestId("selection-bar")).toBeHidden();
     await page.getByRole("button", { name: "Select", exact: true }).click();
@@ -462,7 +462,7 @@ test("Select 2 of 3 photos: the selection zip holds exactly those 2; Cancel and 
     await photo("two.png").click();
     await photo("three.png").click();
     await photo("two.png").click();
-    await expect(page.getByTestId("selection-bar").getByRole("status")).toHaveText("2 selected"); // read out, not shown (1.6le)
+    await expect(page.getByTestId("selection-bar").getByRole("status").filter({ hasText: /selected/ })).toHaveText("2 selected"); // read out, not shown (1.6le)
     await page.getByRole("button", { name: "Download 2 photos" }).click();
     await expect(page).toHaveURL(/\?selection=\d+$/);
     await expect(page.getByTestId("selection-bar")).toBeHidden(); // leaving Select mode after the request
