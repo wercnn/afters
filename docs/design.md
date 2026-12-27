@@ -53,6 +53,7 @@ Long event titles (up to 80 characters) wrap onto more lines. Drop to 40 px on p
 - Buttons are 48 px high. Every touch target is at least 44 px.
 - Primary button: `red` with white text. Secondary: 2 px `ink` outline, no fill. One primary per view.
 - Focus: 3 px `#2f7bff` outline, 2 px offset. Always visible with the keyboard.
+- Buttons: every button and button-styled link comes from `web/components/button.tsx` (`Button`, `ButtonLink`, `buttonClass`, and `SubmitButton` for forms with a `kind`). The look comes from `kind`; `className` is for layout only (width, margin, self-alignment, order). Kinds: `main` (the one red action), `secondary` (outlined), `quiet` (plain text action in a form flow, sign-in), `text` (underlined: Sign out, Go home), `action` (bold text with an icon: Invite friends), `icon` (44 px icon-only: close, menu), and `bare` (no styling; the exception, for things that aren't styled as buttons, like the nav's event rows). Plain links in running text stay `Link`.
 - Icons: simple inline SVG strokes. No icon library, no emoji.
 
 ## Film strips

@@ -3,6 +3,7 @@
 // the answer is a redirect, so the browser loads /signin from scratch and nothing of the old page can stay on screen.
 // Uploads still running? The first tap only warns; a second tap within 4 s signs out anyway.
 import { useEffect, useState } from "react";
+import { Button } from "@/components/button";
 import { useUploadsInProgress } from "@/lib/upload-activity";
 
 const WARN_MS = 4000;
@@ -35,9 +36,9 @@ export function SignOutRow({ displayName }: { displayName: string }) {
         if (uploading && !warned) { e.preventDefault(); setWarned(true); return; }
         setSent(true);
       }}>
-        <button type="submit" aria-disabled={sent} className="min-h-11 text-right font-medium underline underline-offset-4 aria-disabled:opacity-50">
+        <Button kind="text" type="submit" aria-disabled={sent}>
           {warning ? "Uploads still running. Sign out anyway?" : "Sign out"}
-        </button>
+        </Button>
       </form>
     </div>
   );

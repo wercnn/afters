@@ -5,6 +5,7 @@
 import { createBrowserClient } from "@supabase/ssr";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Button } from "@/components/button";
 import { FilmStrip } from "@/components/film-strip";
 import { AUTH_ERRORS, friendlyAuthError } from "@/lib/auth-errors";
 import { hasName } from "@/lib/page-state";
@@ -133,7 +134,6 @@ function SignIn() {
   };
 
   const input = "h-12 w-full border-2 border-ink bg-white px-3 text-[19px]";
-  const quiet = "btn min-h-11 text-[17px] font-medium";
   const h1 = "text-[40px] leading-[1.05] font-bold";
   const lede = "text-ink-2";
 
@@ -168,8 +168,8 @@ function SignIn() {
               <input id="email" type="email" required autoComplete="email" placeholder="you@example.com" className={input}
                 value={email} onChange={(e) => setEmail(e.target.value)} />
               {messages}
-              <button className="btn btn-primary w-full" disabled={busy}>Send me a code</button>
-              <button type="button" className={quiet} disabled={busy} onClick={haveCode}>I already have a code</button>
+              <Button kind="main" type="submit" className="w-full" disabled={busy}>Send me a code</Button>
+              <Button kind="quiet" disabled={busy} onClick={haveCode}>I already have a code</Button>
             </div>
           </form>
         )}
@@ -192,9 +192,9 @@ function SignIn() {
                   value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} />
               </div>
               {messages}
-              <button className="btn btn-primary w-full" disabled={busy}>Sign in</button>
-              <button type="button" className={quiet} disabled={busy} onClick={resend}>Send a new code</button>
-              <button type="button" className={quiet} onClick={() => { setCode(""); setOwnCode(false); setNotice(null); setStep("email"); }}>Use a different email</button>
+              <Button kind="main" type="submit" className="w-full" disabled={busy}>Sign in</Button>
+              <Button kind="quiet" disabled={busy} onClick={resend}>Send a new code</Button>
+              <Button kind="quiet" onClick={() => { setCode(""); setOwnCode(false); setNotice(null); setStep("email"); }}>Use a different email</Button>
             </div>
           </form>
         )}
@@ -207,7 +207,7 @@ function SignIn() {
               <input id="name" required maxLength={40} autoComplete="nickname" className={input}
                 value={name} onChange={(e) => setName(e.target.value)} />
               {messages}
-              <button className="btn btn-primary w-full" disabled={busy}>That’s me</button>
+              <Button kind="main" type="submit" className="w-full" disabled={busy}>That’s me</Button>
             </div>
           </form>
         )}

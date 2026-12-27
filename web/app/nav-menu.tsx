@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { Button, ButtonLink } from "@/components/button";
 import { useFullScreen } from "@/components/use-full-screen";
 import { InviteStatus, useInviteLink } from "@/components/invite-link";
 import { SignOutRow } from "./sign-out-form";
@@ -51,24 +52,23 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
           <Link href={`/groups/${groupId}`} onClick={go(`/groups/${groupId}`)} className="hover:underline">{groupName}</Link>
         </p>
         {onClose && (
-          <button type="button" data-close aria-label="Close menu" onClick={onClose}
-            className="flex size-11 shrink-0 items-center justify-center">
+          <Button kind="icon" data-close aria-label="Close menu" onClick={onClose}>
             <svg {...icon}><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>
+          </Button>
         )}
       </div>
-      <Link href={`/groups/${groupId}#new-event`} onClick={go(`/groups/${groupId}#new-event`)} className="btn btn-primary"><Plus />New event</Link>
+      <ButtonLink kind="main" href={`/groups/${groupId}#new-event`} onClick={go(`/groups/${groupId}#new-event`)}><Plus />New event</ButtonLink>
       <nav aria-label="Events" className="min-h-0 flex-1 overflow-y-auto">
         <ul className="flex flex-col">
           {events.map((e) => {
             const current = e.id === currentEventId;
             return (
               <li key={e.id}>
-                <Link href={`/events/${e.id}`} onClick={go(`/events/${e.id}`)} aria-current={current ? "page" : undefined}
+                <ButtonLink kind="bare" href={`/events/${e.id}`} onClick={go(`/events/${e.id}`)} aria-current={current ? "page" : undefined}
                   className={`${NAV_ROW} ${current ? "bg-ink text-white" : ""}`}>
                   <span className={`truncate ${NAV_ROW_TITLE}`}>{e.title}</span>
                   <span className={`truncate ${NAV_ROW_SUBTITLE} ${current ? "text-stamp" : "text-ink-2"}`}>{e.subtitle}</span>
-                </Link>
+                </ButtonLink>
               </li>
             );
           })}
@@ -79,9 +79,9 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
           <span className="text-ink-2">{memberLabel}</span>
           {/* A button, not a link: sharing or copying never leaves the page (menu stays open). After a copy the label
               itself says "Link copied" for 2 s (the status line below stays sr-only, so it is announced once). */}
-          <button type="button" onClick={invite.invite} className="flex min-h-11 items-center gap-2 font-semibold">
+          <Button kind="action" onClick={invite.invite}>
             {invite.copied ? <Check /> : <LinkIcon />}{invite.copied ? "Link copied" : "Invite friends"}
-          </button>
+          </Button>
         </div>
         <SignOutRow displayName={displayName} />
         <InviteStatus copied={invite.copied} manualUrl={invite.manualUrl} field={invite.field} />
@@ -107,10 +107,9 @@ export function MobileNav({ initials, ...side }: {
     <>
     <div className={`lg:hidden ${TOPBAR_PIN}`}>
       <div data-testid="topbar" className={TOPBAR}>
-        <button ref={menuBtn} type="button" aria-label="All events" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}
-          className="flex size-11 shrink-0 items-center justify-center">
+        <Button kind="icon" ref={menuBtn} aria-label="All events" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
           <svg {...icon}><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-        </button>
+        </Button>
         <p className={`min-w-0 flex-1 truncate ${TOPBAR_NAME}`}>
           <Link href={`/groups/${side.groupId}`} className="hover:underline">{side.groupName}</Link>
         </p>

@@ -1,7 +1,7 @@
 "use client";
 // Error page for a failed page load (a database read that errored). Never shows the raw error; the digest
 // is logged so it can be matched to the server log. Renders inside the root layout.
-import Link from "next/link";
+import { Button, ButtonLink } from "@/components/button";
 import { useEffect } from "react";
 
 export default function ErrorPage({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
@@ -12,8 +12,8 @@ export default function ErrorPage({ error, retry }: { error: Error & { digest?: 
         <h1 className="text-[40px] leading-[1.05] font-bold">Couldn’t load this page just now.</h1>
         <p className="text-ink-2">Something went wrong on our side. Try again in a moment.</p>
       </div>
-      <button type="button" onClick={() => retry()} className="btn btn-primary w-full">Try again</button>
-      <Link href="/" className="inline-flex min-h-11 items-center underline underline-offset-4">Go home</Link>
+      <Button kind="main" onClick={() => retry()} className="w-full">Try again</Button>
+      <ButtonLink kind="text" href="/" className="inline-flex items-center">Go home</ButtonLink>
     </main>
   );
 }
