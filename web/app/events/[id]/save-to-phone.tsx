@@ -196,7 +196,7 @@ export function SaveToPhone({ eventId, photos, label, downloadLabel, className =
     <>
       {/* Read out, not shown: the button's own text says what is happening, so the bar never changes height (owner, 27 Dec). */}
       <p role="status" className="sr-only">{note}</p>
-      <Button kind={onDark ? "onDarkSave" : phase.k === "ready" ? "main" : "secondary"} onClick={tap} aria-disabled={busy || undefined}
+      <Button kind={onDark ? (phase.k === "ready" ? "onDark" : "onDarkSave") : phase.k === "ready" ? "main" : "secondary"} onClick={tap} aria-disabled={busy || undefined}
         className={`min-w-0 flex-1 whitespace-nowrap max-lg:px-3 ${busy ? "opacity-60" : ""} ${className}`}>
         {done ? <Tick /> : downloadOnly ? <DownIcon /> : <PhoneIcon />}<span className="min-w-0 truncate">{text}</span>
       </Button>
