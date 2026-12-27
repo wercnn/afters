@@ -1,23 +1,14 @@
-## Today (26 Dec): most of the list is merged; waiting for Vercel to deploy it
-
-### Merged (tests green; live once Vercel's daily limit resets)
-- Invite friends: share on phones, "✓ Link copied" on desktop (#75, #82); digicam sound + whole-menu flash (#98).
-- Photo delete by uploader or group owner (#76 migration applied, #80); Delete event with storage cleanup (#78, #81).
-- Zip rebuilds itself about a minute after the last photo delete (#93).
-- Loading placeholders match the page (#77); grid photos load first-row-first (#84).
-- Sweep fixes (#85); "Photos by" filter row + one download button with "Made HH:MM" (#91); "20 DEC ’26" stamp (#95).
-- Sign out: plain form, full page load, this device only, warns if uploads are running (#96).
-- Google-app top bar fix (#88, live); photo viewer fills the screen sideways + `?debug=viewport` diagnostic (#92).
-- Follow-ups (#97): flaky zip test, stricter sign-in test helper, `expectVisible()`, `?by=` through sign-in, long names, duplicate-only albums.
-- Process/CI: #74, #79, #83, #89 (rules), #90 (CI split, ~1.8 min faster), #94 (only main deploys).
-- Save-to-phone test page `/lab/save-test` (#99).
-
-### Waiting for you
-- **Phone check after the deploy** (I'll send one list then).
-- **1.8q photo speed:** measure first; I'll ask before backfilling smaller thumbnails on production.
+## Blocked on: nothing urgent. Paused by the owner (27 Dec) for coursework; resume after the weekly limit resets (Thursday) or later.
+Why: the app is a side project with no deadline. Everything started today is merged or written down in PLAN.md; nothing is half-done.
+What you need to do (when you're ready, no rush):
+1. **1.8c Domain and email:** the only blocker for friends signing in. Buy a domain and set up an SMTP sender (see YOUR_CHECKLIST.md). Then tell me and I'll do the Supabase, R2 and `PUBLIC_APP_URL` changes.
+2. When you come back, say "continue". Next up, in order: 1.8xc (one message component), 1.8xd (one confirmation component), 1.8xe (app rules), then 1.8y (one download button on laptops, shown to you on the real app before merging).
+What to give me back: "continue" (and the domain + SMTP details when you have them).
+Estimated time for you: domain and SMTP setup about 30–60 minutes, whenever suits.
+Open PRs: none
 
 ### Questions (no rush), all in one place
 1. "I was there" (design question 6): parked, unchanged. Options: https://claude.ai/artifact/HaG5gaUVDeNhMCBecVJa1G
 2. Screenshot rule for CLAUDE.md: parked; agents self-check screenshots meanwhile.
-3. Vercel's free plan hit its daily deploy limit today; only main deploys now (#94). Pro would lift the limit but costs money; my suggestion is to keep waiting.
-4. For the next records PR: add to the polish task "check whether 'Event deleted' and the error banners can get stuck in the address like the sign-out note did".
+3. Vercel's free plan has a daily deploy limit; only main deploys (#94). Keep waiting rather than paying for Pro.
+4. Android saving (plain downloads) has never been tried on a real Android phone. If a friend has one, a 2-minute try would confirm it.
