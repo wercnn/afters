@@ -44,3 +44,26 @@ test("the phone top bar stays reachable when the page is scrolled, and stays und
   });
   expect(covered).toBe(true);
 });
+
+// Select mode on a phone: the two-row action bar must not show above the shorter Select bar (owner screenshots, 27 Dec).
+test("in Select mode on a phone nothing of the bottom action bar shows above the Select bar", async ({ page }) => {
+  const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  const g = await makeGroup(db, `Sel ${Date.now()}`, [["Sel night", "2026-12-22", []]]);
+  const eventId = g.eventIds[0];
+  const email = `e2e-sel-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.com`;
+  await signIn(page, email, `/signin?next=/join/${g.code}`);
+  await finishProfile(page, "Viewer");
+  await page.getByRole("button", { name: /^Join / }).click();
+  await page.waitForURL(/\/(groups|events)\/[0-9a-f-]{36}$/);
+  const { data: link } = await db.auth.admin.generateLink({ type: "magiclink", email });
+  await db.from("photos").insert(Array.from({ length: 6 }, (_, i) => ({ event_id: eventId, uploader_id: link!.user!.id,
+    storage_key: `x/${eventId}/${i}`, sha256: `${eventId}-${i}`, status: "ready", thumb_key: `x/${eventId}/${i}-thumb`, original_filename: `s${i}.jpg` })));
+  await page.goto(`/events/${eventId}`);
+  const upload = page.getByTestId("event-actions").getByRole("button", { name: "Upload photos" });
+  await expect(upload).toBeVisible();
+  await page.getByRole("button", { name: "Select", exact: true }).click();
+  await expect(page.getByTestId("selection-bar")).toBeVisible();
+  await expect(upload).toBeHidden();
+  await page.getByRole("button", { name: "Cancel", exact: true }).first().click();
+  await expect(upload).toBeVisible();
+});

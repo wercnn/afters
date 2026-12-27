@@ -94,6 +94,13 @@ function FilteredGrid({ photos, filterId, filterName, groupName, eventTitle, ret
   // A photo deleted or no longer ready while ticked drops out of the selection.
   const chosen = picked.filter((id) => viewable.some((p) => p.id === id));
 
+  // While selecting, the phone's bottom action bar is hidden under the Select bar (globals.css, html[data-selecting]):
+  // since 1.8t it is two rows, taller than the Select bar, so the Upload button showed above it.
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-selecting", selecting);
+    return () => document.documentElement.removeAttribute("data-selecting");
+  }, [selecting]);
+
   useEffect(() => {
     if (!selecting) return;
     // Escape belongs to a full-screen view or dialog that is open on top (menu, phone upload panel).

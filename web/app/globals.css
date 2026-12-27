@@ -95,3 +95,8 @@ body {
   padding-left: env(safe-area-inset-left, 0px);
   padding-right: env(safe-area-inset-right, 0px);
 }
+
+/* Select mode on a phone: the Select bar replaces the bottom action bar (grid.tsx sets html[data-selecting]). */
+@media (max-width: 1023.98px) {
+  html[data-selecting] [data-testid="event-actions"] { visibility: hidden; }
+}
