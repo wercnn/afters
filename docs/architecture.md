@@ -86,6 +86,8 @@ On a short, wide screen (`short:` variant in `globals.css`: height up to 500 px,
 
 ### Safe areas and in-app browsers
 The page sets `viewport-fit=cover`, and `globals.css` pads `body` with `env(safe-area-inset-top/left/right)`. Fixed elements sit outside body's padding, so they pad themselves: the menu panel, photo viewer and phone upload panel use `pt-safe`/`px-safe`; the bottom action bar and the Select bar add the side insets to their 14 px; the upload pill adds the right and bottom insets. Where there is no inset (desktop, Android, most of Safari) all of this is 0. With `cover`, the bottom bars now also get the home-indicator inset they already asked for, so they are a little taller on iPhones.
+
+Reload near the top (`web/components/reload-top.tsx`, in the root layout): the Google app on iOS 26 restores the scroll on reload 60 px down and then won't scroll back up, so the top bar is out of reach. After a reload, if the page is between 1 and 120 px down, it scrolls to the top; a reload further down keeps its place. The `?debug=viewport` overlay shows what it did ("reload to top: 60→0").
 Why: in the Google app on iOS 26 the top bar ended up under the app's own address bar after scrolling (owner report; fine in Safari). Apple's forums describe in-app WebViews on iOS 26 putting top content under the app's toolbar (feedback FB20169593); padding the top safe area is the site-side fix suggested there. It is a likely fix, confirmed only once the owner repeats the scroll in the Google app.
 
 ### Full-screen views (one shared helper)

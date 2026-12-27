@@ -146,7 +146,7 @@ Rounded cards, pill buttons, gradients, soft shadows, cream backgrounds, purple,
 
 ## Sound and motion
 - Sound only after a tap, never on load or in the background. It is short (under 0.5 s) and quiet.
-- Only for moments that matter. Today there is one: copying the invite link (a digicam shutter with a white flash over the sidebar or menu, `playCue("copy")` in `web/lib/sound.ts`, generated with Web Audio, no audio files).
+- Only for moments that matter. Today there is one: Invite friends (a digicam shutter with a white flash over the sidebar or menu, `playCue("copy")` in `web/lib/sound.ts`, generated with Web Audio, no audio files). It plays after a copy on a computer, and as the share sheet opens on a phone (phones never copy; owner, 27 Dec). A failed share that copies instead doesn't play it twice; a cancelled sheet has already played it.
 - Never the only feedback: the "Link copied" label and the status line carry the message. Never for errors, deletes or repeated taps.
 - A mute switch comes before a second sound is added.
 - Motion respects reduced motion: no flash then (the sound still plays); the global reduced-motion rule also stops other animations.
