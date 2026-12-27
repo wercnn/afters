@@ -294,9 +294,9 @@ test("viewer: a phone held sideways shows the photo across most of the screen, c
     // The photo's area takes most of the 390 px height (before: the bars left it about a third).
     const img = await dialog.getByRole("img").boundingBox();
     expect(img!.height).toBeGreaterThan(390 * 0.85);
-    // Close, the arrow and the download link are still there and tappable.
+    // Close, the arrow and Save to phone (a phone's download, 1.6lf) are still there and tappable.
     await expect(dialog.getByRole("button", { name: "Close" })).toBeInViewport();
-    await expect(dialog.getByRole("link", { name: "Download original" })).toBeInViewport();
+    await expect(dialog.getByRole("button", { name: "Save to phone" })).toBeInViewport();
     await dialog.getByRole("button", { name: "Next photo" }).click({ trial: true });
   } finally {
     await ctx.close();

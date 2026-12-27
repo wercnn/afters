@@ -227,7 +227,7 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
       {/* The fixed bar would cover the last row of photos. */}
       {selecting && <div aria-hidden="true" className="h-28" />}
       {open && (
-        <Viewer photos={viewable} index={openIndex} eventTitle={eventTitle} currentUserId={currentUserId} isOwner={isOwner} deletePhoto={deletePhoto}
+        <Viewer eventId={eventId} photos={viewable} index={openIndex} eventTitle={eventTitle} currentUserId={currentUserId} isOwner={isOwner} deletePhoto={deletePhoto}
           opener={openerRef} onMove={(i) => setOpenId(viewable[i].id)} onClose={() => setOpenId(null)} />
       )}
     </section>

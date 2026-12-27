@@ -277,6 +277,34 @@ test.describe("phone, Select mode", () => {
   });
 });
 
+// Owner, 27 Dec: on an iPhone the viewer's "Download original" landed in Files as a file. A phone now saves the open
+// photo into Photos through the share sheet; a computer keeps the download.
+test.describe("phone, photo viewer", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("Save to phone in the viewer shares that one photo", async ({ page }) => {
+    await stubShare(page);
+    const { eventId } = await setup(page, 2);
+    await page.goto(`/events/${eventId}`);
+    await page.getByRole("img", { name: /^night-1\.jpg/ }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("link", { name: "Download original" })).toBeHidden();
+    await dialog.getByRole("button", { name: "Save to phone" }).click();
+    await expect(dialog.getByRole("button", { name: "Saved" })).toBeVisible();
+    expect(await shares(page)).toEqual([{ n: 1, names: ["night-1.jpg"], types: ["image/jpeg"] }]);
+  });
+});
+
+test("a computer's viewer keeps Download original", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const { eventId } = await setup(page, 1);
+  await page.goto(`/events/${eventId}`);
+  await page.getByRole("img", { name: /^night-1\.jpg/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("link", { name: "Download original" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Save to phone" })).toBeHidden();
+});
+
 test("a computer keeps the zip", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const { eventId } = await setup(page, 2);
