@@ -7,7 +7,7 @@ import { readListOrThrow, readOrThrow } from "@/lib/read";
 import { supabaseAdmin, supabaseForUser } from "@/lib/supabase-server";
 import { GroupShell } from "../../group-shell";
 import { EventSkeleton } from "../../page-skeletons";
-import { EventActions } from "./actions";
+import { EventActions, type Album } from "./actions";
 import { PeopleFilter, type Person } from "./people-filter";
 import { Grid, type GridPhoto, type ZipState } from "./grid";
 import { Uploader } from "./uploader";
@@ -17,7 +17,7 @@ import { ErrorBanner } from "@/components/error-banner";
 import { EVENT_MAIN, EVENT_TITLE } from "@/lib/layout";
 import { stampDate } from "@/lib/stamp";
 import {
-  byParam, chunk, eventPath, parseBy, parseSelection, SELECTION_MAX, SELECTION_READ_CHUNK, selectionJobId, selectionKey,
+  chunk, eventPath, parseSelection, SELECTION_MAX, SELECTION_READ_CHUNK, selectionJobId, selectionKey,
   selectionState, type SelectionState,
 } from "@/lib/selection";
 
@@ -119,8 +119,11 @@ async function requestZip(eventId: string) {
 // user (RLS): only ready photos of this event that the user can see are kept, read 100 ids at a time so the URL
 // stays short. The job insert needs the service role; the worker checks every id again. Then the page shows that
 // selection's state (?selection=<job id>), keeping the person filter (`by`, already validated by the page).
-async function requestSelectionZip(eventId: string, by: string | null, form: FormData) {
+async function requestSelectionZip(eventId: string, byRaw: unknown, form: FormData) {
   "use server";
+  // `by` now comes from the browser (the filter switches there, 1.8qa): keep it only if it looks like one. It is only
+  // used in the address we send the user back to, and the page checks it again there.
+  const by = typeof byRaw === "string" && (byRaw === "me" || /^[0-9a-f-]{36}$/.test(byRaw)) ? byRaw : null;
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/signin?next=${encodeURIComponent(eventPath(eventId, by))}`);
@@ -294,10 +297,8 @@ async function Event({ params, searchParams }: {
   for (const a of list) if (!people.has(a.user_id)) people.set(a.user_id, { id: a.user_id, name: a.profiles?.display_name || "Someone" });
   const hasPhotos = uploaders.some((u) => u.uploader_id === user.id);
   const who = [...people.values()];
-  // The person filter (1.6h): only people with a photo here, any status. Anything else shows Everyone.
+  // The person filter (1.6h): only people with a photo here, any status. The browser picks who is shown (1.8qa).
   const uploaderIds = [...new Set(uploaders.map((u) => u.uploader_id as string))];
-  const filterId = parseBy(byRaw, user.id, uploaderIds);
-  const by = byParam(filterId, user.id);
 
   const rows = readListOrThrow(rowsRes, "photos");
   // "Stuck?" is measured from when processing started: the latest process_photo job per processing photo.
@@ -329,10 +330,15 @@ async function Event({ params, searchParams }: {
   const count = photos.length === 0 ? "No photos yet"
     : `${photos.length} ${photos.length === 1 ? "photo" : "photos"} from ${uploaderCount} ${uploaderCount === 1 ? "person" : "people"}`;
   const { stamp, long } = stampDate(event.date);
-  const counts = new Map<string, number>();
-  for (const p of photos) counts.set(p.uploaderId, (counts.get(p.uploaderId) ?? 0) + 1);
-  // What the one download button covers: all ready photos, or the ready photos of the person being shown.
-  const filterIds = photos.filter((p) => p.status === "ready" && p.thumbUrl && p.uploaderId === filterId).map((p) => p.id);
+  const counts: Record<string, number> = {};
+  for (const p of photos) counts[p.uploaderId] = (counts[p.uploaderId] ?? 0) + 1;
+  // What the one download button covers for each person: their ready photos. The browser picks the one shown (1.8qa).
+  const albums: Record<string, Album> = {};
+  for (const uid of uploaderIds) {
+    albums[uid] = { name: uid === user.id ? null : people.get(uid)?.name ?? "Someone",
+      ids: photos.filter((p) => p.status === "ready" && p.thumbUrl && p.uploaderId === uid).map((p) => p.id) };
+  }
+  const names = Object.fromEntries([...people.values()].map((p) => [p.id, p.name]));
   const readyCount = photos.filter((p) => p.status === "ready").length;
 
   return (
@@ -351,12 +357,12 @@ async function Event({ params, searchParams }: {
               </time>
               <span>{count}</span>
             </p>
-            <PeopleFilter eventId={id} people={who} counts={counts} total={photos.length} currentUserId={user.id} filterId={filterId}
+            <PeopleFilter eventId={id} people={who} counts={counts} total={photos.length} currentUserId={user.id} uploaderIds={uploaderIds}
               offerAttendance={!hasPhotos} marked={marked} setAttendance={setAttendance.bind(null, id, !marked)} />
           </div>
           <EventActions zip={zip} hasReady={hasReady} readyCount={readyCount} eventId={id} requestZip={requestZip.bind(null, id)}
-            filter={filterId === null ? null : { name: filterId === user.id ? null : people.get(filterId)?.name ?? "Someone", ids: filterIds }}
-            selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id, by)} backHref={eventPath(id, by)} />
+            albums={albums} userId={user.id} uploaderIds={uploaderIds}
+            selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id)} />
         </div>
       </header>
       {error === "attendance" && (
@@ -387,9 +393,9 @@ async function Event({ params, searchParams }: {
         <ErrorBanner>That’s too many photos for one zip. {SELECTION_MAX} at most.</ErrorBanner>
       )}
       <Uploader eventId={id} title={event.title} />
-      {/* A new selection job or a different filter remounts the grid, which leaves Select mode and clears the ticks. */}
-      <Grid key={`${filterId ?? "all"}-${selection?.jobId ?? "none"}`} photos={photos} filterId={filterId} filterName={filterId ? people.get(filterId)?.name : undefined} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
-        selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id, by)}
+      {/* A new selection job remounts the grid, which leaves Select mode and clears the ticks (a different filter does too, in Grid). */}
+      <Grid key={selection?.jobId ?? "none"} photos={photos} uploaderIds={uploaderIds} names={names} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
+        selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id)}
         currentUserId={user.id} isOwner={isOwner} deletePhoto={deletePhoto.bind(null, id)} />
       {/* Every photo row counts here, duplicates and failed ones included: all of them are deleted. */}
       {isOwner && <DeleteEvent title={event.title} photoCount={uploaders.length} action={deleteEvent.bind(null, id)} />}
