@@ -17,6 +17,8 @@ const MB = 1024 * 1024;
 // database says each one weighs (it decides the batches).
 async function setup(page: Page, n: number, bytes = 2 * MB) {
   const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  // A fresh stack (CI) has no bucket until something creates it; an existing one makes this a no-op error.
+  await db.storage.createBucket(process.env.S3_BUCKET!);
   const g = await makeGroup(db, `Save ${Date.now()}`, [["Save night", "2026-12-22", []]]);
   const eventId = g.eventIds[0];
   const email = `e2e-save-${Date.now()}-${Math.random().toString(36).slice(2, 6)}@example.com`;
