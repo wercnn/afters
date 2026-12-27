@@ -86,3 +86,16 @@ def test_continues_past_a_failing_photo(old_photo):
     counts = backfill_grid.run(EVENT)
     assert counts["failed"] == 1 and counts["made"] == 1
     assert storage.exists(good) and not storage.exists(bad)
+
+
+def test_photo_deleted_while_backfilling_leaves_no_grid_object(conn, old_photo, monkeypatch):
+    gkey = old_photo()
+    real_put = storage.put_bytes
+
+    def put_then_delete_row(key, data, content_type="application/octet-stream"):
+        real_put(key, data, content_type)
+        conn.execute("delete from public.photos where event_id = %s and thumb_key like '%%' || %s", (EVENT, key.split("/")[-1]))
+
+    monkeypatch.setattr(storage, "put_bytes", put_then_delete_row)
+    counts = backfill_grid.run(EVENT)
+    assert counts["made"] == 0 and not storage.exists(gkey)

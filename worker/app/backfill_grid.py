@@ -44,6 +44,10 @@ def run(event_id: str | None = None, dry_run: bool = False) -> dict[str, int]:
             img.load()
             storage.put_bytes(key, images.grid_webp(img), "image/webp")
             counts["made"] += 1
+            with jobs.connect() as conn:  # deleted while we worked: don't leave an orphaned grid object
+                if conn.execute("select 1 from public.photos where id = %s", (r["id"],)).fetchone() is None:
+                    storage.delete(key)
+                    counts["made"] -= 1
         except Exception as e:  # noqa: BLE001 - keep going past one bad photo
             counts["failed"] += 1
             print(f"photo {r['id']}: {e}", flush=True)

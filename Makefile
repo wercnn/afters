@@ -75,7 +75,7 @@ deploy-db:
 
 # Same, against production. Needs the owner's OK first. Try ARGS=--dry-run before the real run.
 backfill-grid-prod:
-	$(PROD) uv run python -m app.backfill_grid $(ARGS)
+	$(PROD) uv run --directory worker python -m app.backfill_grid $(ARGS)
 
 # Allow browser uploads to R2 from PUBLIC_APP_URL. Prints the JSON to paste in Cloudflare if refused.
 r2-cors:
