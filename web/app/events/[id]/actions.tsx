@@ -134,7 +134,7 @@ export function EventActions({ zip, hasReady, readyCount, eventId, requestZip, a
         aria-label="Upload photos" onClick={() => document.getElementById("photo-input")?.click()}>
         <span className="lg:hidden"><PlusIcon /></span><span className="contents max-lg:hidden"><UploadIcon />Upload photos</span>
       </button>
-      <div className="contents lg:hidden"><SaveToPhone eventId={eventId} photos={toSave} label={saveLabel} /></div>
+      <div className="contents lg:hidden"><SaveToPhone key={filterId ?? "all"} eventId={eventId} photos={toSave} label={saveLabel} /></div>
       {/* From 1024 px: the zip, as before. */}
       <div className="contents max-lg:hidden">
       {selection ? (

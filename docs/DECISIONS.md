@@ -27,6 +27,6 @@ Links go both ways: each record lists the tasks and PRs it affected, and each PR
 | ADR-0020 | Deploy stage 1: `.vercel.app` + built-in email (owner signs in via `make signin-code`), worker Dockerfile on Railway, Vercel builds production only, `with_prod_env` runner, R2 CORS paste fallback, checksums when required, `make smoke` | accepted | 1.7, 1.8a, 1.8b, 1.8c, 1.8d | #42, #43, #44, #45 | architecture.md, worker.md |
 | ADR-0021 | Only users on `private.group_creators` may create groups (RLS insert policy); `can_create_groups()` for the UI, `allow_group_creator()` service role only | accepted | 1.8f | #49 | data-model.md, auth-and-privacy.md |
 | ADR-0022 | Event delete: owner only through RLS, typed name; web clears `events/<id>/` at once and queues `purge_event` 15 min later, which deletes again once no job for the event is live | accepted | 1.6ja, 1.6jb | #78, #81 | worker.md, architecture.md, auth-and-privacy.md |
-| ADR-0023 | Save to phone: no zip on phones; share sheet in batches of ≤150 MB / 30 photos; downloads where files can't be shared; "Saved all N" per phone | accepted | 1.6l, 1.6lb | #99 | design.md, architecture.md |
+| ADR-0023 | Save to phone: no zip on phones; share sheet in batches of ≤150 MB / 30 photos; downloads where files can't be shared; "Saved all N" per phone | accepted | 1.6l, 1.6lb | #99, #113 | design.md, architecture.md |
 
 Status values: proposed, accepted, superseded by ADR-XXXX.

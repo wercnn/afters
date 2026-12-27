@@ -153,3 +153,41 @@ test("a computer keeps the zip", async ({ page }) => {
   await expect(bar.getByRole("button", { name: /to your phone/ })).toBeHidden();
   await expect(bar.getByRole("button", { name: "Upload photos" })).toContainText("Upload photos");
 });
+
+test.describe("phone, more", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("a browser that refuses the real files downloads them instead (e.g. HEIC on Android)", async ({ page }) => {
+    // canShare accepts the tiny test JPEG but refuses the real photos.
+    await page.addInitScript(() => {
+      navigator.canShare = (d?: ShareData) => (d?.files ?? []).every((f) => f.name === "test.jpg");
+      navigator.share = async () => { throw new Error("should not be called"); };
+    });
+    const { eventId } = await setup(page, 2);
+    await page.goto(`/events/${eventId}`);
+    const got: string[] = [];
+    page.on("download", (d) => got.push(d.suggestedFilename()));
+    const bar = page.getByTestId("event-actions");
+    await bar.getByRole("button", { name: "Save 2 photos to your phone" }).click();
+    await bar.getByRole("button", { name: "Save 2 photos now" }).click();
+    await expect(bar.getByRole("button", { name: "Saved all 2 · save again" })).toBeVisible({ timeout: 10_000 });
+    await expect.poll(() => got.length).toBe(2);
+  });
+
+  test("halfway through, a reload offers only the photos not saved yet", async ({ page }) => {
+    await stubShare(page);
+    const { eventId } = await setup(page, 3, 100 * MB); // one photo per batch
+    await page.goto(`/events/${eventId}`);
+    const bar = page.getByTestId("event-actions");
+    await bar.getByRole("button", { name: "Save 3 photos to your phone" }).click();
+    await bar.getByRole("button", { name: "Save photo 1" }).click();
+    await expect(bar.getByRole("button", { name: "Save photo 2" })).toBeVisible();
+    await page.reload();
+    await bar.getByRole("button", { name: "Save the other 2 photos" }).click();
+    await bar.getByRole("button", { name: "Save photo 1" }).click();
+    await bar.getByRole("button", { name: "Save photo 2" }).click();
+    await expect(bar.getByRole("button", { name: "Saved all 3 · save again" })).toBeVisible();
+    // The page's share stub is fresh after the reload: two more shares, of the two photos not saved before.
+    expect((await shares(page)).flatMap((s) => s.names).sort()).toEqual(["night-1.jpg", "night-2.jpg"]);
+  });
+});

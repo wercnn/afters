@@ -1,11 +1,12 @@
 "use client";
-// Save to phone (1.6lb, owner picks 27 Dec): on a phone the originals go straight to Photos through the share sheet
-// instead of a zip. The photos are fetched through the access-checked download route (/api/photos/<id>/download, a 60 s
-// signed link), in batches of about 150 MB (lib/save-batches.ts). A browser only opens the share sheet straight after
-// a tap, so each batch is one tap: the first tap gets batch 1 ready, the next opens the sheet, and while the viewer
-// looks at the sheet the next batch is fetched. Where the share sheet can't take files (some Android browsers), the
-// photos download one by one instead. When everything is saved the button says so, where it happened (owner pick A):
-// "✓ Saved all 46 · save again", remembered on this phone only.
+// Save to phone (1.6lb, owner picks 27 Dec, ADR-0023): on a phone the originals go straight to Photos through the share
+// sheet instead of a zip. They are fetched through the access-checked download route (/api/photos/<id>/download, a 60 s
+// signed link), in batches of about 150 MB (lib/save-batches.ts). A browser opens the share sheet only straight after a
+// tap, so each batch is one tap: the first tap gets batch 1 ready, the next opens the sheet, and once the sheet closes
+// the next batch is fetched. Where the share sheet can't take the files (some Android browsers, or HEIC there), they
+// download one by one instead. Saved photos are remembered on this phone: when everything is saved the button says so
+// where it happened (owner pick A), "✓ Saved all 46 · save again"; if some are saved (a refresh halfway, or new
+// uploads later), it offers only the others.
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { batchRange, saveBatches } from "@/lib/save-batches";
 
@@ -28,13 +29,6 @@ function addSaved(eventId: string, ids: string[]) {
 }
 
 const noop = () => () => {};
-// savedTick only makes the snapshot change after this component saves something.
-function savedAll(eventId: string, ids: string[], savedTick: number): boolean {
-  void savedTick;
-  const s = readSaved(eventId);
-  return ids.length > 0 && ids.every((id) => s.has(id));
-}
-
 function canShareFiles(): boolean {
   try {
     return typeof navigator.share === "function" && typeof navigator.canShare === "function"
@@ -44,6 +38,8 @@ function canShareFiles(): boolean {
 
 async function fetchFile(p: SavePhoto, signal: AbortSignal): Promise<File> {
   const res = await fetch(`/api/photos/${p.id}/download`, { signal });
+  // Signed out (an expired session): the route sends the browser to sign in.
+  if (res.redirected && new URL(res.url).pathname === "/signin") throw new Error("signed-out");
   const type = res.headers.get("content-type") ?? "";
   // A photo that's gone or not allowed is redirected to the event page (HTML), never an image.
   if (!res.ok || !type.startsWith("image/")) throw new Error("not a photo");
@@ -53,107 +49,121 @@ async function fetchFile(p: SavePhoto, signal: AbortSignal): Promise<File> {
   return new File([blob], name, { type: mime });
 }
 
-type Phase = { k: "idle" } | { k: "preparing"; i: number; got: number } | { k: "ready"; i: number } | { k: "failed"; i: number } | { k: "done" };
+type Phase = { k: "idle" } | { k: "preparing"; i: number; got: number; of: number } | { k: "ready"; i: number } | { k: "failed"; i: number } | { k: "done" };
 
+// The parent remounts this per scope (key: everyone, a person, or Select), so a run in progress is never mixed with
+// another album; within a scope new photos (the 3 s refresh) don't interrupt it.
 export function SaveToPhone({ eventId, photos, label, className = "" }: {
   eventId: string; photos: SavePhoto[]; label: string; className?: string;
 }) {
-  // Parents rebuild the list on every render (and every 3 s refresh), so everything keys on the ids, not the array.
-  const idsKey = photos.map((p) => p.id).join(",");
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const batches = useMemo(() => saveBatches(photos), [idsKey]);
-  const ids = useMemo(() => (idsKey ? idsKey.split(",") : []), [idsKey]);
-  // State belongs to one set of photos: a different set (a filter, a new upload) starts over at "idle".
-  const [st, setSt] = useState<{ key: string; phase: Phase; note: string }>({ key: idsKey, phase: { k: "idle" }, note: "" });
-  const phase: Phase = st.key === idsKey ? st.phase : { k: "idle" };
-  const note = st.key === idsKey ? st.note : "";
-  const setPhase = (p: Phase) => setSt((s) => ({ key: idsKey, phase: p, note: s.key === idsKey ? s.note : "" }));
-  const setNote = (n: string) => setSt((s) => ({ key: idsKey, phase: s.key === idsKey ? s.phase : { k: "idle" }, note: n }));
-  // Saved before on this phone: false on the server and while hydrating, then the stored answer.
+  const hydrated = useSyncExternalStore(noop, () => true, () => false);
   const [savedTick, setSavedTick] = useState(0);
-  const alreadySaved = useSyncExternalStore(noop, () => savedAll(eventId, ids, savedTick), () => false);
+  // What this phone has saved (read in render; savedTick re-reads after a save). Empty on the server and while hydrating.
+  const saved = useMemo(() => (hydrated ? readSaved(eventId) : new Set<string>()),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [hydrated, eventId, savedTick]);
+  const unsaved = photos.filter((p) => !saved.has(p.id));
+  const allSaved = hydrated && photos.length > 0 && unsaved.length === 0;
+  const [run, setRun] = useState<SavePhoto[][]>([]); // the batches being saved now
+  const [phase, setPhase] = useState<Phase>({ k: "idle" });
+  const [note, setNote] = useState("");
   const files = useRef<File[]>([]);
   const abort = useRef<AbortController | null>(null);
+  const alive = useRef(true);
   const share = useRef<boolean | null>(null);
-  // A different set of photos, or leaving the page, drops what was being fetched.
-  useEffect(() => () => { abort.current?.abort(); files.current = []; }, [idsKey]);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; abort.current?.abort(); files.current = []; }; }, []);
+  const total = run.flat().length;
+  const markSaved = (ids: string[]) => { addSaved(eventId, ids); setSavedTick((t) => t + 1); };
+  const finish = () => { setPhase({ k: "done" }); setNote(""); setRun([]); };
 
-  async function prepare(i: number) {
+  async function prepare(batches: SavePhoto[][], i: number) {
     abort.current?.abort();
     const ac = new AbortController();
     abort.current = ac;
     const [a, b] = batchRange(batches, i);
-    setPhase({ k: "preparing", i, got: 0 });
-    setNote(batches.length === 1 ? `Getting ${plural(photos.length)} ready…` : a === b ? `Getting photo ${a} of ${photos.length} ready…` : `Getting photos ${a}–${b} of ${photos.length} ready…`);
+    const n = batches.flat().length;
+    setPhase({ k: "preparing", i, got: 0, of: batches[i].length });
+    setNote(batches.length === 1 ? `Getting ${plural(n)} ready…` : a === b ? `Getting photo ${a} of ${n} ready…` : `Getting photos ${a}–${b} of ${n} ready…`);
     const out: File[] = [];
     try {
       for (const p of batches[i]) {
         out.push(await fetchFile(p, ac.signal));
-        setPhase({ k: "preparing", i, got: out.length });
+        setPhase({ k: "preparing", i, got: out.length, of: batches[i].length });
       }
-    } catch {
-      if (ac.signal.aborted) return;
+    } catch (e) {
+      if (ac.signal.aborted || !alive.current) return;
       setPhase({ k: "failed", i });
-      setNote("Couldn’t get all the photos. Check the connection and try again.");
+      setNote((e as Error).message === "signed-out" ? "You’re signed out. Sign in again, then try again." : "Couldn’t get all the photos. Check the connection and try again.");
       return;
     }
     files.current = out;
     setPhase({ k: "ready", i });
-    setNote(i === 0 ? "Ready. Tap to open the share sheet, then choose “Save”." : `${a - 1} of ${photos.length} saved. Next: ${a === b ? a : `${a}–${b}`}.`);
+    setNote(i === 0 ? "Ready. Tap to open the share sheet, then choose “Save”." : `${a - 1} of ${n} saved. Next: ${a === b ? a : `${a}–${b}`}.`);
   }
 
   async function openSheet(i: number) {
     const batch = files.current;
+    // canShare is synchronous, so the tap still counts for share(). A browser that refuses these files (an Android one
+    // with HEIC, say) downloads them instead, this batch and the rest.
+    let can = false;
+    try { can = navigator.canShare({ files: batch }); } catch { can = false; }
+    if (!can) return void downloadFrom(run, i);
     try {
       await navigator.share({ files: batch }); // straight from the tap: nothing awaited before it
     } catch (e) {
-      const name = (e as DOMException).name;
-      setNote(name === "AbortError" ? "Not saved. Tap to open the share sheet again." : "The share sheet didn’t open. Tap to try again.");
-      return;
+      if ((e as DOMException).name === "AbortError") { setNote("Not saved. Tap to open the share sheet again."); return; }
+      return void downloadFrom(run, i);
     }
     files.current = [];
-    addSaved(eventId, batches[i].map((p) => p.id));
-    if (i + 1 < batches.length) void prepare(i + 1);
-    else { setPhase({ k: "done" }); setNote(""); setSavedTick((t) => t + 1); }
+    markSaved(run[i].map((p) => p.id));
+    if (i + 1 < run.length) void prepare(run, i + 1);
+    else finish();
   }
 
-  // No share sheet for files: plain downloads, one by one (the browser may ask once to allow several).
-  async function downloadAll() {
-    setPhase({ k: "preparing", i: 0, got: 0 });
-    setNote(`Downloading ${plural(photos.length)}…`);
-    for (const [n, p] of photos.entries()) {
+  // Plain downloads, one by one (the browser may ask once to allow several), from batch i on. Stops if the page goes.
+  async function downloadFrom(batches: SavePhoto[][], i: number) {
+    share.current = false;
+    files.current = [];
+    const list = batches.slice(i).flat();
+    setPhase({ k: "preparing", i, got: 0, of: list.length });
+    setNote(`Downloading ${plural(list.length)}…`);
+    for (const [n, p] of list.entries()) {
+      if (!alive.current) return;
       const a = document.createElement("a");
       a.href = `/api/photos/${p.id}/download`;
       a.download = "";
       document.body.append(a);
       a.click();
       a.remove();
-      setPhase({ k: "preparing", i: 0, got: n + 1 });
+      markSaved([p.id]);
+      setPhase({ k: "preparing", i, got: n + 1, of: list.length });
       await new Promise((r) => setTimeout(r, 600));
     }
-    addSaved(eventId, ids);
-    setPhase({ k: "done" });
-    setNote("");
-    setSavedTick((t) => t + 1);
+    if (alive.current) finish();
   }
 
   function tap() {
     if (phase.k === "preparing") return;
     if (phase.k === "ready") return void openSheet(phase.i);
+    if (phase.k === "failed") return void prepare(run, phase.i);
+    // A new run: everything again if all is saved ("save again"), otherwise only what this phone hasn't saved.
+    const batches = saveBatches(allSaved ? photos : unsaved);
+    setRun(batches);
     share.current ??= canShareFiles();
-    if (!share.current) return void downloadAll();
-    void prepare(phase.k === "failed" ? phase.i : 0);
+    void (share.current ? prepare(batches, 0) : downloadFrom(batches, 0));
   }
 
   if (photos.length === 0) return <p className={`basis-full text-center text-sm text-ink-2 ${className}`}>Nothing to save yet</p>;
-  const [a, b] = phase.k === "ready" || phase.k === "preparing" || phase.k === "failed" ? batchRange(batches, phase.i) : [1, photos.length];
   const busy = phase.k === "preparing";
-  const done = phase.k === "done" || (phase.k === "idle" && alreadySaved);
-  const text = busy ? `${phase.got} of ${b - a + 1}…`
-    : phase.k === "ready" ? (batches.length === 1 ? `Save ${plural(photos.length)} now` : a === b ? `Save photo ${a}` : `Save photos ${a}–${b}`)
+  const [a, b] = run.length > 0 && (phase.k === "ready" || phase.k === "preparing" || phase.k === "failed") ? batchRange(run, phase.i) : [1, photos.length];
+  const resting = phase.k === "idle" || phase.k === "done";
+  const text = busy ? `${phase.got} of ${phase.of}…`
+    : phase.k === "ready" ? (run.length === 1 ? `Save ${plural(total)} now` : a === b ? `Save photo ${a}` : `Save photos ${a}–${b}`)
     : phase.k === "failed" ? "Try again"
-    : done ? `Saved all ${photos.length} · save again`
+    : allSaved ? `Saved all ${photos.length} · save again`
+    : hydrated && unsaved.length < photos.length ? `Save the other ${plural(unsaved.length)}`
     : label;
+  const done = resting && allSaved;
   return (
     <>
       {note && <p role="status" className="basis-full order-first text-center text-sm text-ink-2">{note}</p>}
