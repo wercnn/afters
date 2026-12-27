@@ -363,8 +363,9 @@ test("phone action bar: no button text wraps in any zip state", async ({ page })
   });
   // Every control in the bar fits on one line and is a comfortable tap target.
   const fits = async () => {
-    // Only what is shown: since 1.6lb the zip states are computer-only (hidden on a phone, which saves to the phone instead).
-    const boxes = await page.getByTestId("event-actions").locator("button, a, p").evaluateAll((els) => els.filter((el) => el.getClientRects().length > 0).map((el) => {
+    // Only what is shown: since 1.6lb the zip states are computer-only (hidden on a phone, which saves to the phone
+    // instead), and the Save button's progress line is for screen readers only (sr-only).
+    const boxes = await page.getByTestId("event-actions").locator("button, a, p").evaluateAll((els) => els.filter((el) => el.getClientRects().length > 0 && !el.classList.contains("sr-only")).map((el) => {
       const r = el.getBoundingClientRect();
       const lineHeight = parseFloat(getComputedStyle(el).lineHeight) || 28;
       return { tag: el.tagName, text: el.textContent, h: r.height, w: r.width, wraps: el.scrollHeight > el.clientHeight + 1,
