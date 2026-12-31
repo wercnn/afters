@@ -89,12 +89,15 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
   // A photo deleted or no longer ready while ticked drops out of the selection.
   const chosen = picked.filter((id) => viewable.some((p) => p.id === id));
 
+  // A computer has no bottom bar in Select mode: its button and Cancel are in the top bar and above the grid.
+  const computer = useSaveMethod() === "computer";
+
   // While selecting, the phone's bottom action bar is hidden under the Select bar (globals.css, html[data-selecting]):
   // since 1.8t it is two rows, taller than the Select bar, so the Upload button showed above it.
   useEffect(() => {
-    document.documentElement.toggleAttribute("data-selecting", selecting);
+    document.documentElement.toggleAttribute("data-selecting", selecting && !computer);
     return () => document.documentElement.removeAttribute("data-selecting");
-  }, [selecting]);
+  }, [selecting, computer]);
 
   useEffect(() => {
     if (!selecting) return;
@@ -108,8 +111,8 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
 
   // The action bar's download button follows the ticks (ADR-0024); leaving the grid (another person) clears them there.
   const chosenKey = chosen.join();
-  useEffect(() => { publishTicks(chosenKey ? chosenKey.split(",") : []); }, [chosenKey]);
-  useEffect(() => () => publishTicks([]), []);
+  useEffect(() => { publishTicks(selecting, chosenKey ? chosenKey.split(",") : []); }, [selecting, chosenKey]);
+  useEffect(() => () => publishTicks(false, []), []);
 
   useEffect(() => {
     const t = setTimeout(() => setNow(Date.now()), 0);
@@ -135,6 +138,9 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
             {selecting ? "Cancel" : "Select"}
           </Button>
         </div>
+      )}
+      {selecting && computer && (
+        <p role="status" className="sr-only">{chosen.length === 0 ? "Tap photos to select them" : `${chosen.length} selected${chosen.length >= SELECTION_MAX ? ` (${SELECTION_MAX} at most)` : ""}`}</p>
       )}
       {shown.length === 0 && filterId !== null ? (
         // A person whose only photos are near-duplicates (they are left out of the list, and out of awards).
@@ -193,7 +199,7 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
           ),
         }))} />
       )}
-      {selecting && (
+      {selecting && !computer && (
         <div data-testid="selection-bar"
           className="fixed inset-x-0 bottom-0 z-[6] border-t border-rule bg-table lg:left-64 pl-[calc(14px+env(safe-area-inset-left,0px))] pr-[calc(14px+env(safe-area-inset-right,0px))] pt-[14px] pb-[calc(14px+env(safe-area-inset-bottom))]">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2">
@@ -213,15 +219,13 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
                   <SelectHint />
                 )}
               </div>
-            } computer={
-              <p aria-hidden="true" className="flex-1 text-ink-2">{chosen.length === 0 ? "Tick photos to download them" : `${plural(chosen.length)} selected`}</p>
-            } />
+            } computer={null} />
             <Button kind="secondary" onClick={stopSelecting} className="whitespace-nowrap">Cancel</Button>
           </div>
         </div>
       )}
       {/* The fixed bar would cover the last row of photos. */}
-      {selecting && <div aria-hidden="true" className="h-28" />}
+      {selecting && !computer && <div aria-hidden="true" className="h-28" />}
       {open && (
         <Viewer eventId={eventId} photos={viewable} index={openIndex} eventTitle={eventTitle} currentUserId={currentUserId} isOwner={isOwner} deletePhoto={deletePhoto}
           opener={openerRef} onMove={(i) => setOpenId(viewable[i].id)} onClose={() => setOpenId(null)} />

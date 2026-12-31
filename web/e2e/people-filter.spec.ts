@@ -149,12 +149,12 @@ test("one download button: Everyone, one person and Select follow what is shown 
     await page.getByRole("group", { name: "Photos by" }).getByRole("link", { name: "Sam, 2 photos" }).click();
     await expect(actions.getByRole("button", { name: "Download Sam’s 2 photos" })).toBeVisible();
 
-    // Select mode: the one button follows the ticks (one photo is a plain link); the selection bar has none.
+    // Select mode: the one button follows the ticks (one photo is a plain link); there is no Select bar.
     await page.getByRole("button", { name: "Select", exact: true }).click();
     await page.getByRole("button", { name: /by Sam/ }).first().click();
     await expect(actions.getByRole("link", { name: "Download photo" })).toHaveAttribute("href", /^\/api\/photos\/[0-9a-f-]{36}\/download$/);
-    await expect(page.getByTestId("selection-bar").getByRole("button", { name: /Download/ })).toHaveCount(0);
-    await page.getByTestId("selection-bar").getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByTestId("selection-bar")).toHaveCount(0); // no bottom bar on a computer
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
   } finally {
     await cleanup(db, eventId, groupId);
   }

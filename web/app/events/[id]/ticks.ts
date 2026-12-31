@@ -1,19 +1,21 @@
 "use client";
-// The photos ticked in Select mode, shared between the grid (which ticks them) and the action bar (whose one download
-// button follows them, ADR-0024). Empty when not selecting. The grid owns the real state and publishes it here.
+// Select mode and the photos ticked in it, shared between the grid (which ticks them) and the action bar (whose one download
+// button follows them, ADR-0024). Nothing ticked when not selecting. The grid owns the real state and publishes it here.
 import { useSyncExternalStore } from "react";
 
 const NONE: string[] = [];
-let ticked = NONE;
+type State = { selecting: boolean; ids: string[] };
+const IDLE: State = { selecting: false, ids: NONE };
+let state = IDLE;
 const subs = new Set<() => void>();
 
-export function publishTicks(ids: string[]) {
+export function publishTicks(selecting: boolean, ids: string[]) {
   const next = ids.length === 0 ? NONE : ids;
-  if (next === ticked || (next.length === ticked.length && next.every((id, i) => id === ticked[i]))) return;
-  ticked = next;
+  if (selecting === state.selecting && (next === state.ids || (next.length === state.ids.length && next.every((id, i) => id === state.ids[i])))) return;
+  state = !selecting && next === NONE ? IDLE : { selecting, ids: next };
   subs.forEach((f) => f());
 }
 
-export function useTicks(): string[] {
-  return useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => ticked, () => NONE);
+export function useTicks(): State {
+  return useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => state, () => IDLE);
 }

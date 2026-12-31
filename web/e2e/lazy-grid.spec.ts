@@ -24,7 +24,7 @@ test("first row eager and high priority, the rest lazy (Select mode too)", async
     const expected = [...Array(5).fill(["eager", "high"]), ...Array(7).fill(["lazy", "auto"])];
     expect(await attrs()).toEqual(expected);
     await page.getByRole("button", { name: "Select" }).click();
-    await expect(page.getByTestId("selection-bar")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeVisible(); // Select mode is on
     expect(await attrs()).toEqual(expected);
   } finally {
     await db.from("groups").delete().eq("id", g.id);

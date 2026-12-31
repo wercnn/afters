@@ -39,8 +39,9 @@ export function EventActions({ readyIds, eventId, albums, userId, uploaderIds, p
   const downloadLabel = `Download ${whose}${plural(toSave.length)}`;
   const saveLabel = `Save ${whose}${plural(toSave.length)}${filter ? "" : " to your phone"}`;
   // Computer: the ticked photos win over the person, who wins over everyone. Another set remounts the button (key).
-  const ticked = useTicks();
-  const shown = ticked.length > 0 ? { ids: ticked, all: false, whose: "", key: `t:${ticked.join()}` }
+  const { selecting, ids: ticked } = useTicks();
+  const shown = selecting && ticked.length === 0 ? { ids: [], all: false, whose: "", key: "none" }
+    : ticked.length > 0 ? { ids: ticked, all: false, whose: "", key: `t:${ticked.join()}` }
     : filter ? { ids: filter.ids, all: false, whose, key: `p:${filterId}:${filter.ids.length}` }
     : { ids: readyIds, all: true, whose: "", key: `all:${readyIds.length}` };
   // On a phone the bar is fixed at the bottom and its height depends on its state. The page leaves exactly that much
@@ -67,7 +68,9 @@ export function EventActions({ readyIds, eventId, albums, userId, uploaderIds, p
       </Button>
       {/* Phone or computer is the device's call, not the width's (1.8w): a computer gets the zip at any width. */}
       <ByDevice phone={<SaveToPhone key={filterId ?? "all"} eventId={eventId} photos={toSave} label={saveLabel} downloadLabel={downloadLabel} />}
-        computer={<DownloadButton key={shown.key} eventId={eventId} ids={shown.ids} all={shown.all} whose={shown.whose} />} />
+        computer={shown.key === "none"
+          ? <Button kind="secondary" disabled className="whitespace-nowrap">Tick photos to download them</Button>
+          : <DownloadButton key={shown.key} eventId={eventId} ids={shown.ids} all={shown.all} whose={shown.whose} />} />
     </div>
   );
 }

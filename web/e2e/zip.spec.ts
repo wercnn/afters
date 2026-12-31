@@ -191,6 +191,8 @@ test("one press: Preparing (double press has one effect), the download starts wh
     await expect(bar(page).getByRole("button", { name: "Download 2 photos" })).toBeEnabled();
     await page.getByRole("button", { name: /^p1\.jpg/ }).click();
     await page.getByRole("button", { name: /^p0\.jpg/ }).click();
+    await expect(bar(page).getByRole("button", { name: "Tick photos to download them" })).toBeDisabled(); // nothing ticked
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(bar(page).getByRole("button", { name: "Download 3 photos" })).toBeEnabled(); // reset, not "Preparing"
     await bar(page).getByRole("button", { name: "Download 3 photos" }).click(); // joins the job in flight
     await expect(bar(page).getByRole("button", { name: "Preparing 3 photos…" })).toBeDisabled();
@@ -263,9 +265,10 @@ test("Everyone with a new photo after a zip builds a new one; one photo is a pla
     const link = bar(page).getByRole("link", { name: "Download photo" });
     await expect(link).toHaveAttribute("href", /^\/api\/photos\/[0-9a-f-]{36}\/download$/);
     expect(await jobs()).toHaveLength(2);
-    // The Select bar only has Cancel (and the hint).
-    await expect(page.getByTestId("selection-bar").getByRole("button", { name: /Download/ })).toHaveCount(0);
-    await expect(page.getByTestId("selection-bar").getByRole("button", { name: "Cancel" })).toBeVisible();
+    // A computer has no bottom Select bar: Cancel is where Select was.
+    await expect(page.getByTestId("selection-bar")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
 
     // 501 of someone's photos: too many for one zip. Everyone has no cap.
     await addPhotos(3, 504);
@@ -360,7 +363,7 @@ test("phone action bar: no button text wraps, and a finished zip changes nothing
 });
 
 
-test("Select 2 of 3 photos: the zip holds exactly those 2; Cancel and Escape clear the ticks; the Select bar has no download button", async ({ page, browser }) => {
+test("Select 2 of 3 photos: the zip holds exactly those 2; Cancel and Escape clear the ticks; there is no Select bar", async ({ page, browser }) => {
   test.setTimeout(180_000);
   const admin = await newAdmin();
   const { eventId } = await newZipEvent(page, "select", "Sel");
@@ -376,34 +379,32 @@ test("Select 2 of 3 photos: the zip holds exactly those 2; Cancel and Escape cle
     for (const f of files) await expect(page.getByRole("img", { name: new RegExp(f.name) })).toBeVisible({ timeout: 60_000 });
 
     const photo = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}`) });
-    const selBar = page.getByTestId("selection-bar");
     // Cancel clears the ticks, and the button goes back to everyone.
     await page.getByRole("button", { name: "Select", exact: true }).click();
-    await expect(selBar.getByText("Tick photos to download them")).toBeVisible();
+    await expect(page.getByTestId("selection-bar")).toHaveCount(0);
+    await expect(bar(page).getByRole("button", { name: "Tick photos to download them" })).toBeDisabled(); // not "Download 3 photos"
     await photo("one.png").click();
     await expect(photo("one.png")).toHaveAttribute("aria-pressed", "true");
-    await expect(selBar.getByRole("status").filter({ hasText: /selected/ })).toHaveText("1 selected");
+    await expect(page.getByRole("status").filter({ hasText: /selected/ })).toHaveText("1 selected");
     await expect(bar(page).getByRole("link", { name: "Download photo" })).toBeVisible();
-    await selBar.getByRole("button", { name: "Cancel" }).click();
-    await expect(selBar).toBeHidden();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(bar(page).getByRole("button", { name: "Download 3 photos" })).toBeVisible();
     await page.getByRole("button", { name: "Select", exact: true }).click();
     await expect(photo("one.png")).toHaveAttribute("aria-pressed", "false");
     // Escape leaves Select mode too, and tapping a photo then opens the viewer again.
     await photo("one.png").click();
     await page.keyboard.press("Escape");
-    await expect(selBar).toBeHidden();
+    await expect(page.getByRole("button", { name: "Select", exact: true })).toBeVisible();
     await photo("one.png").click();
     await expect(page.getByRole("dialog")).toBeVisible();
     await expect(page.getByRole("dialog").getByRole("link", { name: "Download photo" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toBeHidden();
 
-    // Tick three, untick one: "Download 2 photos" in the action bar; the Select bar has no download button.
+    // Tick three, untick one: "Download 2 photos" in the action bar; there is no Select bar.
     await page.getByRole("button", { name: "Select", exact: true }).click();
     for (const n of ["one.png", "two.png", "three.png", "two.png"]) await photo(n).click();
-    await expect(selBar.getByRole("status").filter({ hasText: /selected/ })).toHaveText("2 selected");
-    await expect(selBar.getByRole("button", { name: /Download/ })).toHaveCount(0);
+    await expect(page.getByRole("status").filter({ hasText: /selected/ })).toHaveText("2 selected");
     const [download] = await Promise.all([page.waitForEvent("download", { timeout: 90_000 }), bar(page).getByRole("button", { name: "Download 2 photos" }).click()]);
     expect(download.suggestedFilename()).toMatch(/\(2 photos\)\.zip$/);
     const zipPath = await saveZip(download, "sel");
@@ -501,7 +502,8 @@ test("person albums: filter by uploader, frame numbers stay, one download button
     await cleanup(admin, eventId);
   }
 });
-test.describe("Select mode on the desktop and with overlays", () => {
+test.describe("Select bar on a wide phone-type window (an iPad), and with overlays", () => {
+  test.use(IPHONE);
   test("the bar doesn't cover the last row; Escape with the menu open leaves Select mode alone", async ({ page }) => {
     test.setTimeout(180_000);
     const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);

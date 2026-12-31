@@ -2,7 +2,7 @@
 // no thumbnail, the new-event form keeping its input, and the selection bar on desktop.
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { expectVisible, finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
+import { IPHONE, expectVisible, finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -135,20 +135,23 @@ test("the new-event form keeps what was typed after a server error, and marks th
   }
 });
 
-test("on desktop the selection bar stays in the main column, so the sidebar's Invite friends is still usable", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  const m = await member(page, "Sol", [["Select night", "2026-11-21", ["ready"]]]);
-  try {
-    await m.db.from("photos").update({ thumb_key: "x/thumb" }).eq("event_id", m.eventIds[0]);
-    await page.goto(`/events/${m.eventIds[0]}`);
-    await page.getByRole("button", { name: "Select", exact: true }).click();
-    const bar = page.getByTestId("selection-bar");
-    await expect(bar).toBeVisible();
-    const side = (await page.getByTestId("sidebar").boundingBox())!;
-    const box = (await bar.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(side.x + side.width);
-    await page.getByTestId("sidebar").getByRole("button", { name: "Invite friends" }).click({ trial: true });
-  } finally {
-    await m.db.from("groups").delete().eq("id", m.id);
-  }
+test.describe("a wide window on a phone-type device (an iPad held sideways); a computer has no Select bar", () => {
+  test.use(IPHONE);
+  test("on desktop the selection bar stays in the main column, so the sidebar's Invite friends is still usable", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const m = await member(page, "Sol", [["Select night", "2026-11-21", ["ready"]]]);
+    try {
+      await m.db.from("photos").update({ thumb_key: "x/thumb" }).eq("event_id", m.eventIds[0]);
+      await page.goto(`/events/${m.eventIds[0]}`);
+      await page.getByRole("button", { name: "Select", exact: true }).click();
+      const bar = page.getByTestId("selection-bar");
+      await expect(bar).toBeVisible();
+      const side = (await page.getByTestId("sidebar").boundingBox())!;
+      const box = (await bar.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(side.x + side.width);
+      await page.getByTestId("sidebar").getByRole("button", { name: "Invite friends" }).click({ trial: true });
+    } finally {
+      await m.db.from("groups").delete().eq("id", m.id);
+    }
+  });
 });
