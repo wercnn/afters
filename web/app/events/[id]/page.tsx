@@ -13,7 +13,7 @@ import { Grid, type GridPhoto, type ZipState } from "./grid";
 import { Uploader } from "./uploader";
 import { DeleteEvent } from "./delete-event";
 import { deleteEvent } from "./delete-event-action";
-import { ErrorBanner } from "@/components/error-banner";
+import { Message } from "@/components/message";
 import { EVENT_MAIN, EVENT_TITLE } from "@/lib/layout";
 import { stampDate } from "@/lib/stamp";
 import {
@@ -373,31 +373,31 @@ async function Event({ params, searchParams }: {
         </div>
       </header>
       {error === "attendance" && (
-        <ErrorBanner>Couldn&apos;t update that just now. Please try again.</ErrorBanner>
+        <Message kind="error" clearParam="error">Couldn&apos;t update that just now. Please try again.</Message>
       )}
       {error === "zip" && (
-        <ErrorBanner>Couldn&apos;t start the zip. Please try again.</ErrorBanner>
+        <Message kind="error" clearParam="error">Couldn&apos;t start the zip. Please try again.</Message>
       )}
       {error === "retry" && (
-        <ErrorBanner>Couldn’t retry that photo. Please try again.</ErrorBanner>
+        <Message kind="error" clearParam="error">Couldn’t retry that photo. Please try again.</Message>
       )}
       {error === "download" && (
-        <ErrorBanner>That download isn’t available any more. Try again, or reload the page.</ErrorBanner>
+        <Message kind="error" clearParam="error">That download isn’t available any more. Try again, or reload the page.</Message>
       )}
       {error === "delete" && (
-        <ErrorBanner>Couldn’t delete that photo. Please try again.</ErrorBanner>
+        <Message kind="error" clearParam="error">Couldn’t delete that photo. Please try again.</Message>
       )}
       {error === "selection" && (
-        <ErrorBanner>Couldn’t start that download. Please try again.</ErrorBanner>
+        <Message kind="error" clearParam="error">Couldn’t start that download. Please try again.</Message>
       )}
       {error === "delete-event-name" && (
-        <ErrorBanner>That name doesn’t match. Type the event name exactly to delete it.</ErrorBanner>
+        <Message kind="error" clearParam="error">That name doesn’t match. Type the event name exactly to delete it.</Message>
       )}
       {error === "delete-event" && (
-        <ErrorBanner>Couldn’t delete the event. Please try again.</ErrorBanner>
+        <Message kind="error" clearParam="error">Couldn’t delete the event. Please try again.</Message>
       )}
       {error === "selection-max" && (
-        <ErrorBanner>That’s too many photos for one zip. {SELECTION_MAX} at most.</ErrorBanner>
+        <Message kind="error" clearParam="error">That’s too many photos for one zip. {SELECTION_MAX} at most.</Message>
       )}
       <Uploader eventId={id} title={event.title} />
       {/* A new selection job remounts the grid, which leaves Select mode and clears the ticks (a different filter does too, in Grid). */}

@@ -3,7 +3,7 @@
 import { ButtonLink } from "@/components/button";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { ErrorBanner } from "@/components/error-banner";
+import { Message } from "@/components/message";
 import { FilmStrip } from "@/components/film-strip";
 import { SubmitButton } from "@/components/submit-button";
 import { landingPath } from "@/lib/landing";
@@ -102,7 +102,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
         <p className="text-ink-2">Name it, then send friends the invite link.</p>
         <p className="text-[15px] text-ink-2">Signed in as {displayName}</p>
         <div className="mt-auto flex flex-col gap-2">
-          {error && ERRORS[error] && <ErrorBanner>{ERRORS[error]}</ErrorBanner>}
+          {error && ERRORS[error] && <Message kind="error" clearParam="error">{ERRORS[error]}</Message>}
           <label htmlFor="name" className="font-semibold">Group name</label>
           <input id="name" name="name" required maxLength={60} className="h-12 w-full border-2 border-ink bg-white px-3 text-[19px]" />
           <SubmitButton kind="main" className="w-full">Start the group</SubmitButton>
@@ -116,10 +116,10 @@ function LoadError() {
   return (
     <main className={HOME_MAIN}>
       <FilmStrip variant="tilted" blank={6} />
-      <div role="alert" className="flex flex-1 flex-col gap-3 px-4">
+      <Message kind="block" as="div" className="flex flex-1 flex-col gap-3 px-4">
         <h1 className={HOME_TITLE}>Couldn’t load your groups</h1>
         <p className="text-ink-2">Something went wrong on our side. Reload the page to try again.</p>
-      </div>
+      </Message>
     </main>
   );
 }

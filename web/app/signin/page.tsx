@@ -7,6 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/button";
 import { FilmStrip } from "@/components/film-strip";
+import { Message } from "@/components/message";
 import { AUTH_ERRORS, friendlyAuthError } from "@/lib/auth-errors";
 import { hasName } from "@/lib/page-state";
 
@@ -150,8 +151,8 @@ function SignIn() {
   // page (hidden from sight when empty), so a screen reader announces the text when it appears.
   const messages = (
     <>
-      <p role="status" className={notice ? "text-ink-2" : "sr-only"}>{notice}</p>
-      {error && <p role="alert" className="text-red-text">{error}</p>}
+      <Message kind={notice ? "note" : "hidden"}>{notice}</Message>
+      {error && <Message kind="error">{error}</Message>}
     </>
   );
 
