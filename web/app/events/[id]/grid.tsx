@@ -9,15 +9,14 @@ import { frameNumbers, newestFirst } from "@/lib/frames";
 import { Button } from "@/components/button";
 import { SubmitButton } from "@/components/submit-button";
 import { SELECT_ROW } from "@/lib/layout";
-import { SELECTION_MAX, byParam, toggleId, type SelectionState } from "@/lib/selection";
+import { SELECTION_MAX, toggleId } from "@/lib/selection";
 import { useFilter } from "./use-filter";
 import { SaveToPhone } from "./save-to-phone";
+import { publishTicks } from "./ticks";
 import { ByDevice, useSaveMethod } from "./by-device";
 export { SubmitButton };
 
 export type GridPhoto = { id: string; status: string; name: string | null; thumbUrl: string | null; gridUrl?: string | null; bytes?: number | null; mime?: string | null; createdAt: string; processingSince: string | null; uploaderId: string; uploaderName: string; takenAt: string | null };
-
-export type ZipState = { state: "none" | "preparing" | "updating" | "stuck" | "failed" } | { state: "ready"; at: string; newer: number };
 
 const REFRESH_MS = 3000;
 // 1.8p: the first row (up to 5 columns at the widest) loads at once with high priority; the rest lazily, as it nears
@@ -55,24 +54,18 @@ const plural = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
 
 type GridProps = {
   eventId: string; photos: GridPhoto[]; groupName: string; eventTitle: string; retry: (photoId: string) => Promise<void>;
-  zip: ZipState;
   currentUserId: string; isOwner: boolean; deletePhoto: (photoId: string) => Promise<void>;
-  selection: SelectionState | null;
 };
 
 // The person shown comes from the address (1.8qa), so a "Photos by" tap filters at once. A different person remounts
 // the grid, which leaves Select mode and clears the ticks, as a page load did before.
-export function Grid({ uploaderIds, names, requestSelectionZip, ...props }: GridProps & {
-  uploaderIds: string[]; names: Record<string, string>; requestSelectionZip: (by: string | null, form: FormData) => Promise<void>;
-}) {
+export function Grid({ uploaderIds, names, ...props }: GridProps & { uploaderIds: string[]; names: Record<string, string> }) {
   const filterId = useFilter(props.currentUserId, uploaderIds);
-  const by = byParam(filterId, props.currentUserId);
-  return <FilteredGrid key={filterId ?? "all"} {...props} filterId={filterId} filterName={filterId ? names[filterId] : undefined}
-    requestSelectionZip={(form) => requestSelectionZip(by, form)} />;
+  return <FilteredGrid key={filterId ?? "all"} {...props} filterId={filterId} filterName={filterId ? names[filterId] : undefined} />;
 }
 
-function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventTitle, retry, zip, currentUserId, isOwner, deletePhoto, selection, requestSelectionZip }: GridProps & {
-  filterId: string | null; filterName?: string; requestSelectionZip: (form: FormData) => Promise<void>;
+function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventTitle, retry, currentUserId, isOwner, deletePhoto }: GridProps & {
+  filterId: string | null; filterName?: string;
 }) {
   const router = useRouter();
   // Frame numbers are the event's: counted over all photos, then the person filter (1.6h) picks what is shown.
@@ -87,7 +80,7 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
   const open = openIndex >= 0;
   // null until mounted, so the server render and the first client render agree (no "Try again" yet).
   const [now, setNow] = useState<number | null>(null);
-  const busy = photos.some((p) => p.status === "processing") || zip.state === "preparing" || zip.state === "updating" || selection?.state === "preparing";
+  const busy = photos.some((p) => p.status === "processing");
   // Select mode (1.6g): tapping a ready photo ticks it instead of opening it. Leaving the mode clears the ticks.
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
@@ -112,6 +105,11 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [selecting]);
+
+  // The action bar's download button follows the ticks (ADR-0024); leaving the grid (another person) clears them there.
+  const chosenKey = chosen.join();
+  useEffect(() => { publishTicks(chosenKey ? chosenKey.split(",") : []); }, [chosenKey]);
+  useEffect(() => () => publishTicks([]), []);
 
   useEffect(() => {
     const t = setTimeout(() => setNow(Date.now()), 0);
@@ -203,8 +201,8 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
             <p role="status" className="sr-only">
               {chosen.length === 0 ? "Tap photos to select them" : `${chosen.length} selected${chosen.length >= SELECTION_MAX ? ` (${SELECTION_MAX} at most)` : ""}`}
             </p>
-            {/* Phone (by device, 1.8w): one tap saves the ticked photos to the phone and leaves Select mode (1.6lb, 1.6le);
-                a computer, at any width, gets a selection zip, as before. */}
+            {/* Phone (by device, 1.8w): one tap saves the ticked photos to the phone and leaves Select mode (1.6lb, 1.6le).
+                A computer's download button is in the action bar at the top and follows the ticks (ADR-0024). */}
             <ByDevice phone={
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 {chosen.length > 0 ? (
@@ -216,14 +214,7 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
                 )}
               </div>
             } computer={
-              <form action={requestSelectionZip} className="flex flex-1 gap-2 lg:flex-none">
-                {chosen.map((id) => <input key={id} type="hidden" name="photo" value={id} />)}
-                {chosen.length > 0 ? (
-                  <SubmitButton kind="main" className="flex-1 whitespace-nowrap lg:flex-none">Download {plural(chosen.length)}</SubmitButton>
-                ) : (
-                  <Button kind="secondary" disabled className="whitespace-nowrap opacity-60">Tick photos to download them</Button>
-                )}
-              </form>
+              <p aria-hidden="true" className="flex-1 text-ink-2">{chosen.length === 0 ? "Tick photos to download them" : `${plural(chosen.length)} selected`}</p>
             } />
             <Button kind="secondary" onClick={stopSelecting} className="whitespace-nowrap">Cancel</Button>
           </div>

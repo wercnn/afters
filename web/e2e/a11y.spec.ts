@@ -1,5 +1,5 @@
 // Accessibility fixes (fix PR 8): invite-link copy fallback, the phone upload panel's focus, and the desktop upload
-// panel staying clear of the Upload photos / Download all buttons.
+// panel staying clear of the Upload photos / Download photo buttons.
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 import { finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
@@ -77,10 +77,10 @@ test.describe("desktop 1280x800", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
   // Bug-bash bug 10: with a long list the panel (up to 80% of the height) used to sit on top of the header buttons.
-  test("the open upload panel never covers Upload photos or Download all", async ({ page }) => {
+  test("the open upload panel never covers Upload photos or Download photo", async ({ page }) => {
     const eventId = await newEvent(page, "desktop");
     try {
-      // One ready photo row, so "Download all" exists (the row needs no file: the zip is never requested).
+      // One ready photo row, so the download link exists (the row needs no file).
       const { error } = await admin().from("photos").insert({
         event_id: eventId, uploader_id: "11111111-1111-1111-1111-111111111111", storage_key: `x/${eventId}/0`, sha256: `a11y-${eventId}`, status: "ready",
       });
@@ -94,8 +94,8 @@ test.describe("desktop 1280x800", () => {
       }).toPass({ timeout: 15_000 });
 
       const actions = page.getByTestId("event-actions");
-      for (const name of ["Upload photos", "Download all"]) {
-        const target = actions.getByRole("button", { name });
+      for (const [role, name] of [["button", "Upload photos"], ["link", "Download photo"]] as const) {
+        const target = actions.getByRole(role, { name });
         await expect(target).toBeVisible();
         const covered = await target.evaluate((el) => {
           const r = el.getBoundingClientRect();

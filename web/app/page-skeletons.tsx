@@ -4,7 +4,7 @@
 // lib/layout.ts moves the placeholder with it. Nothing here has text, so a screen reader reads only aria-busy.
 import { FilmStrip } from "@/components/film-strip";
 import {
-  EVENT_ACTIONS_BAR, EVENT_MAIN, EVENT_TITLE, FIELD, GROUP_MAIN, HOME_MAIN, HOME_TITLE, MEMBERS_HEADING, MEMBER_BADGE,
+  EVENT_ACTIONS_BAR_PRE, EVENT_MAIN, EVENT_TITLE, FIELD, GROUP_MAIN, HOME_MAIN, HOME_TITLE, MEMBERS_HEADING, MEMBER_BADGE,
   MEMBER_ROW, NAV_ROW, NAV_ROW_SUBTITLE, NAV_ROW_TITLE, PAGE_TITLE, SELECT_ROW, SHELL_ROOT, SIDEBAR_ASIDE, SIDEBAR_BODY,
   SIDEBAR_FOOTER, SIDEBAR_NAME, TOPBAR, TOPBAR_NAME, TOPBAR_PIN,
 } from "@/lib/layout";
@@ -75,12 +75,12 @@ export function EventSkeleton() {
                 <div className="h-11 w-32 bg-table-2 lg:hidden" />
               </div>
             </div>
-            <div className={EVENT_ACTIONS_BAR}>
-              <div className="btn min-w-0 flex-1 bg-table-2 lg:w-44 lg:flex-none" />
-              <div className="btn min-w-0 flex-1 bg-table-2 lg:w-44 lg:flex-none" />
-            </div>
           </div>
         </header>
+        <div aria-hidden="true" className={EVENT_ACTIONS_BAR_PRE}>
+          <div className="btn min-w-0 flex-1 bg-table-2 lg:w-44 lg:flex-none" />
+          <div className="btn min-w-0 flex-1 bg-table-2 lg:w-44 lg:flex-none" />
+        </div>
         <div aria-hidden="true">
           <div className={SELECT_ROW} />
           <FilmStrip blank={12} />

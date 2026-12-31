@@ -22,6 +22,12 @@ export const EVENT_MAIN = "mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p
 export const EVENT_TITLE = "font-bold leading-none lg:text-[72px]";
 export const EVENT_ACTIONS_BAR =
   "fixed inset-x-0 bottom-0 z-[5] flex flex-wrap items-center gap-2 border-t border-rule bg-table pl-[calc(14px+env(safe-area-inset-left,0px))] pr-[calc(14px+env(safe-area-inset-right,0px))] pt-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] lg:static lg:border-0 lg:bg-transparent lg:p-0";
+// A computer's bar (ADR-0024) sticks to the top while the page scrolls, under the pinned phone top bar (3.5 rem) when
+// the window is narrow enough to show it.
+export const EVENT_ACTIONS_STICKY =
+  "sticky top-[calc(3.5rem+env(safe-area-inset-top,0px))] z-[5] flex flex-wrap items-center justify-end gap-2 bg-table py-2 lg:top-0";
+// Before the page knows the device (server render), a wide window gets the computer's bar.
+export const EVENT_ACTIONS_BAR_PRE = EVENT_ACTIONS_BAR.replace("lg:static lg:border-0 lg:bg-transparent lg:p-0", "lg:sticky lg:top-0 lg:justify-end lg:border-0 lg:py-2 lg:px-0");
 export const SELECT_ROW = "mb-2 flex min-h-11 flex-wrap items-center justify-between gap-x-4";
 
 // Group page and home.

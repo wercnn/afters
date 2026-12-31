@@ -2,7 +2,7 @@
 // streams first; with JavaScript off the swap script never runs, so that render stays on screen and can be measured.
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
-import { finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
+import { IPHONE_UA, finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -10,7 +10,7 @@ const TOLERANCE = 8;
 type Box = { x: number; y: number; width: number; height: number };
 
 const sizes = {
-  phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, chrome: "topbar" },
+  phone: { viewport: { width: 390, height: 844 }, userAgent: IPHONE_UA, hasTouch: true, isMobile: true, chrome: "topbar" },
   desktop: { viewport: { width: 1280, height: 800 }, hasTouch: false, isMobile: false, chrome: "sidebar" },
 } as const;
 

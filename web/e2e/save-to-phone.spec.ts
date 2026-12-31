@@ -79,7 +79,7 @@ test.describe("phone", () => {
     await expect(save).toBeVisible();
     const [u, s] = [(await up.boundingBox())!, (await save.boundingBox())!];
     expect(Math.abs(u.y - s.y)).toBeLessThan(2);
-    await expect(bar.getByRole("button", { name: /Download all|zip/ })).toHaveCount(0);
+    await expect(bar.getByRole("button", { name: /zip|Preparing/ })).toHaveCount(0);
 
     await save.click();
     await expect(bar.getByRole("button", { name: "Saved all 3 · save again" })).toBeVisible();
@@ -288,7 +288,7 @@ test.describe("phone, Select mode", () => {
   });
 });
 
-// Owner, 27 Dec: on an iPhone the viewer's "Download original" landed in Files as a file. A phone now saves the open
+// Owner, 27 Dec: on an iPhone the viewer's "Download photo" landed in Files as a file. A phone now saves the open
 // photo into Photos through the share sheet; a computer keeps the download.
 test.describe("phone, photo viewer", () => {
   test.use(IPHONE);
@@ -299,20 +299,20 @@ test.describe("phone, photo viewer", () => {
     await page.goto(`/events/${eventId}`);
     await page.getByRole("img", { name: /^night-1\.jpg/ }).click();
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("link", { name: "Download original" })).toBeHidden();
+    await expect(dialog.getByRole("link", { name: "Download photo" })).toBeHidden();
     await dialog.getByRole("button", { name: "Save to phone" }).click();
     await expect(dialog.getByRole("button", { name: "Saved" })).toBeVisible();
     expect(await shares(page)).toEqual([{ n: 1, names: ["night-1.jpg"], types: ["image/jpeg"] }]);
   });
 });
 
-test("a computer's viewer keeps Download original", async ({ page }) => {
+test("a computer's viewer keeps Download photo", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   const { eventId } = await setup(page, 1);
   await page.goto(`/events/${eventId}`);
   await page.getByRole("img", { name: /^night-1\.jpg/ }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("link", { name: "Download original" })).toBeVisible();
+  await expect(dialog.getByRole("link", { name: "Download photo" })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Save to phone" })).toBeHidden();
 });
 
@@ -321,7 +321,7 @@ test("a computer keeps the zip", async ({ page }) => {
   const { eventId } = await setup(page, 2);
   await page.goto(`/events/${eventId}`);
   const bar = page.getByTestId("event-actions");
-  await expect(bar.getByRole("button", { name: "Download all 2 photos" })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Download 2 photos" })).toBeVisible();
   await expect(bar.getByRole("button", { name: /to your phone/ })).toBeHidden();
   await expect(bar.getByRole("button", { name: "Upload photos" })).toContainText("Upload photos");
 });
@@ -340,7 +340,7 @@ test.describe("Android", () => {
     const got: string[] = [];
     page.on("download", (d) => got.push(d.suggestedFilename()));
     const bar = page.getByTestId("event-actions");
-    await expect(bar.getByRole("button", { name: /Download all/ })).toBeHidden();
+    await expect(bar.getByRole("button", { name: /zip|Preparing/ })).toBeHidden();
     await bar.getByRole("button", { name: "Download 2 photos" }).click();
     await expect(bar.getByRole("button", { name: "Download started" })).toBeVisible({ timeout: 10_000 });
     await expect(bar.getByRole("status")).toHaveText("Download started: 2 photos.");
@@ -364,10 +364,10 @@ test("a narrow laptop window still gets the computer download, not Save to phone
   const { eventId } = await setup(page, 2);
   await page.goto(`/events/${eventId}`);
   const bar = page.getByTestId("event-actions");
-  await expect(bar.getByRole("button", { name: "Download all 2 photos" })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Download 2 photos" })).toBeVisible();
   await expect(bar.getByRole("button", { name: /to your phone/ })).toBeHidden();
   await page.getByRole("img", { name: /^night-1\.jpg/ }).click();
-  await expect(page.getByRole("dialog").getByRole("link", { name: "Download original" })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("link", { name: "Download photo" })).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("button", { name: "Save to phone" })).toBeHidden();
 });
 
@@ -382,7 +382,7 @@ test.describe("an iPad held sideways (its Safari reports a Mac)", () => {
     const { eventId } = await setup(page, 2);
     await page.goto(`/events/${eventId}`);
     const bar = page.getByTestId("event-actions");
-    await expect(bar.getByRole("button", { name: /Download all/ })).toBeHidden();
+    await expect(bar.getByRole("button", { name: /zip|Preparing/ })).toBeHidden();
     await bar.getByRole("button", { name: "Save 2 photos to your phone" }).click();
     await expect(bar.getByRole("button", { name: "Saved all 2 · save again" })).toBeVisible({ timeout: 10_000 });
     expect((await shares(page)).map((x) => x.n)).toEqual([2]);

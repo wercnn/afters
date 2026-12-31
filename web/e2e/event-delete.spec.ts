@@ -2,7 +2,7 @@
 import { DeleteObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
-import { finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
+import { IPHONE, finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -140,23 +140,27 @@ test("a member sees no Delete event, and the database refuses a direct delete", 
   }
 });
 
-test("on a phone the owner's Delete event isn't hidden under the bottom bar", async ({ page }) => {
-  const s = await setup(page, "owner", `Phone night ${Date.now()}`);
-  try {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`/events/${s.eventId}`);
-    const button = page.getByRole("button", { name: "Delete event" });
-    await button.scrollIntoViewIfNeeded();
-    const bar = await page.getByTestId("event-actions").boundingBox();
-    const box = await button.boundingBox();
-    expect(box!.y + box!.height).toBeLessThanOrEqual(bar!.y);
-    // Opened, the panel's own buttons are in view above the bar, not under it.
-    await button.click();
-    const keep = page.getByRole("button", { name: "Keep it" });
-    await expect(keep).toBeInViewport();
-    const keepBox = await keep.boundingBox();
-    expect(keepBox!.y + keepBox!.height).toBeLessThanOrEqual(bar!.y);
-  } finally {
-    await cleanup(s.db, s);
-  }
+// A phone, by device (1.8w, ADR-0024): a computer's action bar sticks to the top instead of the bottom.
+test.describe("on a phone", () => {
+  test.use(IPHONE);
+  test("on a phone the owner's Delete event isn't hidden under the bottom bar", async ({ page }) => {
+    const s = await setup(page, "owner", `Phone night ${Date.now()}`);
+    try {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`/events/${s.eventId}`);
+      const button = page.getByRole("button", { name: "Delete event" });
+      await button.scrollIntoViewIfNeeded();
+      const bar = await page.getByTestId("event-actions").boundingBox();
+      const box = await button.boundingBox();
+      expect(box!.y + box!.height).toBeLessThanOrEqual(bar!.y);
+      // Opened, the panel's own buttons are in view above the bar, not under it.
+      await button.click();
+      const keep = page.getByRole("button", { name: "Keep it" });
+      await expect(keep).toBeInViewport();
+      const keepBox = await keep.boundingBox();
+      expect(keepBox!.y + keepBox!.height).toBeLessThanOrEqual(bar!.y);
+    } finally {
+      await cleanup(s.db, s);
+    }
+  });
 });

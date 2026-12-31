@@ -1,7 +1,5 @@
 // 1.8o design picks 3A and 4A: the "Photos by" row is the one person filter, and one download button follows what is shown.
-// Photos are bare rows (ready, with a thumbnail key), by the seeded users Alex and Sam; the zip jobs are put in the
-// database by hand with a parked run_after, so the worker leaves them alone and each state can be checked.
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+// Photos are bare rows (ready, with a thumbnail key), by the seeded users Alex and Sam.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 import { IPHONE, finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
@@ -12,8 +10,6 @@ const ALEX = "11111111-1111-1111-1111-111111111111";
 const SAM = "22222222-2222-2222-2222-222222222222";
 const SIZES = [{ width: 390, height: 844 }, { width: 1280, height: 800 }];
 const admin = () => createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
-const hourOut = () => new Date(Date.now() + 3600_000).toISOString();
-const clock = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 
 // A group with Alex (3 photos) and Sam (2) in one event, and a new member `name` who has no photos.
 async function setup(page: Page, name: string, counts: { alex: number; sam: number } = { alex: 3, sam: 2 }) {
@@ -46,10 +42,6 @@ async function cleanup(db: SupabaseClient, eventId: string, groupId: string) {
   await db.from("events").delete().eq("id", eventId);
   await db.from("groups").delete().eq("id", groupId);
 }
-const s3 = () => new S3Client({
-  endpoint: process.env.S3_ENDPOINT!, region: process.env.S3_REGION || "auto", forcePathStyle: true,
-  credentials: { accessKeyId: process.env.S3_ACCESS_KEY_ID!, secretAccessKey: process.env.S3_SECRET_ACCESS_KEY! },
-});
 
 for (const size of SIZES) {
   test(`Photos by: one row of squares is the filter, at ${size.width}px`, async ({ page }) => {
@@ -112,7 +104,7 @@ for (const size of SIZES) {
       // The empty gap between the filter and the Select row is gone: one flex gap (24 px), not two or three.
       const rowBox = (await row.boundingBox())!;
       const select = (await page.getByRole("button", { name: "Select", exact: true }).boundingBox())!;
-      expect(select.y - (rowBox.y + rowBox.height)).toBeLessThan(60);
+      expect(select.y - (rowBox.y + rowBox.height)).toBeLessThan(130); // the sticky action bar (ADR-0024) is one row between them
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
     } finally {
       await cleanup(db, eventId, groupId);
@@ -137,83 +129,32 @@ test("Photos by: a name with non-Latin letters, emoji and quotes makes a readabl
   }
 });
 
-test("one download button: Everyone, one person, Select, and every zip state shows in the button", async ({ page }) => {
+test("one download button: Everyone, one person and Select follow what is shown (zip states are in zip.spec)", async ({ page }) => {
   test.setTimeout(180_000);
   await admin().storage.createBucket(process.env.S3_BUCKET!);
   const name = `Kit${Math.random().toString(36).slice(2, 6)}`;
-  const { db, eventId, groupId, meId } = await setup(page, name);
+  const { db, eventId, groupId } = await setup(page, name);
   const actions = page.getByTestId("event-actions");
   try {
     // Everyone: one button for the whole event; no separate "Download these" and no grey note box.
-    await expect(actions.getByRole("button", { name: "Download all 5 photos" })).toBeVisible();
+    await expect(actions.getByRole("button", { name: "Download 5 photos" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Download these/ })).toHaveCount(0);
     await expect(page.getByText(/Download these/)).toHaveCount(0);
 
     // A person: the same button, worded for them.
     await page.getByRole("group", { name: "Photos by" }).getByRole("link", { name: "Alex, 3 photos" }).click();
     await expect(actions.getByRole("button", { name: "Download Alex’s 3 photos" })).toBeVisible();
-    await expect(actions.getByRole("button", { name: /Download all/ })).toHaveCount(0);
+    await expect(actions.getByRole("button", { name: "Download 5 photos" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Download these/ })).toHaveCount(0);
     await page.getByRole("group", { name: "Photos by" }).getByRole("link", { name: "Sam, 2 photos" }).click();
     await expect(actions.getByRole("button", { name: "Download Sam’s 2 photos" })).toBeVisible();
 
-    // Select mode: the selection bar's own button keeps "Download N photos".
+    // Select mode: the one button follows the ticks (one photo is a plain link); the selection bar has none.
     await page.getByRole("button", { name: "Select", exact: true }).click();
     await page.getByRole("button", { name: /by Sam/ }).first().click();
-    await expect(page.getByTestId("selection-bar").getByRole("button", { name: "Download 1 photo" })).toBeVisible();
+    await expect(actions.getByRole("link", { name: "Download photo" })).toHaveAttribute("href", /^\/api\/photos\/[0-9a-f-]{36}\/download$/);
+    await expect(page.getByTestId("selection-bar").getByRole("button", { name: /Download/ })).toHaveCount(0);
     await page.getByTestId("selection-bar").getByRole("button", { name: "Cancel" }).click();
-
-    // A selection zip in each state (jobs for this user and event), shown in the button area, never in a box.
-    const { data: photos } = await db.from("photos").select("id").eq("event_id", eventId).eq("uploader_id", SAM);
-    const photoIds = photos!.map((p) => p.id as string);
-    const job = async (patch: Record<string, unknown>) => {
-      const { data, error } = await db.from("jobs").insert({
-        type: "build_selection_zip", payload: { event_id: eventId, photo_ids: photoIds, requested_by: meId }, run_after: hourOut(), ...patch,
-      }).select("id, updated_at").single();
-      expect(error).toBeNull();
-      return data!;
-    };
-    const grey = page.getByRole("status").filter({ hasText: /are ready|Your 2 photos|Zipping your/ });
-
-    const pending = await job({});
-    await page.goto(`/events/${eventId}?by=${SAM}&selection=${pending.id}`);
-    await expect(actions.getByRole("button", { name: "Zipping 2 photos…" })).toBeDisabled();
-    await expect(actions.getByText("You can leave this page.")).toBeVisible();
-    await expect(grey).toHaveCount(0);
-
-    const failed = await job({ status: "failed", error: "test" });
-    await page.goto(`/events/${eventId}?by=${SAM}&selection=${failed.id}`);
-    await expect(actions.getByRole("alert")).toHaveText("Couldn’t zip those photos.");
-    await actions.getByRole("link", { name: "Choose again" }).click(); // back to the person's own button
-    await expect(page).toHaveURL(new RegExp(`\\?by=${SAM}$`));
-    await expect(actions.getByRole("button", { name: "Download Sam’s 2 photos" })).toBeVisible();
-
-    const expired = await job({ status: "done", created_at: new Date(Date.now() - 25 * 3600_000).toISOString() });
-    await page.goto(`/events/${eventId}?by=${SAM}&selection=${expired.id}`);
-    await expect(actions.getByText("That download has expired.")).toBeVisible();
-
-    const empty = await job({ status: "done" }); // done, but no zip in storage
-    await page.goto(`/events/${eventId}?by=${SAM}&selection=${empty.id}`);
-    await expect(actions.getByText("Those photos aren’t available any more.")).toBeVisible();
-
-    const ready = await job({ status: "done" });
-    await s3().send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: `events/${eventId}/zips/selections/${ready.id}.zip`, Body: Buffer.from("zip") }));
-    await page.goto(`/events/${eventId}?by=${SAM}&selection=${ready.id}`);
-    await expect(actions.getByRole("link", { name: "Save 2 photos (zip)" })).toHaveAttribute("href", `/api/events/${eventId}/zip?job=${ready.id}`);
-    await expect(actions.getByText(`Made ${clock(ready.updated_at as string)} · original photos`)).toBeVisible();
-    await expect(grey).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /Download these/ })).toHaveCount(0);
-
-    // Everyone's event zip: ready shows "Save 5 photos (zip)" and when it was made.
-    const { data: made } = await db.from("jobs").insert({ type: "build_zip", status: "done", payload: { event_id: eventId } }).select("id, updated_at").single();
-    await s3().send(new PutObjectCommand({ Bucket: process.env.S3_BUCKET!, Key: `events/${eventId}/zips/${made!.id}.zip`, Body: Buffer.from("zip") }));
-    await page.goto(`/events/${eventId}`);
-    await expect(actions.getByRole("link", { name: "Save 5 photos (zip)" })).toBeVisible();
-    await expect(actions.getByText(`Made ${clock(made!.updated_at as string)} · original photos`)).toBeVisible();
-    // The event zip isn't shown while looking at one person (switch back and it is still there).
-    await page.getByRole("group", { name: "Photos by" }).getByRole("link", { name: "Sam, 2 photos" }).click();
-    await expect(actions.getByRole("link", { name: /^Save/ })).toHaveCount(0);
-    await expect(actions.getByRole("button", { name: "Download Sam’s 2 photos" })).toBeVisible();
   } finally {
     await cleanup(db, eventId, groupId);
   }

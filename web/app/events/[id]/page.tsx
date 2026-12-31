@@ -9,18 +9,14 @@ import { GroupShell } from "../../group-shell";
 import { EventSkeleton } from "../../page-skeletons";
 import { EventActions, type Album } from "./actions";
 import { PeopleFilter, type Person } from "./people-filter";
-import { Grid, type GridPhoto, type ZipState } from "./grid";
+import { Grid, type GridPhoto } from "./grid";
 import { Uploader } from "./uploader";
 import { DeleteEvent } from "./delete-event";
 import { deleteEvent } from "./delete-event-action";
 import { Message } from "@/components/message";
 import { EVENT_MAIN, EVENT_TITLE } from "@/lib/layout";
 import { stampDate } from "@/lib/stamp";
-import { pendingTooLong } from "@/lib/download";
-import {
-  chunk, eventPath, parseSelection, SELECTION_MAX, SELECTION_READ_CHUNK, selectionJobId, selectionKey,
-  selectionState, type SelectionState,
-} from "@/lib/selection";
+import { eventPath } from "@/lib/selection";
 
 type Attendee = { user_id: string; profiles: { display_name: string | null } | null };
 
@@ -79,69 +75,6 @@ async function retryPhoto(eventId: string, photoId: string) {
     }
   }
   redirect(`/events/${eventId}${failed ? "?error=retry" : ""}`);
-}
-
-// Any group member may ask for a zip. Visibility is checked as the user (RLS); the job insert needs the
-// service role. Nothing is enqueued while a build_zip job for this event is queued or running, unless that job
-// has been pending for over 10 minutes (stuck), when a new one is allowed (ADR-0018).
-async function requestZip(eventId: string) {
-  "use server";
-  const supabase = await supabaseForUser();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect(`/signin?next=${encodeURIComponent(`/events/${eventId}`)}`);
-  const { data: seen, error: seenError } = await supabase.from("events").select("id").eq("id", eventId).maybeSingle();
-  if (seenError) { console.error("zip visibility read failed", seenError.message); redirect(`/events/${eventId}?error=zip`); }
-  if (!seen) notFound();
-  const admin = supabaseAdmin();
-  const { data: live } = await admin.from("jobs").select("id, status, created_at, locked_at, run_after, payload").eq("type", "build_zip")
-    .in("status", ["queued", "running"]).eq("payload->>event_id", eventId);
-  let failed = false;
-  if ((live ?? []).every((j) => pendingTooLong(j))) {
-    const { error } = await admin.from("jobs").insert({ type: "build_zip", payload: { event_id: eventId } });
-    if (error) { console.error("zip enqueue failed", error.message); failed = true; }
-  }
-  redirect(`/events/${eventId}${failed ? "?error=zip" : ""}`);
-}
-
-// "Download N photos" (1.6g) and "Download these" (1.6h). The ids come from the form, so they are checked as the
-// user (RLS): only ready photos of this event that the user can see are kept, read 100 ids at a time so the URL
-// stays short. The job insert needs the service role; the worker checks every id again. Then the page shows that
-// selection's state (?selection=<job id>), keeping the person filter (`by`, already validated by the page).
-async function requestSelectionZip(eventId: string, byRaw: unknown, form: FormData) {
-  "use server";
-  // `by` now comes from the browser (the filter switches there, 1.8qa): keep it only if it looks like one. It is only
-  // used in the address we send the user back to, and the page checks it again there.
-  const by = typeof byRaw === "string" && (byRaw === "me" || /^[0-9a-f-]{36}$/.test(byRaw)) ? byRaw : null;
-  const supabase = await supabaseForUser();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) redirect(`/signin?next=${encodeURIComponent(eventPath(eventId, by))}`);
-  if (form.getAll("photo").length > SELECTION_MAX) redirect(eventPath(eventId, by, { error: "selection-max" }));
-  const ids = parseSelection(form.getAll("photo"));
-  if (!ids) redirect(eventPath(eventId, by, { error: "selection" }));
-  const reads = await Promise.all(chunk(ids, SELECTION_READ_CHUNK).map((part) =>
-    supabase.from("photos").select("id").eq("event_id", eventId).eq("status", "ready").in("id", part)));
-  const failed = reads.find((r) => r.error);
-  if (failed) { console.error("selection read failed", failed.error?.message); redirect(eventPath(eventId, by, { error: "selection" })); }
-  const photoIds = reads.flatMap((r) => (r.data ?? []).map((p) => p.id as string));
-  if (photoIds.length === 0) redirect(eventPath(eventId, by, { error: "selection" }));
-  const { data: job, error } = await supabaseAdmin().from("jobs")
-    .insert({ type: "build_selection_zip", payload: { event_id: eventId, photo_ids: photoIds, requested_by: user.id } })
-    .select("id").single();
-  if (error || !job) { console.error("selection enqueue failed", error?.message); redirect(eventPath(eventId, by, { error: "selection" })); }
-  redirect(eventPath(eventId, by, { selection: job.id }));
-}
-
-// The selection job named in the URL, only if it is this user's and this event's; anything else shows nothing.
-async function selectionFor(eventId: string, userId: string, param: string | undefined): Promise<SelectionState | null> {
-  const jobId = selectionJobId(param);
-  if (jobId === null) return null;
-  const jobs = readListOrThrow(await supabaseAdmin().from("jobs").select("id, status, created_at, updated_at, payload")
-    .eq("id", jobId).eq("type", "build_selection_zip").eq("payload->>event_id", eventId)
-    .eq("payload->>requested_by", userId).limit(1), "selection job");
-  const job = jobs[0];
-  if (!job) return null;
-  const stored = job.status === "done" && (await headObject(selectionKey(eventId, jobId))) !== null;
-  return selectionState(job, stored, Date.now());
 }
 
 // The uploader or an owner of the event's group may delete. The row is deleted as the user, so the RLS policy
@@ -223,35 +156,12 @@ async function deletePhoto(eventId: string, photoId: string) {
   redirect(`/events/${eventId}`);
 }
 
-// Latest build_zip job decides: pending means preparing (or stuck after 10 minutes); failed means failed; done with the zip present in storage means ready.
-async function zipState(eventId: string, photos: { status: string; created_at: string }[]): Promise<ZipState> {
-  const jobs = readListOrThrow(await supabaseAdmin().from("jobs").select("id, status, updated_at, created_at, locked_at, run_after, payload")
-    .eq("type", "build_zip").eq("payload->>event_id", eventId).order("id", { ascending: false }).limit(1), "zip job");
-  const job = jobs[0];
-  if (!job) return { state: "none" };
-  if (job.status === "queued" || job.status === "running") {
-    if (pendingTooLong(job)) return { state: "stuck" };
-    // Waiting out the delay after a photo delete (1.6k): not "Making zip" yet.
-    const waiting = job.status === "queued" && job.payload?.after_delete === true && Date.parse(job.run_after) > Date.now();
-    return { state: waiting ? "updating" : "preparing" };
-  }
-  if (job.status === "done" && (await headObject(`events/${eventId}/zips/${job.id}.zip`)) !== null) {
-    // No result field on the job, so "newer" = ready photos added after the zip job was requested (deleted photos
-    // remove zips, ADR-0018). Counted from the photos this page already read as the user, so no extra query.
-    // ISO timestamps from Postgres sort as strings, microseconds included, so this compares exactly.
-    const newer = photos.filter((p) => p.status === "ready" && p.created_at > job.created_at).length;
-    return { state: "ready", at: job.updated_at, newer };
-  }
-  if (job.status === "failed") return { state: "failed" };
-  return { state: "none" };
-}
-
 async function Event({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; selection?: string; by?: string }>;
+  searchParams: Promise<{ error?: string; by?: string }>;
 }) {
   const { id } = await params;
-  const { error, selection: selectionParam, by: byRaw } = await searchParams;
+  const { error, by: byRaw } = await searchParams;
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   // Keep a ?by= filter through sign-in, so a reload while signed out comes back to the same album.
@@ -318,8 +228,6 @@ async function Event({ params, searchParams }: {
       ? await presignThumb(gridKeyFor(p.thumb_key)!) : null,
   })));
 
-  const [zip, selection] = await Promise.all([zipState(id, rows), selectionFor(id, user.id, selectionParam)]);
-  const hasReady = photos.some((p) => p.status === "ready");
   const uploaderCount = new Set(photos.map((p) => p.uploaderId)).size;
   const count = photos.length === 0 ? "No photos yet"
     : `${photos.length} ${photos.length === 1 ? "photo" : "photos"} from ${uploaderCount} ${uploaderCount === 1 ? "person" : "people"}`;
@@ -333,7 +241,7 @@ async function Event({ params, searchParams }: {
       ids: photos.filter((p) => p.status === "ready" && p.thumbUrl && p.uploaderId === uid).map((p) => p.id) };
   }
   const names = Object.fromEntries([...people.values()].map((p) => [p.id, p.name]));
-  const readyCount = photos.filter((p) => p.status === "ready").length;
+  const readyIds = photos.filter((p) => p.status === "ready").map((p) => p.id);
 
   return (
     <GroupShell groupId={event.group_id} currentEventId={id}>
@@ -354,17 +262,12 @@ async function Event({ params, searchParams }: {
             <PeopleFilter eventId={id} people={who} counts={counts} total={photos.length} currentUserId={user.id} uploaderIds={uploaderIds}
               offerAttendance={!hasPhotos} marked={marked} setAttendance={setAttendance.bind(null, id, !marked)} />
           </div>
-          <EventActions zip={zip} hasReady={hasReady} readyCount={readyCount} eventId={id} requestZip={requestZip.bind(null, id)}
-            albums={albums} userId={user.id} uploaderIds={uploaderIds}
-            phonePhotos={photos.filter((p) => p.status === "ready" && p.thumbUrl).map((p) => ({ id: p.id, name: p.name, bytes: p.bytes ?? null, mime: p.mime ?? null }))}
-            selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id)} />
         </div>
       </header>
+      <EventActions readyIds={readyIds} eventId={id} albums={albums} userId={user.id} uploaderIds={uploaderIds}
+        phonePhotos={photos.filter((p) => p.status === "ready" && p.thumbUrl).map((p) => ({ id: p.id, name: p.name, bytes: p.bytes ?? null, mime: p.mime ?? null }))} />
       {error === "attendance" && (
         <Message kind="error" clearParam="error">Couldn&apos;t update that just now. Please try again.</Message>
-      )}
-      {error === "zip" && (
-        <Message kind="error" clearParam="error">Couldn&apos;t start the zip. Please try again.</Message>
       )}
       {error === "retry" && (
         <Message kind="error" clearParam="error">Couldn’t retry that photo. Please try again.</Message>
@@ -375,22 +278,14 @@ async function Event({ params, searchParams }: {
       {error === "delete" && (
         <Message kind="error" clearParam="error">Couldn’t delete that photo. Please try again.</Message>
       )}
-      {error === "selection" && (
-        <Message kind="error" clearParam="error">Couldn’t start that download. Please try again.</Message>
-      )}
       {error === "delete-event-name" && (
         <Message kind="error" clearParam="error">That name doesn’t match. Type the event name exactly to delete it.</Message>
       )}
       {error === "delete-event" && (
         <Message kind="error" clearParam="error">Couldn’t delete the event. Please try again.</Message>
       )}
-      {error === "selection-max" && (
-        <Message kind="error" clearParam="error">That’s too many photos for one zip. {SELECTION_MAX} at most.</Message>
-      )}
       <Uploader eventId={id} title={event.title} />
-      {/* A new selection job remounts the grid, which leaves Select mode and clears the ticks (a different filter does too, in Grid). */}
-      <Grid key={selection?.jobId ?? "none"} eventId={id} photos={photos} uploaderIds={uploaderIds} names={names} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)} zip={zip}
-        selection={selection} requestSelectionZip={requestSelectionZip.bind(null, id)}
+      <Grid eventId={id} photos={photos} uploaderIds={uploaderIds} names={names} eventTitle={event.title} groupName={(event.groups as unknown as { name: string } | null)?.name ?? "your group"} retry={retryPhoto.bind(null, id)}
         currentUserId={user.id} isOwner={isOwner} deletePhoto={deletePhoto.bind(null, id)} />
       {/* Every photo row counts here, duplicates and failed ones included: all of them are deleted. */}
       {isOwner && <DeleteEvent title={event.title} photoCount={uploaders.length} action={deleteEvent.bind(null, id)} />}
@@ -401,7 +296,7 @@ async function Event({ params, searchParams }: {
 
 export default function EventPage({ params, searchParams }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; selection?: string; by?: string }>;
+  searchParams: Promise<{ error?: string; by?: string }>;
 }) {
   return (
     <Suspense fallback={<EventSkeleton />}>
