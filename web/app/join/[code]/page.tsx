@@ -1,6 +1,6 @@
 // Invite link: /join/<invite_code>. Non-members can't read groups (RLS), so the invite code is checked
 // with the service role, and the membership row is inserted by the server action below (ADR-0013).
-import { ErrorBanner } from "@/components/error-banner";
+import { Message } from "@/components/message";
 import { ButtonLink } from "@/components/button";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -55,7 +55,7 @@ async function Join({ params, searchParams }: {
   const { code } = await params;
   const { error } = await searchParams;
   const found = await findGroup(code);
-  if (found.kind === "error") return <p role="alert" className="p-4">{CHECK_ERROR}</p>;
+  if (found.kind === "error") return <Message kind="error" className="p-4">{CHECK_ERROR}</Message>;
   if (found.kind === "missing") {
     return <NotHere title="This invite link doesn’t work">Ask a friend for a new one.</NotHere>;
   }
@@ -65,11 +65,11 @@ async function Join({ params, searchParams }: {
   const { data: { user } } = await supabase.auth.getUser();
   if (user) {
     const named = await hasName(supabase, user.id);
-    if (named === null) return <p role="alert" className="p-4">{CHECK_ERROR}</p>;
+    if (named === null) return <Message kind="error" className="p-4">{CHECK_ERROR}</Message>;
     if (!named) nameFirst(code);
     const { data: member, error: memberError } = await supabase
       .from("group_members").select("group_id").eq("group_id", group.id).eq("user_id", user.id).maybeSingle();
-    if (memberError) return <p role="alert" className="p-4">{CHECK_ERROR}</p>;
+    if (memberError) return <Message kind="error" className="p-4">{CHECK_ERROR}</Message>;
     // Already a member: the invite points at the group, so go there (the landing rule is only for a fresh join).
     if (member) redirect(`/groups/${group.id}`);
   }
@@ -80,7 +80,7 @@ async function Join({ params, searchParams }: {
       <div className="flex flex-1 flex-col gap-3 px-4 pb-6">
         <h1 className="text-[46px] leading-[1.05] font-bold">Join {group.name}</h1>
         <p className="text-ink-2">See everyone’s photos from your nights out, and add your own.</p>
-        {error === "join" && <ErrorBanner>Couldn’t join just now. Please try again.</ErrorBanner>}
+        {error === "join" && <Message kind="error" clearParam="error">Couldn’t join just now. Please try again.</Message>}
         <div className="mt-auto">
           {user ? (
             <form action={joinGroup.bind(null, code)}>
