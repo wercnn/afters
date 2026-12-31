@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { GroupShell } from "../../group-shell";
 import { GroupSkeleton } from "../../page-skeletons";
 import { CopyInviteLink } from "./copy-invite-link";
-import { DoneBanner, ErrorBanner } from "@/components/error-banner";
+import { Message } from "@/components/message";
 import { FilmStrip } from "@/components/film-strip";
 import { SubmitButton } from "@/components/submit-button";
 import { FIELD, GROUP_MAIN, MEMBER_BADGE, MEMBER_ROW, MEMBERS_HEADING, PAGE_TITLE } from "@/lib/layout";
@@ -69,7 +69,7 @@ async function Group({ params, searchParams }: {
   const hasEvents = readListOrThrow(eventsRes, "events").length > 0;
   const form = (
     <form action={createEvent.bind(null, id)} id="new-event" className="flex scroll-mt-4 flex-col gap-3">
-      {error && ERRORS[error] && <ErrorBanner id="new-event-error">{ERRORS[error]}</ErrorBanner>}
+      {error && ERRORS[error] && <Message kind="error" clearParam="error" id="new-event-error">{ERRORS[error]}</Message>}
       <label className="flex flex-col gap-1 font-semibold">Title
         <input name="title" required maxLength={80} className={`${FIELD} aria-invalid:border-red-text`} defaultValue={keptTitle?.slice(0, 80)}
           aria-invalid={error === "title" || undefined} aria-describedby={error === "title" ? "new-event-error" : undefined} />
@@ -86,7 +86,7 @@ async function Group({ params, searchParams }: {
     <GroupShell groupId={id}>
     <main className={GROUP_MAIN}>
       <section className="flex flex-col gap-3">
-        {done === "event-deleted" && <DoneBanner>Event deleted, with all its photos.</DoneBanner>}
+        {done === "event-deleted" && <Message kind="done" clearParam="done">Event deleted, with all its photos.</Message>}
         {hasEvents ? (
           <h1 data-testid="page-title" className={PAGE_TITLE}>New event</h1>
         ) : (

@@ -214,7 +214,8 @@ Owner's list of 2026-12-26 (work in this order; if one waits for the owner, carr
   - [x] **1.8xa One `Button` component** (`components/button.tsx`), used by the screens outside the event pages (sign-in, home, join, menu, sign out, invite link, not-here, error page). Done first because #119 held the event files.
   - [x] **1.8xb The event pages and the group page on `Button`**; `SubmitButton` takes a required kind.
   - [x] **1.8xb2 Lint rule** (`use-shared-button`): a plain `<button>` or a hand-written `btn` class outside the button files is an error.
-  - [ ] **1.8xc One status/error message component** for every screen's notes and errors (the invite page's error included).
+  - [ ] **1.8xc One status/error message component** (`components/message.tsx`) for the banners and page-level notes and errors: event, group, home, join (its plain check error takes the normal error style), sign-in, error page.
+  - [ ] **1.8xc2 The rest of the notes on `Message`**, after 1.8y: the action bar (`actions.tsx`) and the Select bar (`grid.tsx`), which 1.8y rewrites, plus `save-to-phone.tsx`, `uploader.tsx` and `components/invite-link.tsx`, kept with them so the remaining moves are one PR checked once.
   - [ ] **1.8xd One confirmation component** for delete photo, delete event and the sign-out warning.
   - [ ] **1.8xe App rules:** at most 10 short rules in `docs/design.md` that reviewers check each PR against (e.g. "Save means into Photos, Download means a file"; "every button uses `Button`").
   - [ ] **1.8xf Fewer button kinds (show the owner first: a visible change).** Matching today's looks exactly took 17 kinds; fold the near-duplicates (`onDark` vs `onDarkSave`, 2 px apart; `barLink` / `text` / `underlined`; `secondary` / `secondaryFilled`; `opacity-60` on disabled buttons duplicating `.btn:disabled`). Before/after page for the owner.
