@@ -16,6 +16,7 @@ import { deleteEvent } from "./delete-event-action";
 import { Message } from "@/components/message";
 import { EVENT_MAIN, EVENT_TITLE } from "@/lib/layout";
 import { stampDate } from "@/lib/stamp";
+import { pendingTooLong } from "@/lib/download";
 import {
   chunk, eventPath, parseSelection, SELECTION_MAX, SELECTION_READ_CHUNK, selectionJobId, selectionKey,
   selectionState, type SelectionState,
@@ -23,21 +24,8 @@ import {
 
 type Attendee = { user_id: string; profiles: { display_name: string | null } | null };
 
-// A build_zip job pending longer than this is treated as stuck (worker down or crashed): shown as "Taking a while"
-// with Try again, and a new job may be enqueued.
-const ZIP_STUCK_MS = 10 * 60 * 1000;
-
 // After a photo delete the rebuild waits this long, and a further delete pushes it back (ADR-0018).
 const ZIP_REBUILD_DELAY_MS = 60 * 1000;
-
-// Age of a pending job: from when it started running if it is running, else from when it was created or, for a
-// rebuild queued by a delete (it can be pushed back again and again), from when it was due, so waiting never counts.
-function pendingTooLong(job: { status: string; created_at: string; locked_at: string | null; run_after?: string; payload?: { after_delete?: boolean } | null }) {
-  const since = job.status === "running" && job.locked_at ? job.locked_at
-    : job.payload?.after_delete && job.run_after && job.run_after > job.created_at ? job.run_after : job.created_at;
-  return Date.now() - Date.parse(since) > ZIP_STUCK_MS;
-}
-
 
 async function setAttendance(eventId: string, present: boolean) {
   "use server";
