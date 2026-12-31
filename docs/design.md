@@ -159,6 +159,19 @@ Rounded cards, pill buttons, gradients, soft shadows, cream backgrounds, purple,
 - Motion respects reduced motion: no flash then (the sound still plays); the global reduced-motion rule also stops other animations.
 - Browsers without audio, or that refuse it, stay silent; the cue never throws.
 
+## App rules (1.8xe)
+Reviewers check every PR against these (owner decision B, 27 Dec). A PR that breaks one is CHANGES, unless the owner agreed to the exception.
+1. **Save** means into Photos; **Download** means a file. A plain download never says "Saved"; it says "Download started".
+2. How photos are kept is decided by the **device** (`lib/device.ts`, through `ByDevice`), never by the window width. Layout follows width.
+3. Every button comes from `components/button.tsx` (lint enforces it), every banner or status/error line from `components/message.tsx`, and every "are you sure" from `components/confirm.tsx`. If none fits, add a kind there rather than a one-off. Until 1.8xc2, the notes in the action bar, Select bar, save-to-phone, uploader and invite link are still plain lines; that's planned, not a breach.
+4. A button's own text says what is happening ("Getting photos… 2 of 6"). Nothing moves or changes height while it runs.
+5. The result shows where the action happened (owner pick A). A finished action ends the mode it started (Select ends after saving).
+6. No photo is fetched, zipped or uploaded before the person asks: nothing happens on a tick, and photos aren't fetched ahead. (Next's page prefetch for links is fine.)
+7. A double tap has one effect: action forms use `SubmitButton`, and client actions ignore a press while busy.
+8. Who may see or change something is checked by the server and the database (RLS), not only by what the UI shows.
+9. Anything that can go out of date (a zip, counts, a cached list) is rebuilt or says it is stale, and never includes a deleted photo.
+10. Tests follow what a person does, in order (tick, untick, save, carry on), on the device it is about (`IPHONE` / `ANDROID` in `e2e/helpers.ts` for phones), not one state at a time.
+
 ## Related decisions
 - ADR-0001 (stack: Next.js and Tailwind)
 - ADR-0014, ADR-0017, ADR-0018 (upload, viewing and retry, download-all behaviour, which this design doesn't change)
