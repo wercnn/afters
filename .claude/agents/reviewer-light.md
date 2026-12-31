@@ -22,6 +22,7 @@ Steps:
    - **Bug-fix tests:** each new test for a bug fix must really fail without the fix. Check the PR's failing-before evidence, or reason it through against the old code. A test that would pass on the old code is a Must fix.
    - **Loosened tests:** if the PR deletes, skips or loosens an existing test (removed or weaker checks, longer timeouts, added retries), give **VERDICT: CHANGES** (so nothing is auto-merged), say it needs the full `reviewer` (CLAUDE.md), and list them.
    - **Edge cases:** every item of CLAUDE.md's "Edge cases" list has a test or a stated reason in the PR description. If one has neither, that's a Must fix (CHANGES).
+   - **App rules:** the change follows the 10 "App rules" in docs/design.md (save vs download wording, device not width, shared Button/Message/confirm, nothing moves while busy, no work before asked, and so on). A broken rule without the owner's recorded OK is a Must fix (CHANGES).
    - **Owner-reported bugs:** the fix comes with a test that would fail without it.
 5. Post exactly one comment with `gh pr review <n> --comment --body-file <file>` in this format:
 
