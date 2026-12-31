@@ -28,6 +28,5 @@ Links go both ways: each record lists the tasks and PRs it affected, and each PR
 | ADR-0021 | Only users on `private.group_creators` may create groups (RLS insert policy); `can_create_groups()` for the UI, `allow_group_creator()` service role only | accepted | 1.8f | #49 | data-model.md, auth-and-privacy.md |
 | ADR-0022 | Event delete: owner only through RLS, typed name; web clears `events/<id>/` at once and queues `purge_event` 15 min later, which deletes again once no job for the event is live | accepted | 1.6ja, 1.6jb | #78, #81 | worker.md, architecture.md, auth-and-privacy.md |
 | ADR-0023 | Save to phone: no zip on phones; share sheet in batches of ≤150 MB / 30 photos; downloads where files can't be shared; "Saved all N" per phone; amended: by device, not width (iPhone/iPad share, Android downloads, computers download) | accepted | 1.6l, 1.6lb, 1.8w | #99, #113 | design.md, architecture.md |
-| ADR-0024 | One download button on computers: one press, a zip reused when current (same photo set, stored, under 24 h for selections), prepared in the background and downloaded by itself; one photo is never a zip; amends ADR-0018 and ADR-0023 | accepted | 1.8ya, 1.8yb | #<1.8ya PR>, 1.8yb | design.md, architecture.md, auth-and-privacy.md |
 
 Status values: proposed, accepted, superseded by ADR-XXXX.

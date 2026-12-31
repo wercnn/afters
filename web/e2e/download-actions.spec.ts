@@ -3,10 +3,9 @@ import { expect, test } from "@playwright/test";
 import { downloadStatusCore, requestDownloadCore, type Deps } from "../lib/download-core";
 import { makeGroup } from "./helpers";
 
-// The server side of the one download button (ADR-0024, 1.8ya). Server actions can't be called from Playwright, so
-// the actions are thin over lib/download-core.ts, which takes its clients; this spec runs that against the local
-// database with real RLS sessions and a fake "what is in storage" set. (The signed-out case lives in the action
-// wrapper, which only checks the session, so it isn't reachable here.)
+// The one download button's server side (ADR-0024, 1.8ya). Server actions can't be called from Playwright, so this
+// runs lib/download-core.ts (which they wrap) against the local database with real RLS sessions and a fake storage
+// set. Signed out is the wrapper's own session check, not reachable here.
 const url = process.env.SUPABASE_URL!;
 const admin = () => createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
 
@@ -38,7 +37,10 @@ test("one download: requests reuse, stay current, drop what you can't see; statu
   };
   const stored = new Set<string>();
   const deps = (who: { client: SupabaseClient }): Deps => ({ user: who.client, admin: db, head: async (k) => (stored.has(k) ? 1 : null) });
-  const jobs = async (type: string) => (await db.from("jobs").select("id, status").eq("type", type).eq("payload->>event_id", eventId).order("id")).data ?? [];
+  const jobs = async (type: string) => (await db.from("jobs").select("id").eq("type", type).eq("payload->>event_id", eventId)).data ?? [];
+  const jobOf = (r: unknown) => (r as { jobId: number }).jobId;
+  const at = (id?: number) => ({ kind: "ready", url: `/api/events/${eventId}/zip${id ? `?job=${id}` : ""}` });
+  const gone = { kind: "gone" };
   const finish = async (id: number, key: string) => { await db.from("jobs").update({ status: "done" }).eq("id", id); stored.add(key); };
   // The worker runs during e2e and would claim these jobs within 3 s; push queued ones out of its reach, at once.
   const ask = async (who: { id: string; client: SupabaseClient }, eid: string, scope: unknown) => {
@@ -60,55 +62,51 @@ test("one download: requests reuse, stay current, drop what you can't see; statu
     expect(await ask(bob, eventId, "all")).toEqual(first);
     expect(await jobs("build_zip")).toHaveLength(1);
     // Status: preparing, then ready with the event zip link.
-    const jobId = (first as { jobId: number }).jobId;
+    const jobId = jobOf(first);
     expect(await downloadStatusCore(deps(ann), ann.id, eventId, jobId)).toEqual({ kind: "preparing" });
     await finish(jobId, `events/${eventId}/zips/${jobId}.zip`);
-    expect(await downloadStatusCore(deps(ann), ann.id, eventId, jobId)).toEqual({ kind: "ready", url: `/api/events/${eventId}/zip` });
+    expect(await downloadStatusCore(deps(ann), ann.id, eventId, jobId)).toEqual(at());
     // Current zip: ready at once, no new job.
-    expect(await ask(ann, eventId, "all")).toEqual({ kind: "ready", url: `/api/events/${eventId}/zip` });
+    expect(await ask(ann, eventId, "all")).toEqual(at());
     expect(await jobs("build_zip")).toHaveLength(1);
     // A newer photo makes it stale: a new job, and the old one is gone.
     await photo(eventId, "4");
     const again = await ask(ann, eventId, "all");
-    expect(again.kind).toBe("preparing");
-    expect((again as { jobId: number }).jobId).not.toBe(jobId);
+    expect([again.kind, jobOf(again) === jobId]).toEqual(["preparing", false]);
     expect(await jobs("build_zip")).toHaveLength(2);
-    expect(await downloadStatusCore(deps(ann), ann.id, eventId, jobId)).toEqual({ kind: "gone" });
+    expect(await downloadStatusCore(deps(ann), ann.id, eventId, jobId)).toEqual(gone);
     // Someone who can't see the event gets nothing and queues nothing.
     expect(await ask(eve, eventId, "all")).toEqual({ kind: "error", reason: "not-found" });
-    expect(await downloadStatusCore(deps(eve), eve.id, eventId, jobId)).toEqual({ kind: "gone" });
+    expect(await downloadStatusCore(deps(eve), eve.id, eventId, jobId)).toEqual(gone);
     expect(await jobs("build_zip")).toHaveLength(2);
 
     // A list: new job, then the same set (any order, extras she can't see dropped) joins it.
     const sel = await ask(ann, eventId, [p1, p2]);
     expect(sel.kind).toBe("preparing");
-    const selId = (sel as { jobId: number }).jobId;
+    const selId = jobOf(sel);
     expect(await ask(ann, eventId, [p2, p1, foreign])).toEqual(sel);
     expect(await jobs("build_selection_zip")).toHaveLength(1);
     await finish(selId, `events/${eventId}/zips/selections/${selId}.zip`);
-    expect(await ask(ann, eventId, [p2, p1])).toEqual({ kind: "ready", url: `/api/events/${eventId}/zip?job=${selId}` });
+    expect(await ask(ann, eventId, [p2, p1])).toEqual(at(selId));
     // A different set makes a new job. Fewer than two visible photos is an error and queues nothing.
     const diff = await ask(ann, eventId, [p1, p3]);
-    expect(diff.kind).toBe("preparing");
-    expect((diff as { jobId: number }).jobId).not.toBe(selId);
+    expect([diff.kind, jobOf(diff) === selId]).toEqual(["preparing", false]);
     expect(await ask(ann, eventId, [p1, foreign])).toEqual({ kind: "error", reason: "too-few" });
     expect(await ask(ann, eventId, [p1])).toEqual({ kind: "error", reason: "too-few" });
     expect(await ask(ann, eventId, ["not-an-id", p1])).toEqual({ kind: "error", reason: "bad-scope" });
     expect(await jobs("build_selection_zip")).toHaveLength(2);
     // Bob asking for the same photos gets his own job, never Ann's zip; and can't read Ann's job status.
     const bobs = await ask(bob, eventId, [p1, p2]);
-    expect(bobs.kind).toBe("preparing");
-    expect((bobs as { jobId: number }).jobId).not.toBe(selId);
-    expect(await downloadStatusCore(deps(bob), bob.id, eventId, selId)).toEqual({ kind: "gone" });
-    expect(await downloadStatusCore(deps(ann), ann.id, eventId, selId)).toEqual({ kind: "ready", url: `/api/events/${eventId}/zip?job=${selId}` });
+    expect([bobs.kind, jobOf(bobs) === selId]).toEqual(["preparing", false]);
+    expect(await downloadStatusCore(deps(bob), bob.id, eventId, selId)).toEqual(gone);
+    expect(await downloadStatusCore(deps(ann), ann.id, eventId, selId)).toEqual(at(selId));
     // A deleted photo clears zips: nothing stored means the zip is gone and a new job is made.
     stored.clear();
-    expect(await downloadStatusCore(deps(ann), ann.id, eventId, selId)).toEqual({ kind: "gone" });
+    expect(await downloadStatusCore(deps(ann), ann.id, eventId, selId)).toEqual(gone);
     const remade = await ask(ann, eventId, [p1, p2]);
-    expect(remade.kind).toBe("preparing");
-    expect((remade as { jobId: number }).jobId).not.toBe(selId);
+    expect([remade.kind, jobOf(remade) === selId]).toEqual(["preparing", false]);
     // A job from another event is never reported.
-    expect(await downloadStatusCore(deps(ann), ann.id, other.eventIds[0], selId)).toEqual({ kind: "gone" });
+    expect(await downloadStatusCore(deps(ann), ann.id, other.eventIds[0], selId)).toEqual(gone);
   } finally {
     await db.from("jobs").delete().in("payload->>event_id", [eventId, other.eventIds[0]]);
     await db.from("groups").delete().in("id", [mine.id, other.id]);

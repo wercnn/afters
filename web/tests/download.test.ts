@@ -9,13 +9,10 @@ const iso = (ms: number) => new Date(ms).toISOString();
 
 describe("sameSet", () => {
   it("ignores order and duplicates", () => {
-    expect(sameSet([A, B], [B, A])).toBe(true);
-    expect(sameSet([A, A, B], [B, A])).toBe(true);
+    expect([sameSet([A, B], [B, A]), sameSet([A, A, B], [B, A])]).toEqual([true, true]);
   });
   it("tells different sets apart", () => {
-    expect(sameSet([A], [A, B])).toBe(false);
-    expect(sameSet([A, A], [A, B])).toBe(false);
-    expect(sameSet([], [A])).toBe(false);
+    expect([sameSet([A], [A, B]), sameSet([A, A], [A, B]), sameSet([], [A])]).toEqual([false, false, false]);
     expect(sameSet([], [])).toBe(true);
   });
 });
@@ -23,16 +20,13 @@ describe("sameSet", () => {
 describe("zipCurrent", () => {
   const job = { status: "done", created_at: "2026-12-30T10:00:00.000000+00:00" };
   it("is current when done and no ready photo is newer", () => {
-    expect(zipCurrent(job, [{ created_at: "2026-12-30T09:00:00.000000+00:00" }])).toBe(true);
-    expect(zipCurrent(job, [])).toBe(true);
+    expect([zipCurrent(job, [{ created_at: "2026-12-30T09:00:00.000000+00:00" }]), zipCurrent(job, [])]).toEqual([true, true]);
   });
   it("is stale with a newer photo", () => {
     expect(zipCurrent(job, [{ created_at: "2026-12-30T10:00:00.000001+00:00" }])).toBe(false);
   });
   it("is not current when missing or not done", () => {
-    expect(zipCurrent(null, [])).toBe(false);
-    expect(zipCurrent({ ...job, status: "running" }, [])).toBe(false);
-    expect(zipCurrent({ ...job, status: "failed" }, [])).toBe(false);
+    for (const j of [null, { ...job, status: "running" }, { ...job, status: "failed" }]) expect(zipCurrent(j, [])).toBe(false);
   });
 });
 
@@ -66,22 +60,21 @@ describe("jobView", () => {
   const job = (over: object = {}) => ({ id: 1, status: "done", created_at: iso(T0), updated_at: iso(T0), locked_at: null, payload: { event_id: "e" }, ...over });
   const sel = (over: object = {}) => job({ payload: { event_id: "e", photo_ids: [A, B], requested_by: "u" }, ...over });
   it("event zip: preparing, stuck, failed, ready, gone", () => {
-    expect(jobView(job({ status: "queued" }), false, T0 + 1000)).toBe("preparing");
-    expect(jobView(job({ status: "running", locked_at: iso(T0) }), false, T0 + 1000)).toBe("preparing");
-    expect(jobView(job({ status: "queued" }), false, T0 + ZIP_STUCK_MS + 1)).toBe("stuck");
-    expect(jobView(job({ status: "failed" }), false, T0 + 1000)).toBe("failed");
-    expect(jobView(job(), true, T0 + 1000)).toBe("ready");
-    expect(jobView(job(), false, T0 + 1000)).toBe("gone");
+    const soon = T0 + 1000;
+    expect([
+      jobView(job({ status: "queued" }), false, soon), jobView(job({ status: "running", locked_at: iso(T0) }), false, soon),
+      jobView(job({ status: "queued" }), false, T0 + ZIP_STUCK_MS + 1), jobView(job({ status: "failed" }), false, soon),
+      jobView(job(), true, soon), jobView(job(), false, soon),
+    ]).toEqual(["preparing", "preparing", "stuck", "failed", "ready", "gone"]);
   });
   it("an event zip never expires by age", () => {
     expect(jobView(job(), true, T0 + 10 * SELECTION_KEEP_MS)).toBe("ready");
   });
   it("selection zip: ready, gone when empty or expired, preparing, stuck, failed", () => {
-    expect(jobView(sel(), true, T0 + 1000)).toBe("ready");
-    expect(jobView(sel(), false, T0 + 1000)).toBe("gone");
-    expect(jobView(sel(), true, T0 + SELECTION_KEEP_MS + 1)).toBe("gone");
-    expect(jobView(sel({ status: "queued" }), false, T0 + 1000)).toBe("preparing");
-    expect(jobView(sel({ status: "queued" }), false, T0 + ZIP_STUCK_MS + 1)).toBe("stuck");
-    expect(jobView(sel({ status: "failed" }), false, T0 + 1000)).toBe("failed");
+    const soon = T0 + 1000, queued = sel({ status: "queued" });
+    expect([
+      jobView(sel(), true, soon), jobView(sel(), false, soon), jobView(sel(), true, T0 + SELECTION_KEEP_MS + 1),
+      jobView(queued, false, soon), jobView(queued, false, T0 + ZIP_STUCK_MS + 1), jobView(sel({ status: "failed" }), false, soon),
+    ]).toEqual(["ready", "gone", "gone", "preparing", "stuck", "failed"]);
   });
 });
