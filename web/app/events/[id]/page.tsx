@@ -96,7 +96,7 @@ async function requestZip(eventId: string) {
   const { data: live } = await admin.from("jobs").select("id, status, created_at, locked_at, run_after, payload").eq("type", "build_zip")
     .in("status", ["queued", "running"]).eq("payload->>event_id", eventId);
   let failed = false;
-  if ((live ?? []).every(pendingTooLong)) {
+  if ((live ?? []).every((j) => pendingTooLong(j))) {
     const { error } = await admin.from("jobs").insert({ type: "build_zip", payload: { event_id: eventId } });
     if (error) { console.error("zip enqueue failed", error.message); failed = true; }
   }

@@ -44,7 +44,7 @@ export async function requestDownloadCore(deps: Deps, userId: string, eventId: s
         const view = jobView(job, job.status === "done" && (await head(`events/${eventId}/zips/${job.id}.zip`)) !== null, now);
         if (view === "preparing") return { kind: "preparing", jobId: job.id };
         if (view === "ready") {
-          const { data, error } = await user.from("photos").select("created_at").eq("event_id", eventId).eq("status", "ready");
+          const { data, error } = await user.from("photos").select("created_at").eq("event_id", eventId).eq("status", "ready").gt("created_at", job.created_at).limit(1);
           if (error) throw new Error(`photos read failed: ${error.message}`);
           if (zipCurrent(job, data ?? [])) return { kind: "ready", url: zipUrl(eventId) };
         }
