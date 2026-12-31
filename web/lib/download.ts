@@ -25,7 +25,6 @@ export function zipCurrent(job: { status: string; created_at: string } | null | 
   // ISO timestamps from Postgres sort as strings, so this compares exactly.
   return job?.status === "done" && !readyPhotos.some((p) => p.created_at > job.created_at);
 }
-
 export type DownloadScope = "all" | string[];
 
 /** "all", or a list of photo ids (lower-case uuids, deduplicated, 1 to SELECTION_MAX). null for anything else. */
@@ -33,7 +32,6 @@ export function downloadScope(raw: unknown): DownloadScope | null {
   if (raw === "all") return "all";
   return Array.isArray(raw) ? parseSelection(raw) : null;
 }
-
 export type JobView = "preparing" | "stuck" | "failed" | "ready" | "gone";
 
 type ZipJob = { id: number; status: string; created_at: string; updated_at?: string; locked_at: string | null; run_after?: string; payload: unknown };
