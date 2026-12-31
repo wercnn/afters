@@ -140,7 +140,7 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
         </div>
       )}
       {selecting && computer && (
-        <p role="status" className="sr-only">{chosen.length === 0 ? "Tap photos to select them" : `${chosen.length} selected${chosen.length >= SELECTION_MAX ? ` (${SELECTION_MAX} at most)` : ""}`}</p>
+        <p role="status" className="sr-only">{chosen.length === 0 ? "Tick photos to select them" : `${chosen.length} selected${chosen.length >= SELECTION_MAX ? ` (${SELECTION_MAX} at most)` : ""}`}</p>
       )}
       {shown.length === 0 && filterId !== null ? (
         // A person whose only photos are near-duplicates (they are left out of the list, and out of awards).

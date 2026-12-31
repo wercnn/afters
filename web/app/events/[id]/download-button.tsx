@@ -16,7 +16,8 @@ const Spinner = () => <svg {...icon} className="animate-spin motion-reduce:anima
 const plural = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
 
 const POLL_MS = 2000;
-type Phase = { k: "idle" | "asking" | "failed" | "stuck" | "error" } | { k: "preparing"; jobId: number } | { k: "ready"; url: string };
+const POLL_ERRORS_MAX = 5; // about 10 s of failed checks, then give the button back
+type Phase = { k: "idle" | "asking" | "failed" | "stuck" | "error" | "lost" } | { k: "preparing"; jobId: number } | { k: "ready"; url: string };
 type Answer = { kind: string; url?: string; jobId?: number };
 
 // A file download or the sign-in page: a plain browser navigation, not a Next.js route change.
@@ -45,11 +46,12 @@ export function DownloadButton({ eventId, ids, all, whose }: {
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {
     if (jobId === null) return;
-    let inFlight = false;
+    let inFlight = false, errors = 0;
     const t = setInterval(async () => {
       if (inFlight) return;
       inFlight = true;
-      try { const r = await downloadStatus(eventId, jobId); if (alive.current) settle(r, setPhase); } catch { /* try again in 2 s */ }
+      try { const r = await downloadStatus(eventId, jobId); errors = 0; if (alive.current) settle(r, setPhase); }
+      catch { if (++errors >= POLL_ERRORS_MAX && alive.current) setPhase({ k: "lost" }); } // else try again in 2 s
       inFlight = false;
     }, POLL_MS);
     return () => clearInterval(t);
@@ -80,6 +82,7 @@ export function DownloadButton({ eventId, ids, all, whose }: {
     <>
       {phase.k === "failed" && <Message kind="error" className={note}>The zip didn’t finish. Your photos are fine.</Message>}
       {phase.k === "stuck" && <Message kind="note" className={note}>Taking a while. Your photos are fine.</Message>}
+      {phase.k === "lost" && <Message kind="error" className={note}>Couldn’t check on the download. Try again.</Message>}
       {phase.k === "error" && <Message kind="error" className={note}>Couldn’t start that download. Please try again.</Message>}
       <Button kind="secondary" disabled={busy} aria-busy={busy || undefined} onClick={press} className={grow}>
         {busy ? <><Spinner />Preparing {plural(n)}…</> : (

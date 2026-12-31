@@ -246,6 +246,24 @@ test("a failed zip says so and pressing again retries; Taking a while after 10 m
   }
 });
 
+test("when the status check keeps failing the button is given back with a message, and a press reuses the job", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { admin, eventId, jobs, park } = await rowsEvent(page, "poll", 2);
+  try {
+    await bar(page).getByRole("button", { name: "Download 2 photos" }).click();
+    await park(1);
+    await expect(bar(page).getByRole("button", { name: "Preparing 2 photos…" })).toBeDisabled();
+    await page.route(`**/events/${eventId}*`, (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+    await expect(page.getByRole("alert").filter({ hasText: "Couldn’t check on the download. Try again." })).toBeVisible({ timeout: 25_000 });
+    await page.unroute(`**/events/${eventId}*`);
+    await bar(page).getByRole("button", { name: "Download 2 photos" }).click(); // pressable; joins the job in flight
+    await expect(bar(page).getByRole("button", { name: "Preparing 2 photos…" })).toBeDisabled();
+    expect(await jobs()).toHaveLength(1);
+  } finally {
+    await cleanup(admin, eventId);
+  }
+});
+
 test("Everyone with a new photo after a zip builds a new one; one photo is a plain link, never a job; over 500 is refused", async ({ page }) => {
   test.setTimeout(120_000);
   const { admin, eventId, addPhotos, jobs, park, finish } = await rowsEvent(page, "one", 2);
