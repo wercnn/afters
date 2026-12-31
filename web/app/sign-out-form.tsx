@@ -4,36 +4,34 @@
 // Uploads still running? The first tap only warns; a second tap within 4 s signs out anyway.
 import { useEffect, useState } from "react";
 import { Button } from "@/components/button";
+import { useConfirm } from "@/components/confirm";
 import { useUploadsInProgress } from "@/lib/upload-activity";
 
 const WARN_MS = 4000;
 
 export function SignOutRow({ displayName }: { displayName: string }) {
   const uploading = useUploadsInProgress() > 0;
-  const [warned, setWarned] = useState(false);
+  const confirm = useConfirm({ timeoutMs: WARN_MS });
+  const warned = confirm.armed !== null;
+  const { reset } = confirm;
   const [sent, setSent] = useState(false);
   const warning = warned && uploading;
 
   // A page restored from the back/forward cache keeps its state: make the button usable again.
   useEffect(() => {
-    const onShow = (e: PageTransitionEvent) => { if (e.persisted) { setSent(false); setWarned(false); } };
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) { setSent(false); reset(); } };
     window.addEventListener("pageshow", onShow);
     return () => window.removeEventListener("pageshow", onShow);
-  }, []);
-  useEffect(() => {
-    if (!warned) return;
-    const t = setTimeout(() => setWarned(false), WARN_MS);
-    return () => clearTimeout(t);
-  }, [warned]);
+  }, [reset]);
   // Uploads finished meanwhile: back to the plain label (state adjusted while rendering, as React documents).
-  if (warned && !uploading) setWarned(false);
+  if (warned && !uploading) reset();
 
   return (
     <div className="flex items-center justify-between gap-2">
       <span className="min-w-0 truncate text-ink-2">Signed in as {displayName}</span>
       <form method="post" action="/api/signout" className="shrink-0" onSubmit={(e) => {
         if (sent) return e.preventDefault(); // double tap: one request
-        if (uploading && !warned) { e.preventDefault(); setWarned(true); return; }
+        if (uploading && !warned) { e.preventDefault(); confirm.ask(); return; }
         setSent(true);
       }}>
         <Button kind="text" type="submit" aria-disabled={sent}>

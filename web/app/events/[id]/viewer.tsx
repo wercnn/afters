@@ -1,11 +1,12 @@
 "use client";
 // Full-screen photo viewer (docs/design.md, "Photo viewer"). Opened from the grid; the grid owns which photo is open.
 // Its sprocket rows come from film-strip.tsx, the only file that draws holes (ADR-0019).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { GridPhoto } from "./grid";
 import { SprocketRow } from "@/components/film-strip";
 import { Button, buttonClass } from "@/components/button";
 import { SubmitButton } from "@/components/submit-button";
+import { KeepItButton, useConfirm } from "@/components/confirm";
 import { useFullScreen } from "@/components/use-full-screen";
 import { SaveToPhone } from "./save-to-phone";
 import { ByDevice } from "./by-device";
@@ -24,10 +25,12 @@ export function Viewer({ eventId, photos, index, eventTitle, currentUserId, isOw
   opener: React.RefObject<HTMLElement | null>;
 }) {
   const photo = photos[index];
-  const [confirmId, setConfirmId] = useState<string | null>(null);
-  const confirming = confirmId === photo.id;
-  const move = (to: number) => { if (to >= 0 && to < photos.length) onMove(to); };
   const box = useRef<HTMLDivElement>(null);
+  // "Really delete?" takes focus when it appears (autoFocus). After Keep it, "Delete photo" does, since the pressed
+  // button unmounts (only after that tap, not when stepping to another photo).
+  const confirm = useConfirm<string>({ returnFocus: () => box.current?.querySelector<HTMLElement>("[data-delete]") });
+  const confirming = confirm.armed === photo.id;
+  const move = (to: number) => { if (to >= 0 && to < photos.length) onMove(to); };
   // Back, Escape, focus in and out, and the Tab trap come from the shared helper (components/use-full-screen.ts).
   // If the photo was deleted, its tile is gone: focus the first remaining tile, or "Upload photos", never the page.
   const { close } = useFullScreen({
@@ -35,15 +38,6 @@ export function Viewer({ eventId, photos, index, eventTitle, currentUserId, isOw
     fallback: () => document.querySelector<HTMLElement>('section[aria-label="Photos"] button:has(img)')
       ?? document.querySelector<HTMLElement>('[data-testid="event-actions"] button'),
   });
-
-  // Focus follows the two-step delete. "Really delete?" takes focus when it appears (autoFocus). After Keep it,
-  // "Delete photo" does, since the pressed button unmounts (only after that tap, not when stepping to another photo).
-  const keptIt = useRef(false);
-  useEffect(() => {
-    if (!keptIt.current || confirming) return;
-    keptIt.current = false;
-    box.current?.querySelector<HTMLElement>("[data-delete]")?.focus();
-  }, [confirming]);
 
   // A mostly horizontal drag of 50px or more on the photo moves to the next (left) or previous (right) one.
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -116,10 +110,10 @@ export function Viewer({ eventId, photos, index, eventTitle, currentUserId, isOw
               <form action={deletePhoto.bind(null, photo.id)}>
                 <SubmitButton kind="main" autoFocus>{mine ? "Really delete?" : `Really delete ${whose}photo?`}</SubmitButton>
               </form>
-              <Button kind="onDarkOutline" onClick={() => { keptIt.current = true; setConfirmId(null); }}>Keep it</Button>
+              <KeepItButton kind="onDarkOutline" onClick={confirm.cancel} />
             </>
           ) : (
-            <Button kind="onDarkOutline" data-delete onClick={() => setConfirmId(photo.id)}>{mine ? "Delete photo" : `Delete ${whose}photo`}</Button>
+            <Button kind="onDarkOutline" data-delete onClick={() => confirm.ask(photo.id)}>{mine ? "Delete photo" : `Delete ${whose}photo`}</Button>
           ))}
         </div>
       </div>

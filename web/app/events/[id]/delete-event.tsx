@@ -3,13 +3,15 @@
 // name typed. The button stays disabled until it matches; the server checks the name again.
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/button";
+import { KeepItButton, useConfirm } from "@/components/confirm";
 import { SubmitButton } from "@/components/submit-button";
 import { namesMatch } from "@/lib/event-delete";
 
 export function DeleteEvent({ title, photoCount, action }: {
   title: string; photoCount: number; action: (form: FormData) => Promise<void>;
 }) {
-  const [open, setOpen] = useState(false);
+  const confirm = useConfirm({ returnFocus: () => opener.current });
+  const open = confirm.armed !== null;
   const [typed, setTyped] = useState("");
   const opener = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -20,12 +22,12 @@ export function DeleteEvent({ title, photoCount, action }: {
     field.current?.focus({ preventScroll: true });
     panel.current?.scrollIntoView({ block: "end", behavior: "instant" });
   }, [open]);
-  const close = () => { setOpen(false); setTyped(""); requestAnimationFrame(() => opener.current?.focus()); };
+  const close = () => { confirm.cancel(); setTyped(""); };
   const photos = photoCount === 0 ? "It has no photos." : `All ${photoCount} ${photoCount === 1 ? "photo" : "photos"} go with it, with their thumbnails and zips.`;
 
   if (!open) {
     return (
-      <Button kind="danger" ref={opener} onClick={() => setOpen(true)} className="self-start">
+      <Button kind="danger" ref={opener} onClick={() => confirm.ask()} className="self-start">
         Delete event
       </Button>
     );
@@ -43,7 +45,7 @@ export function DeleteEvent({ title, photoCount, action }: {
           className="h-12 w-full border-2 border-ink bg-white px-3 text-[17px]" />
         <div className="flex flex-wrap gap-2">
           <SubmitButton kind="main" disabled={!namesMatch(typed, title)}>Delete event</SubmitButton>
-          <Button kind="secondary" onClick={close}>Keep it</Button>
+          <KeepItButton kind="secondary" onClick={close} />
         </div>
       </form>
     </section>
