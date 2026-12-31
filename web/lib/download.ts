@@ -36,15 +36,10 @@ export function downloadScope(raw: unknown): DownloadScope | null {
 
 export type JobView = "preparing" | "stuck" | "failed" | "ready" | "gone";
 
-/**
- * What a zip job means for the button. `stored` is whether its zip exists in storage. Selection zips (payload has
- * photo_ids) also expire after SELECTION_KEEP_MS; "gone" is expired, empty (done, nothing stored) or deleted.
- */
-export function jobView(
-  job: { id: number; status: string; created_at: string; updated_at?: string; locked_at: string | null; run_after?: string; payload: unknown },
-  stored: boolean,
-  now: number,
-): JobView {
+type ZipJob = { id: number; status: string; created_at: string; updated_at?: string; locked_at: string | null; run_after?: string; payload: unknown };
+// What a zip job means for the button. `stored`: its zip exists in storage. Selection zips (payload has photo_ids)
+// also expire after SELECTION_KEEP_MS; "gone" is expired, empty (done, nothing stored) or deleted.
+export function jobView(job: ZipJob, stored: boolean, now: number): JobView {
   const payload = job.payload as { photo_ids?: unknown; after_delete?: boolean } | null;
   if (Array.isArray(payload?.photo_ids)) {
     const s = selectionState(job, stored, now).state;
