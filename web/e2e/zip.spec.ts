@@ -110,8 +110,9 @@ test("Download everyone: Preparing, then the zip starts by itself with exactly t
     expect(names(zipPath)).toEqual(["first.png", "second.png"]);
     for (const f of files) expect(sha(execFileSync("unzip", ["-p", zipPath, f.name], { maxBuffer: 10_000_000 }))).toBe(sha(f.buffer));
     // When the browser blocks the automatic start, one more press gets the file.
-    const again = bar(page).getByRole("button", { name: "Ready · Download 2 photos" });
-    await expect(again).toBeVisible();
+    const again = bar(page).getByRole("button", { name: "Download 2 photos" });
+    await expect(again).toHaveAttribute("data-state", "done"); // the tick, and the same label
+    await expect(page.getByRole("status").filter({ hasText: "Download started" })).toBeAttached();
     await Promise.all([page.waitForEvent("download"), again.click()]);
     expect(await jobs()).toHaveLength(1);
 
@@ -191,7 +192,7 @@ test("one press: Preparing (double press has one effect), the download starts wh
     await expect(bar(page).getByRole("button", { name: "Download 2 photos" })).toBeEnabled();
     await page.getByRole("button", { name: /^p1\.jpg/ }).click();
     await page.getByRole("button", { name: /^p0\.jpg/ }).click();
-    await expect(bar(page).getByRole("button", { name: "Tick photos to download them" })).toBeDisabled(); // nothing ticked
+    await expect(bar(page).getByRole("button", { name: "Tick photos to download" })).toBeDisabled(); // nothing ticked
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(bar(page).getByRole("button", { name: "Download 3 photos" })).toBeEnabled(); // reset, not "Preparing"
     await bar(page).getByRole("button", { name: "Download 3 photos" }).click(); // joins the job in flight
@@ -200,7 +201,7 @@ test("one press: Preparing (double press has one effect), the download starts wh
     // The zip finishes while the page is open: the download starts by itself.
     const [download] = await Promise.all([page.waitForEvent("download", { timeout: 20_000 }), finish((await jobs())[0].id)]);
     expect(download.suggestedFilename()).toBeTruthy();
-    await expect(bar(page).getByRole("button", { name: "Ready · Download 3 photos" })).toBeVisible();
+    await expect(bar(page).getByRole("button", { name: "Download 3 photos" })).toHaveAttribute("data-state", "done");
 
     // The page was closed while preparing (the job is put back to queued), then the zip finished: the next press
     // downloads it at once, and no second job is made.
@@ -278,7 +279,7 @@ test("at 1280 the buttons line up with the Photos by chips and nothing on that r
     void addPhotos;
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`/events/${eventId}`);
-    const download = () => bar(page).getByRole("button", { name: /^(Download|Preparing|Ready|Tick)/ });
+    const download = () => bar(page).getByRole("button", { name: /^(Download|Preparing|Tick)/ });
     const chip = page.getByRole("link", { name: /^Everyone/ });
     const header = page.locator("main > header");
     const chips = page.getByRole("group", { name: "Photos by" }); // all the chips: the bar lines up with its last line
@@ -291,16 +292,16 @@ test("at 1280 the buttons line up with the Photos by chips and nothing on that r
     const idle = await still();
     expect((await chips.boundingBox())!.height, "the chips wrap onto two lines").toBeGreaterThan(60);
     const same = async (what: string) => expect(await still(), what).toEqual(idle);
-    // Press: Preparing, then finished: Ready. The chips and the header don't move, nor does the bar's right edge.
+    // Press: Preparing, then finished: the same label with a tick. The chips and the header don't move, nor does the bar's right edge.
     await download().click();
     await park(1);
     await expect(bar(page).getByRole("button", { name: /^Preparing/ })).toBeVisible();
     await same("Preparing");
     await finish((await jobs())[0].id);
-    await expect(bar(page).getByRole("button", { name: /^Ready · / })).toBeVisible({ timeout: 20_000 });
+    await expect(download()).toHaveAttribute("data-state", "done", { timeout: 20_000 });
     await same("Ready");
     await page.getByRole("button", { name: "Select", exact: true }).click();
-    await expect(bar(page).getByRole("button", { name: "Tick photos to download them" })).toBeVisible();
+    await expect(bar(page).getByRole("button", { name: "Tick photos to download" })).toBeVisible();
     await same("Select");
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     // A person, and an error on the Select row (the message is clear of Select).
@@ -455,7 +456,7 @@ test("Select 2 of 3 photos: the zip holds exactly those 2; Cancel and Escape cle
     // Cancel clears the ticks, and the button goes back to everyone.
     await page.getByRole("button", { name: "Select", exact: true }).click();
     await expect(page.getByTestId("selection-bar")).toHaveCount(0);
-    await expect(bar(page).getByRole("button", { name: "Tick photos to download them" })).toBeDisabled(); // not "Download 3 photos"
+    await expect(bar(page).getByRole("button", { name: "Tick photos to download" })).toBeDisabled(); // not "Download 3 photos"
     await photo("one.png").click();
     await expect(photo("one.png")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("status").filter({ hasText: /selected/ })).toHaveText("1 selected");
@@ -487,7 +488,7 @@ test("Select 2 of 3 photos: the zip holds exactly those 2; Cancel and Escape cle
     expect((await admin.from("jobs").select("id").eq("type", "build_zip").eq("payload->>event_id", eventId)).data).toHaveLength(0);
     const sels = async () => (await admin.from("jobs").select("id").eq("type", "build_selection_zip").eq("payload->>event_id", eventId)).data ?? [];
     expect(await sels()).toHaveLength(1);
-    await Promise.all([page.waitForEvent("download"), bar(page).getByRole("button", { name: "Ready · Download 2 photos" }).click()]);
+    await Promise.all([page.waitForEvent("download"), bar(page).getByRole("button", { name: "Download 2 photos" }).click()]);
     // Another member can't fetch this person's selection zip, even with the job id.
     const other = await browser.newContext();
     const otherPage = await other.newPage();

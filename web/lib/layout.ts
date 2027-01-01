@@ -35,10 +35,10 @@ export const EVENT_ACTIONS_WRAP_PRE = `contents lg:block lg:sticky lg:top-[80px]
 export const EVENT_ACTIONS_BAR_PRE = EVENT_ACTIONS_BAR.replace("lg:static lg:border-0 lg:bg-transparent lg:p-0", "lg:absolute lg:left-auto lg:right-0 lg:bottom-4 lg:h-16 lg:flex-nowrap lg:justify-end lg:border-0 lg:px-0 lg:py-2");
 // The bar's two buttons have fixed widths from 1024 px (long labels are cut with an ellipsis), so its width never
 // changes with the label (Preparing…, Ready ·, a person's name, Select mode) and the header's room for it is a constant:
-// 160 + 8 + 304 px, plus a 24 px gap. Nothing is measured, so the chips never re-wrap when a button changes.
+// 160 + 8 + 244 px, plus a 24 px gap. 244 fits "Preparing 500 photos…" (230) and "Tick photos to download" (237). Nothing is measured, so the chips never re-wrap when a button changes.
 export const EVENT_UPLOAD_W = "lg:w-40";
-export const EVENT_DOWNLOAD_W = "lg:w-[19rem]";
-export const EVENT_ACTIONS_ROOM = "lg:pr-[496px]";
+export const EVENT_DOWNLOAD_W = "lg:w-[15.25rem]";
+export const EVENT_ACTIONS_ROOM = "lg:pr-[436px]";
 export const SELECT_ROW = "mb-2 flex min-h-11 flex-wrap items-center justify-between gap-x-4";
 
 // Group page and home.

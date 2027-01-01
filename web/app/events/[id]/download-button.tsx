@@ -2,7 +2,8 @@
 // The one download button on a computer (ADR-0024). It follows what is shown: everyone, one person, or the ticked
 // photos. One photo is a plain link to the original; two or more call `requestDownload`, which returns a ready zip
 // (the browser goes to it at once) or a job: then the button reads "Preparing…" and polls `downloadStatus` every 2 s
-// while the page is open, and goes to the zip when it is done. "Ready · Download…" stays for a browser that blocked
+// while the page is open, and goes to the zip when it is done. The label then goes back to "Download N photos" with a
+// tick instead of the arrow (data-state="done"); pressing it again goes to the same zip, for a browser that blocked
 // that. The parent remounts this (a `key`) when what is shown changes, which resets it and stops the polling.
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Button, buttonClass } from "@/components/button";
@@ -12,6 +13,7 @@ import { SELECTION_MAX } from "@/lib/selection";
 import { downloadStatus, requestDownload } from "./download-actions";
 
 const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, "aria-hidden": true } as const;
+const CheckIcon = () => <svg {...icon}><path d="M5 12l5 5 9-10" /></svg>;
 const DownloadIcon = () => <svg {...icon}><path d="M12 4v12M7 11l5 5 5-5M4 20h16" /></svg>;
 const Spinner = () => <svg {...icon} className="animate-spin motion-reduce:animate-none"><path d="M12 3a9 9 0 1 0 9 9" /></svg>;
 const plural = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
@@ -86,9 +88,11 @@ export function DownloadButton({ eventId, ids, all, whose }: {
       {phase.k === "stuck" && <Message kind="note" className={note}>Taking a while. Your photos are fine.</Message>}
       {phase.k === "lost" && <Message kind="error" className={note}>Couldn’t check on the download. Try again.</Message>}
       {phase.k === "error" && <Message kind="error" className={note}>Couldn’t start that download. Please try again.</Message>}
-      <Button kind="secondary" disabled={busy} aria-busy={busy || undefined} onClick={press} className={grow}>
+      {phase.k === "ready" && <Message kind="hidden">Download started</Message>}
+      <Button kind="secondary" disabled={busy} aria-busy={busy || undefined} onClick={press} className={grow}
+        data-state={phase.k === "ready" ? "done" : undefined}>
         {busy ? <><Spinner />Preparing {plural(n)}…</> : (
-          <><DownloadIcon /><span className="min-w-0 truncate">{phase.k === "ready" ? `Ready · ${label}` : label}</span></>
+          <>{phase.k === "ready" ? <CheckIcon /> : <DownloadIcon />}<span className="min-w-0 truncate">{label}</span></>
         )}
       </Button>
     </>

@@ -70,7 +70,7 @@ export function EventActions({ readyIds, eventId, albums, userId, uploaderIds, p
       {/* Phone or computer is the device's call, not the width's (1.8w): a computer gets the zip at any width. */}
       <ByDevice phone={<SaveToPhone key={filterId ?? "all"} eventId={eventId} photos={toSave} label={saveLabel} downloadLabel={downloadLabel} />}
         computer={shown.key === "none"
-          ? <Button kind="secondary" disabled className={`whitespace-nowrap ${EVENT_DOWNLOAD_W}`}>Tick photos to download them</Button>
+          ? <Button kind="secondary" disabled className={`whitespace-nowrap ${EVENT_DOWNLOAD_W}`}>Tick photos to download</Button>
           : <DownloadButton key={shown.key} eventId={eventId} ids={shown.ids} all={shown.all} whose={shown.whose} />} />
     </div>
     </div>
