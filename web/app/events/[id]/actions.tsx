@@ -5,7 +5,7 @@
 // what it covers (everyone, one person, or the ticked photos), is in download-button.tsx.
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/button";
-import { EVENT_ACTIONS_BAR, EVENT_ACTIONS_BAR_PRE,  EVENT_ACTIONS_STICKY, EVENT_ACTIONS_WRAP, EVENT_ACTIONS_WRAP_PRE } from "@/lib/layout";
+import { EVENT_ACTIONS_BAR, EVENT_ACTIONS_BAR_PRE, EVENT_ACTIONS_STICKY, EVENT_ACTIONS_WRAP, EVENT_ACTIONS_WRAP_PRE } from "@/lib/layout";
 import { useFilter } from "./use-filter";
 import { SaveToPhone, type SavePhoto } from "./save-to-phone";
 import { ByDevice, useSaveMethod } from "./by-device";

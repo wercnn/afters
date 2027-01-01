@@ -63,27 +63,34 @@ export function DownloadButton({ eventId, ids, all, whose, selecting = false }: 
   const jobId = phase.k === "preparing" ? phase.jobId : null;
   const fillRef = useRef<HTMLSpanElement>(null);
   const busy0 = phase.k === "asking" || phase.k === "preparing";
-  // The fill: grows on an estimate while busy (never to the end by itself), then completes and fades when the zip is done.
+  // The fill grows on an estimate while busy, never to the end by itself. Its clock starts when the button becomes busy
+  // and is not restarted when "asking" turns into "preparing" (the deps are busy0 and n, not the phase).
   useEffect(() => {
     const el = fillRef.current;
-    if (!el) return;
+    if (!el || !busy0) return;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (busy0) {
-      el.style.transition = "none"; el.style.opacity = "1";
-      const est = 1500 + 120 * n, t0 = performance.now();
-      let raf = 0;
-      const frame = () => { el.style.width = `${92 * (1 - Math.exp(-(performance.now() - t0) / (0.55 * est)))}%`; raf = requestAnimationFrame(frame); };
-      frame();
-      return () => cancelAnimationFrame(raf);
-    }
-    if (phase.k === "ready") {
-      el.style.transition = still ? "none" : "width 0.3s ease-out, opacity 0.3s ease 0.3s";
-      el.style.width = "100%"; el.style.opacity = "0";
-      const t = setTimeout(() => { el.style.transition = "none"; el.style.width = "0"; }, still ? 0 : 700);
-      return () => clearTimeout(t);
-    }
-    el.style.transition = "none"; el.style.width = "0";
-  }, [busy0, phase.k, n]);
+    el.style.transition = "none"; el.style.opacity = "1";
+    const est = 1500 + 120 * n, t0 = performance.now();
+    let raf = 0;
+    const frame = () => {
+      const w = 92 * (1 - Math.exp(-(performance.now() - t0) / (0.55 * est)));
+      el.style.width = `${still ? Math.floor(w / 25) * 25 : w}%`; // reduced motion: steps of 25 %
+      raf = requestAnimationFrame(frame);
+    };
+    frame();
+    return () => cancelAnimationFrame(raf);
+  }, [busy0, n]);
+  // Done: the fill completes and fades (no transition with reduced motion); anything else that isn't busy: empty.
+  useEffect(() => {
+    const el = fillRef.current;
+    if (!el || busy0) return;
+    if (phase.k !== "ready") { el.style.transition = "none"; el.style.width = "0"; return; }
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.style.transition = still ? "none" : "width 0.3s ease-out, opacity 0.3s ease 0.3s";
+    el.style.width = "100%"; el.style.opacity = "0";
+    const t = setTimeout(() => { el.style.transition = "none"; el.style.width = "0"; }, still ? 0 : 700);
+    return () => clearTimeout(t);
+  }, [busy0, phase.k]);
   // Option B: the tick goes back to the arrow after a few seconds; the ready file stays for another press.
   useEffect(() => {
     if (phase.k !== "ready" || !phase.tick) return;

@@ -106,13 +106,14 @@ test("Download everyone: Preparing, then the zip starts by itself with exactly t
 
     const button = bar(page).getByRole("button", { name: "Download 2 photos" });
     const [download] = await Promise.all([page.waitForEvent("download", { timeout: 90_000 }), button.click()]);
+    const again = bar(page).getByRole("button", { name: "Download 2 photos" });
+    await expect(again).toHaveAttribute("data-state", "done"); // the tick (it goes back after 3 s, so check it first)
+    await expect(page.getByRole("status").filter({ hasText: "Download started" })).toBeAttached();
     const zipPath = await saveZip(download, "all");
     expect(names(zipPath)).toEqual(["first.png", "second.png"]);
     for (const f of files) expect(sha(execFileSync("unzip", ["-p", zipPath, f.name], { maxBuffer: 10_000_000 }))).toBe(sha(f.buffer));
     // When the browser blocks the automatic start, one more press gets the file.
-    const again = bar(page).getByRole("button", { name: "Download 2 photos" });
-    await expect(again).toHaveAttribute("data-state", "done"); // the tick, and the same label
-    await expect(page.getByRole("status").filter({ hasText: "Download started" })).toBeAttached();
+    // The ready file stays for another press even after the tick has gone back to the arrow.
     await Promise.all([page.waitForEvent("download"), again.click()]);
     expect(await jobs()).toHaveLength(1);
 
@@ -180,7 +181,14 @@ test("one press: Preparing (double press has one effect), the download starts wh
   try {
     const button = bar(page).getByRole("button", { name: "Download 3 photos" });
     await button.dblclick();
-    await park(1);
+    // The fill only ever grows while preparing, also across "asking" turning into "preparing" (the job is parked meanwhile).
+    const fill = bar(page).locator('button[aria-label^="Download"] span[aria-hidden="true"][class*="bg-ink"]');
+    const widths: number[] = [];
+    await Promise.all([park(1), (async () => {
+      for (let i = 0; i < 14; i++) { widths.push(await fill.evaluate((e) => e.getBoundingClientRect().width)); await page.waitForTimeout(100); }
+    })()]);
+    expect(widths.at(-1)!, "the fill grew").toBeGreaterThan(widths[0]);
+    for (let i = 1; i < widths.length; i++) expect(widths[i], `fill at sample ${i}: ${widths.join(", ")}`).toBeGreaterThanOrEqual(widths[i - 1]);
     const busy = bar(page).getByRole("button", { name: "Download 3 photos" });
     await expect(busy).toBeDisabled();
     await expect(busy).toHaveAttribute("aria-busy", "true");
