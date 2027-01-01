@@ -6,7 +6,8 @@ import { GroupShell } from "../../../group-shell";
 import { SettingsSkeleton } from "../../../page-skeletons";
 import { CopyInviteLink } from "../copy-invite-link";
 import { GroupName } from "./group-name";
-import { GROUP_MAIN, MEMBER_BADGE, MEMBER_ROW, MEMBERS_HEADING, PAGE_TITLE } from "@/lib/layout";
+import { MemberRow } from "./member-row";
+import { GROUP_MAIN, MEMBERS_HEADING, PAGE_TITLE } from "@/lib/layout";
 import { readListOrThrow, readOrThrow } from "@/lib/read";
 import { supabaseForUser } from "@/lib/supabase-server";
 
@@ -41,21 +42,11 @@ async function Settings({ params }: { params: Promise<{ id: string }> }) {
           {list.length} {list.length === 1 ? "member" : "members"}
         </h2>
         <ul className="flex flex-col border-t border-rule">
-          {list.map((m) => {
-            const name = m.profiles?.display_name ?? "Someone";
-            return (
-              <li key={m.user_id} className={MEMBER_ROW}>
-                <span aria-hidden="true" className={`${MEMBER_BADGE} bg-ink text-[15px] font-bold text-white`}>
-                  {name.slice(0, 2)}
-                </span>
-                <span>
-                  {name}
-                  {m.user_id === user.id && <>, that’s you</>}
-                  {m.role === "owner" && <span className="text-ink-2"> (owner)</span>}
-                </span>
-              </li>
-            );
-          })}
+          {list.map((m) => (
+            <MemberRow key={m.user_id} groupId={id} groupName={group.name} userId={m.user_id}
+              name={m.profiles?.display_name ?? "Someone"} isYou={m.user_id === user.id}
+              isOwner={m.role === "owner"} viewerIsOwner={isOwner} />
+          ))}
         </ul>
       </section>
       {group.invite_code && (
