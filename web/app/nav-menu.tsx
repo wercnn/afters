@@ -7,7 +7,6 @@ import { useEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/button";
 import { useFullScreen } from "@/components/use-full-screen";
 import { InviteStatus, useInviteLink } from "@/components/invite-link";
-import { SignOutRow } from "./sign-out-form";
 import { EditForm, useEditing } from "./edit-form";
 import { updateGroupName } from "./edit-actions";
 import { GROUP_NAME_MAX } from "@/lib/edit-rules";
@@ -26,8 +25,8 @@ const LinkIcon = () => (
   <svg {...icon}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
 );
 
-export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId, memberLabel, displayName, isOwner, nameId, onNavigate, onClose }: {
-  groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string; displayName: string; isOwner: boolean;
+export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId, memberLabel, isOwner, nameId, onNavigate, onClose }: {
+  groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string; isOwner: boolean;
   nameId?: string; onNavigate?: (href: string) => void; onClose?: () => void;
 }) {
   // In the slide-in menu a link first closes the menu (through history), then navigates; plain clicks only.
@@ -100,15 +99,14 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
             {invite.copied ? <Check /> : <LinkIcon />}{invite.copied ? "Link copied" : "Invite friends"}
           </Button>
         </div>
-        <SignOutRow displayName={displayName} />
         <InviteStatus copied={invite.copied} manualUrl={invite.manualUrl} field={invite.field} />
       </div>
     </div>
   );
 }
 
-export function MobileNav({ initials, ...side }: {
-  initials: string; groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string; displayName: string; isOwner: boolean;
+export function MobileNav({ you, ...side }: {
+  you: React.ReactNode; groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string; isOwner: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
@@ -130,7 +128,7 @@ export function MobileNav({ initials, ...side }: {
         <p className={`min-w-0 flex-1 truncate ${TOPBAR_NAME}`}>
           <Link href={`/groups/${side.groupId}`} className="hover:underline">{side.groupName}</Link>
         </p>
-        <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center bg-ink text-sm font-bold text-white">{initials}</span>
+        {you}
       </div>
     </div>
       {open && (

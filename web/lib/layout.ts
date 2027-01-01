@@ -19,7 +19,7 @@ export const TOPBAR_NAME = "text-xl font-semibold";
 
 // Event page.
 export const EVENT_MAIN = "mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-[14px] pb-[calc(var(--event-bar-h,140px)+16px)] lg:p-7";
-export const EVENT_TITLE = "font-bold leading-none lg:text-[72px]";
+export const EVENT_TITLE = "font-bold leading-none lg:pr-14 lg:text-[72px]"; // lg:pr-14: room for the "you" button at the top right
 export const EVENT_ACTIONS_BAR =
   "fixed inset-x-0 bottom-0 z-[5] flex flex-wrap items-center gap-2 border-t border-rule bg-table pl-[calc(14px+env(safe-area-inset-left,0px))] pr-[calc(14px+env(safe-area-inset-right,0px))] pt-[14px] pb-[calc(14px+env(safe-area-inset-bottom))] lg:static lg:border-0 lg:bg-transparent lg:p-0";
 // A computer's bar (ADR-0024) is a direct child of <main>, in a wrapper. It does not stick (owner, 1 Jan: a stuck bar
@@ -42,7 +42,7 @@ export const SELECT_ROW = "mb-2 flex min-h-11 flex-wrap items-center justify-bet
 
 // Group page and home.
 export const GROUP_MAIN = "mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 p-[14px] lg:p-7";
-export const PAGE_TITLE = "text-[46px] leading-[1.05] font-bold";
+export const PAGE_TITLE = "text-[46px] leading-[1.05] font-bold lg:pr-14";
 export const MEMBERS_HEADING = "text-[28px] leading-tight font-bold";
 export const MEMBER_ROW = "flex items-center gap-3 border-b border-rule py-2";
 export const MEMBER_BADGE = "flex size-9 shrink-0 items-center justify-center";
