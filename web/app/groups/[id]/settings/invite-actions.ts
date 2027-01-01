@@ -1,6 +1,6 @@
 "use server";
 // New invite link (owner), 1.8yhc. The database function public.new_invite_code does the work and refuses anyone who
-// isn't the group's owner (42501), so nothing here checks roles. Any error is one clear message.
+// isn't the group's owner (42501), so nothing here checks roles. A refusal and a failure get different messages.
 import { revalidatePath } from "next/cache";
 import { supabaseForUser } from "@/lib/supabase-server";
 
@@ -13,7 +13,10 @@ export async function newInviteLink(groupId: string, _prev: InviteResult): Promi
   const { data, error } = await supabase.rpc("new_invite_code", { p_group: groupId });
   if (error || typeof data !== "string") {
     if (error) console.error("new_invite_code failed", error.message);
-    return { ok: false, message: "Couldn’t make a new link. Only the owner can, so check and try again." };
+    // 42501 is the database saying you aren't the owner; anything else is the service failing.
+    return { ok: false, message: error?.code === "42501"
+      ? "Couldn’t make a new link. Only the group’s owner can."
+      : "Couldn’t make a new link. Please try again." };
   }
   // The code is read in the layout (sidebar's Invite friends) and on this page (Copy invite link).
   revalidatePath("/", "layout");

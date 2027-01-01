@@ -25,7 +25,7 @@ export function CopyInviteLink({ code, groupId, canReset = false }: { code: stri
   const made = result?.ok === true && dismissed !== result;
   useEffect(() => {
     if (!result?.ok) return;
-    const t = setTimeout(() => { setDismissed(result); confirm.reset(); }, 3000);
+    const t = setTimeout(() => { setDismissed(result); confirm.cancel(); }, 3000); // cancel(): focus goes back to New link
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result]);
