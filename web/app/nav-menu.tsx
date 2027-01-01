@@ -17,10 +17,11 @@ export type NavEvent = { id: string; title: string; subtitle: string };
 const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, "aria-hidden": true } as const;
 const Plus = () => <svg {...icon}><path d="M12 5v14M5 12h14" /></svg>;
 const Check = () => <svg {...icon}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
+// A cog (eight teeth) at 22 px: at the 16 px of the other icons a plain gear read as a sun.
 const Gear = () => (
-  <svg {...icon}>
-    <circle cx="12" cy="12" r="3" />
-    <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" />
+  <svg {...icon} width={22} height={22} strokeWidth={1.8} strokeLinejoin="round">
+    <circle cx="12" cy="12" r="3.2" />
+    <path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.5-2-3.4-2.3.9a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.5 2.5a7.5 7.5 0 0 0-2.6 1.5l-2.3-.9-2 3.4 2 1.5a7.6 7.6 0 0 0 0 3l-2 1.5 2 3.4 2.3-.9a7.5 7.5 0 0 0 2.6 1.5l.5 2.5h4l.5-2.5a7.5 7.5 0 0 0 2.6-1.5l2.3.9 2-3.4-2-1.5Z" />
   </svg>
 );
 const LinkIcon = () => (
