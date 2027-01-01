@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { Button, buttonClass } from "@/components/button";
 import { Message } from "@/components/message";
+import { EVENT_DOWNLOAD_W } from "@/lib/layout";
 import { SELECTION_MAX } from "@/lib/selection";
 import { downloadStatus, requestDownload } from "./download-actions";
 
@@ -34,7 +35,7 @@ function settle(r: Answer, set: Dispatch<SetStateAction<Phase>>) {
 }
 
 // On a wide screen the message sits on the Select row, left of Select (clear of it), so the row above keeps its height.
-const note = "order-first basis-full text-right lg:absolute lg:top-full lg:right-24 lg:order-none lg:mt-4 lg:flex lg:h-11 lg:basis-auto lg:items-center lg:whitespace-nowrap lg:bg-table";
+const note = "order-first basis-full text-right lg:absolute lg:top-full lg:right-24 lg:order-none lg:mt-4 lg:flex lg:h-11 lg:basis-auto lg:items-center lg:whitespace-nowrap lg:bg-table"; // lg:bg-table: the message covers the photos under it while the bar is stuck (the one place Message gets a background)
 
 export function DownloadButton({ eventId, ids, all, whose }: {
   eventId: string; ids: string[]; all: boolean; whose: string; // `ids`: the photos covered; `all`: the whole event; `whose`: "", "your " or "Mia’s "
@@ -58,13 +59,13 @@ export function DownloadButton({ eventId, ids, all, whose }: {
     return () => clearInterval(t);
   }, [eventId, jobId]);
 
-  if (n === 0) return <p className="text-ink-2">Nothing to download yet</p>;
-  const grow = "min-w-0 whitespace-nowrap";
+  if (n === 0) return <p className={`text-ink-2 lg:text-center ${EVENT_DOWNLOAD_W}`}>Nothing to download yet</p>;
+  const grow = `min-w-0 whitespace-nowrap ${EVENT_DOWNLOAD_W}`; // a fixed width from 1024 px: the bar never changes size
   if (n === 1) {
     return <a href={`/api/photos/${ids[0]}/download`} className={buttonClass("secondary", grow)}><DownloadIcon />Download photo</a>;
   }
   if (!all && n > SELECTION_MAX) {
-    return <Button kind="secondary" disabled className="max-lg:flex-1">Too many to zip at once ({SELECTION_MAX} max). Use Select.</Button>;
+    return <Button kind="secondary" disabled className={`max-lg:flex-1 lg:text-base lg:leading-tight ${EVENT_DOWNLOAD_W}`}>Too many to zip at once ({SELECTION_MAX} max). Use Select.</Button>;
   }
   const label = `Download ${whose}${plural(n)}`;
   const busy = phase.k === "asking" || phase.k === "preparing";

@@ -5,7 +5,7 @@
 // what it covers (everyone, one person, or the ticked photos), is in download-button.tsx.
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/button";
-import { EVENT_ACTIONS_BAR, EVENT_ACTIONS_BAR_PRE, EVENT_ACTIONS_STICKY, EVENT_ACTIONS_WRAP, EVENT_ACTIONS_WRAP_PRE } from "@/lib/layout";
+import { EVENT_ACTIONS_BAR, EVENT_ACTIONS_BAR_PRE, EVENT_DOWNLOAD_W, EVENT_UPLOAD_W, EVENT_ACTIONS_STICKY, EVENT_ACTIONS_WRAP, EVENT_ACTIONS_WRAP_PRE } from "@/lib/layout";
 import { useFilter } from "./use-filter";
 import { SaveToPhone, type SavePhoto } from "./save-to-phone";
 import { ByDevice, useSaveMethod } from "./by-device";
@@ -52,31 +52,25 @@ export function EventActions({ readyIds, eventId, albums, userId, uploaderIds, p
   useEffect(() => {
     const el = barRef.current;
     const root = document.documentElement;
-    // The header leaves room for the computer's bar beside "Photos by": its measured width.
-    root.style.setProperty("--event-actions-w", "0px");
     root.style.setProperty("--event-bar-h", computer ? "0px" : "140px");
-    if (!el || typeof ResizeObserver === "undefined") return () => { root.style.removeProperty("--event-bar-h"); root.style.removeProperty("--event-actions-w"); };
-    const set = () => {
-      const r = el.getBoundingClientRect();
-      if (computer) root.style.setProperty("--event-actions-w", `${Math.ceil(r.width) + 24}px`);
-      else root.style.setProperty("--event-bar-h", `${Math.ceil(r.height)}px`);
-    };
+    if (!el || computer || typeof ResizeObserver === "undefined") return () => { root.style.removeProperty("--event-bar-h"); };
+    const set = () => root.style.setProperty("--event-bar-h", `${Math.ceil(el.getBoundingClientRect().height)}px`);
     set();
     const ro = new ResizeObserver(set);
     ro.observe(el);
-    return () => { ro.disconnect(); root.style.removeProperty("--event-bar-h"); root.style.removeProperty("--event-actions-w"); };
+    return () => { ro.disconnect(); root.style.removeProperty("--event-bar-h"); };
   }, [computer]);
   return (
     <div className={computer ? EVENT_ACTIONS_WRAP : method === null ? EVENT_ACTIONS_WRAP_PRE : "contents"}>
     <div data-testid="event-actions" ref={barRef} className={computer ? EVENT_ACTIONS_STICKY : method === null ? EVENT_ACTIONS_BAR_PRE : EVENT_ACTIONS_BAR}>
-      <Button kind="main" className={`${grow} ${uploadSquare}`}
+      <Button kind="main" className={`${grow} ${uploadSquare} ${EVENT_UPLOAD_W}`}
         aria-label="Upload photos" onClick={() => document.getElementById("photo-input")?.click()}>
         <span className="lg:hidden"><PlusIcon /></span><span className="contents max-lg:hidden"><UploadIcon />Upload photos</span>
       </Button>
       {/* Phone or computer is the device's call, not the width's (1.8w): a computer gets the zip at any width. */}
       <ByDevice phone={<SaveToPhone key={filterId ?? "all"} eventId={eventId} photos={toSave} label={saveLabel} downloadLabel={downloadLabel} />}
         computer={shown.key === "none"
-          ? <Button kind="secondary" disabled className="whitespace-nowrap">Tick photos to download them</Button>
+          ? <Button kind="secondary" disabled className={`whitespace-nowrap ${EVENT_DOWNLOAD_W}`}>Tick photos to download them</Button>
           : <DownloadButton key={shown.key} eventId={eventId} ids={shown.ids} all={shown.all} whose={shown.whose} />} />
     </div>
     </div>

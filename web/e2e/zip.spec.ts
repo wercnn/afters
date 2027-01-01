@@ -264,27 +264,54 @@ test("when the status check keeps failing the button is given back with a messag
   }
 });
 
-test("at 1280 the buttons line up with the Photos by chips (idle, a person, an error), and the message stays clear of Select", async ({ page }) => {
-  test.setTimeout(120_000);
-  const { admin, eventId } = await rowsEvent(page, "align", 3);
+test("at 1280 the buttons line up with the Photos by chips and nothing on that row moves (idle, a person, Preparing, Ready, Select, an error)", async ({ page }) => {
+  test.setTimeout(180_000);
+  const { admin, eventId, addPhotos, park, finish, jobs } = await rowsEvent(page, "align", 3);
   try {
+    // Seven more people with a photo each, so the chips wrap onto a second line beside the bar.
+    for (let i = 0; i < 7; i++) {
+      const { data: u } = await admin.auth.admin.createUser({ email: `e2e-align-${i}-${Date.now()}@example.com`, email_confirm: true });
+      await admin.from("profiles").update({ display_name: `Bartholomew ${i}` }).eq("id", u.user!.id);
+      await admin.from("photos").insert({ event_id: eventId, uploader_id: u.user!.id, storage_key: `x/${eventId}/o${i}`, sha256: `${eventId}-o${i}`,
+        status: "ready", thumb_key: `x/${eventId}/o${i}-thumb`, original_filename: `o${i}.jpg` });
+    }
+    void addPhotos;
     await page.setViewportSize({ width: 1280, height: 800 });
-    const download = () => bar(page).getByRole("button", { name: /^Download/ });
+    await page.goto(`/events/${eventId}`);
+    const download = () => bar(page).getByRole("button", { name: /^(Download|Preparing|Ready|Tick)/ });
     const chip = page.getByRole("link", { name: /^Everyone/ });
-    const aligned = async () => {
-      const [b, c] = [(await download().boundingBox())!, (await chip.boundingBox())!];
-      expect(Math.abs(b.y + b.height - (c.y + c.height))).toBeLessThanOrEqual(1);
-    };
+    const header = page.locator("main > header");
+    const chips = page.getByRole("group", { name: "Photos by" }); // all the chips: the bar lines up with its last line
     await expect(download()).toBeVisible();
-    await aligned();
+    const still = async () => {
+      const [b, c, g, h] = [(await download().boundingBox())!, (await chip.boundingBox())!, (await chips.boundingBox())!, (await header.boundingBox())!];
+      expect(Math.abs(b.y + b.height - (g.y + g.height)), "button bottom vs chips bottom").toBeLessThanOrEqual(1);
+      return { chipY: Math.round(c.y), headerH: Math.round(h.height), barX: Math.round(b.x + b.width) };
+    };
+    const idle = await still();
+    expect((await chips.boundingBox())!.height, "the chips wrap onto two lines").toBeGreaterThan(60);
+    const same = async (what: string) => expect(await still(), what).toEqual(idle);
+    // Press: Preparing, then finished: Ready. The chips and the header don't move, nor does the bar's right edge.
+    await download().click();
+    await park(1);
+    await expect(bar(page).getByRole("button", { name: /^Preparing/ })).toBeVisible();
+    await same("Preparing");
+    await finish((await jobs())[0].id);
+    await expect(bar(page).getByRole("button", { name: /^Ready · / })).toBeVisible({ timeout: 20_000 });
+    await same("Ready");
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await expect(bar(page).getByRole("button", { name: "Tick photos to download them" })).toBeVisible();
+    await same("Select");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    // A person, and an error on the Select row (the message is clear of Select).
     await page.goto(`/events/${eventId}?by=me`);
     await expect(bar(page).getByRole("button", { name: "Download your 3 photos" })).toBeVisible();
-    await aligned();
+    await still();
     await page.route(`**/events/${eventId}*`, (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
     await download().click();
     const message = page.getByRole("alert").filter({ hasText: "Couldn’t start that download" });
     await expect(message).toBeVisible();
-    await aligned();
+    await still();
     const [m, sel] = [(await message.boundingBox())!, (await page.getByRole("button", { name: "Select", exact: true }).boundingBox())!];
     expect(sel.x - (m.x + m.width)).toBeGreaterThanOrEqual(12);
   } finally {
