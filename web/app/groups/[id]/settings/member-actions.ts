@@ -9,11 +9,12 @@ import { supabaseForUser } from "@/lib/supabase-server";
 
 export type MemberResult = { ok: true } | { ok: false; message: string } | null;
 
-async function deleteMembership(groupId: string, userId: string, failure: string): Promise<MemberResult> {
+// `userId` null means yourself (the id comes from the session).
+async function deleteMembership(groupId: string, userId: string | null, failure: string): Promise<MemberResult> {
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { ok: false, message: "You’re signed out. Sign in again and try once more." };
-  const { data, error } = await supabase.from("group_members").delete().eq("group_id", groupId).eq("user_id", userId).select("user_id");
+  const { data, error } = await supabase.from("group_members").delete().eq("group_id", groupId).eq("user_id", userId ?? user.id).select("user_id");
   if (error) { console.error("group_members delete failed", error.message); return { ok: false, message: failure }; }
   if (!data?.length) return { ok: false, message: failure };
   // The member count in the sidebar and the list are read in the layout and the page.
@@ -27,10 +28,7 @@ export async function removeMember(groupId: string, userId: string, _prev: Membe
 
 // Yourself: the id comes from the session, never from the form.
 export async function leaveGroup(groupId: string, _prev: MemberResult): Promise<MemberResult> {
-  const supabase = await supabaseForUser();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { ok: false, message: "You’re signed out. Sign in again and try once more." };
-  const res = await deleteMembership(groupId, user.id, "Couldn’t leave the group. Please try again.");
+  const res = await deleteMembership(groupId, null, "Couldn’t leave the group. Please try again.");
   if (res?.ok) redirect("/");
   return res;
 }

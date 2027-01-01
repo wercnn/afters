@@ -120,8 +120,33 @@ test("Remove fails when the owner was demoted meanwhile: a message shows and the
     await expect(owner.getByRole("button", { name: "Remove", exact: true })).toBeEnabled();
     await owner.getByRole("button", { name: "Keep" }).click();
     await expect(s.row(owner, "Mia")).toContainText("Mia");
+    // Asking again does not show the old refusal.
+    await owner.getByRole("button", { name: "Remove Mia" }).click();
+    await expect(owner.getByText("Their photos stay.")).toBeVisible();
+    await expect(owner.getByText(/Couldn’t remove them/)).toHaveCount(0);
     const { count } = await s.db.from("group_members").select("user_id", { count: "exact", head: true }).eq("group_id", s.g.id);
     expect(count).toBe(2);
+  } finally { await s.cleanup(); }
+});
+
+test("Keep and Escape are off while the request runs", async ({ browser }) => {
+  const s = await setup(browser);
+  try {
+    const owner = s.people.Ola.page;
+    await owner.goto(s.url);
+    await owner.getByRole("button", { name: "Remove Mia" }).click();
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => { release = r; });
+    await owner.route(s.url, async (route) => {
+      if (route.request().method() === "POST") await gate;
+      await route.continue();
+    });
+    await owner.getByRole("button", { name: "Remove", exact: true }).click();
+    await expect(owner.getByRole("button", { name: "Keep" })).toBeDisabled();
+    await owner.keyboard.press("Escape");
+    await expect(owner.getByText("Their photos stay.")).toBeVisible();
+    release();
+    await expect(owner.getByText("Mia", { exact: true })).toHaveCount(0);
   } finally { await s.cleanup(); }
 });
 
