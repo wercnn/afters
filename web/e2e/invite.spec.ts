@@ -1,6 +1,6 @@
 // "Invite friends" in the sidebar and the phone menu (1.8k): copy on desktop, share sheet on phones, never leaves the page.
 import { expect, test, type Page } from "@playwright/test";
-import { expectVisible, finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
+import { IPHONE, expectVisible, finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -44,7 +44,7 @@ test("desktop: a refused clipboard shows the link to copy by hand", async ({ pag
 });
 
 test.describe("phone", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.use({ ...IPHONE, isMobile: true });
 
   async function openMenu(page: Page) {
     await page.getByRole("button", { name: "All events" }).click();
@@ -160,7 +160,7 @@ test("desktop: a browser without audio copies in silence (no error)", async ({ p
 });
 
 test.describe("phone cue", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.use({ ...IPHONE, isMobile: true });
 
   // Owner, 27 Dec: phones open the share sheet and never copy, so the cue plays as the sheet opens (before, it waited
   // for a copy and phones never heard it). A failed share that copies instead doesn't play it a second time.

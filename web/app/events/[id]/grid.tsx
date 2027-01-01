@@ -7,12 +7,14 @@ import { FilmStrip } from "@/components/film-strip";
 import { Viewer } from "./viewer";
 import { frameNumbers, newestFirst } from "@/lib/frames";
 import { Button } from "@/components/button";
+import { Message } from "@/components/message";
 import { SubmitButton } from "@/components/submit-button";
 import { SELECT_ROW } from "@/lib/layout";
 import { SELECTION_MAX, toggleId } from "@/lib/selection";
 import { useFilter } from "./use-filter";
-import { SaveToPhone } from "./save-to-phone";
-import { publishTicks } from "./ticks";
+import { SaveToPhone, SelectZero } from "./save-to-phone";
+import { SaveNote } from "./save-note";
+import { onEndSelecting, publishTicks } from "./ticks";
 import { ByDevice, useSaveMethod } from "./by-device";
 export { SubmitButton };
 
@@ -50,7 +52,6 @@ const Tick = () => (
     <path d="M5 12l5 5 9-10" />
   </svg>
 );
-const plural = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
 
 type GridProps = {
   eventId: string; photos: GridPhoto[]; groupName: string; eventTitle: string; retry: (photoId: string) => Promise<void>;
@@ -64,7 +65,7 @@ export function Grid({ uploaderIds, names, ...props }: GridProps & { uploaderIds
   return <FilteredGrid key={filterId ?? "all"} {...props} filterId={filterId} filterName={filterId ? names[filterId] : undefined} />;
 }
 
-function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventTitle, retry, currentUserId, isOwner, deletePhoto }: GridProps & {
+function FilteredGrid({ photos, filterId, filterName, groupName, eventTitle, retry, currentUserId, isOwner, deletePhoto }: GridProps & {
   filterId: string | null; filterName?: string;
 }) {
   const router = useRouter();
@@ -113,6 +114,8 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
   const chosenKey = chosen.join();
   useEffect(() => { publishTicks(selecting, chosenKey ? chosenKey.split(",") : []); }, [selecting, chosenKey]);
   useEffect(() => () => publishTicks(false, []), []);
+  // The computer's download button ends Select 3 s after a finished download of ticked photos.
+  useEffect(() => onEndSelecting(() => { setSelecting(false); setPicked([]); }), []);
 
   useEffect(() => {
     const t = setTimeout(() => setNow(Date.now()), 0);
@@ -133,6 +136,8 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
     <section aria-label="Photos">
       {viewable.length > 0 && (
         <div className={SELECT_ROW}>
+          {/* A problem saving to a phone: a short line left of Select, never in the bar (1.8yc). */}
+          <SaveNote />
           <Button kind="underlined" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
             className="ml-auto">
             {selecting ? "Cancel" : "Select"}
@@ -140,7 +145,7 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
         </div>
       )}
       {selecting && computer && (
-        <p role="status" className="sr-only">{chosen.length === 0 ? "Tick photos to select them" : `${chosen.length} selected${chosen.length >= SELECTION_MAX ? ` (${SELECTION_MAX} at most)` : ""}`}</p>
+        <Message kind="hidden">{chosen.length === 0 ? "Tick photos to select them" : `${chosen.length} selected${chosen.length >= SELECTION_MAX ? ` (${SELECTION_MAX} at most)` : ""}`}</Message>
       )}
       {shown.length === 0 && filterId !== null ? (
         // A person whose only photos are near-duplicates (they are left out of the list, and out of awards).
@@ -204,19 +209,18 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
           className="fixed inset-x-0 bottom-0 z-[6] border-t border-rule bg-table lg:left-64 pl-[calc(14px+env(safe-area-inset-left,0px))] pr-[calc(14px+env(safe-area-inset-right,0px))] pt-[14px] pb-[calc(14px+env(safe-area-inset-bottom))]">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2">
             {/* The count is in the button (owner, 27 Dec); this line is read out only. */}
-            <p role="status" className="sr-only">
+            <Message kind="hidden">
               {chosen.length === 0 ? "Tap photos to select them" : `${chosen.length} selected${chosen.length >= SELECTION_MAX ? ` (${SELECTION_MAX} at most)` : ""}`}
-            </p>
+            </Message>
             {/* Phone (by device, 1.8w): one tap saves the ticked photos to the phone and leaves Select mode (1.6lb, 1.6le).
                 A computer's download button is in the action bar at the top and follows the ticks (ADR-0024). */}
             <ByDevice phone={
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 {chosen.length > 0 ? (
-                  <SaveToPhone key={`selection:${chosen.join(",")}`} selection onDone={stopSelecting} eventId={eventId} label={`Save ${plural(chosen.length)} to your phone`}
-                    downloadLabel={`Download ${plural(chosen.length)}`}
+                  <SaveToPhone key={`selection:${chosen.join(",")}`} selection onDone={stopSelecting}
                     photos={viewable.filter((p) => chosen.includes(p.id)).map((p) => ({ id: p.id, name: p.name, bytes: p.bytes ?? null, mime: p.mime ?? null }))} />
                 ) : (
-                  <SelectHint />
+                  <SelectZero />
                 )}
               </div>
             } computer={null} />
@@ -227,15 +231,9 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
       {/* The fixed bar would cover the last row of photos. */}
       {selecting && !computer && <div aria-hidden="true" className="h-28" />}
       {open && (
-        <Viewer eventId={eventId} photos={viewable} index={openIndex} eventTitle={eventTitle} currentUserId={currentUserId} isOwner={isOwner} deletePhoto={deletePhoto}
+        <Viewer photos={viewable} index={openIndex} eventTitle={eventTitle} currentUserId={currentUserId} isOwner={isOwner} deletePhoto={deletePhoto}
           opener={openerRef} onMove={(i) => setOpenId(viewable[i].id)} onClose={() => setOpenId(null)} />
       )}
     </section>
   );
-}
-
-// With nothing ticked: "Tick photos to save them" on an iPhone or iPad, "… to download them" on Android.
-function SelectHint() {
-  const verb = useSaveMethod() === "download" ? "download" : "save";
-  return <Button kind="secondary" disabled className="min-w-0 flex-1 whitespace-nowrap opacity-60">Tick photos to {verb} them</Button>;
 }

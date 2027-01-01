@@ -262,6 +262,25 @@ test("a failed zip says so and pressing again retries; Taking a while after 10 m
   }
 });
 
+test("a failed download of ticked photos keeps Select and the ticks, so it can be tried again (1.8yc)", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { admin, eventId } = await rowsEvent(page, "failtick", 3);
+  try {
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await page.getByRole("button", { name: /^p0\.jpg/ }).click();
+    await page.getByRole("button", { name: /^p1\.jpg/ }).click();
+    await page.route(`**/events/${eventId}*`, (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+    await bar(page).getByRole("button", { name: "Download 2 ticked photos" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Couldn’t start that download" })).toBeVisible();
+    await page.waitForTimeout(3500); // longer than the tick would have stayed
+    await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^p0\.jpg/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(bar(page).getByRole("button", { name: "Download 2 ticked photos" })).toBeEnabled(); // can try again
+  } finally {
+    await cleanup(admin, eventId);
+  }
+});
+
 test("when the status check keeps failing the button is given back with a message, and a press reuses the job", async ({ page }) => {
   test.setTimeout(120_000);
   const { admin, eventId, jobs, park } = await rowsEvent(page, "poll", 2);
@@ -394,19 +413,24 @@ test("Everyone with a new photo after a zip builds a new one; one photo is a pla
   }
 });
 
-test("the download button stays in view when the page is scrolled (laptop and narrow window); signed out goes to sign-in", async ({ page }) => {
+test("the download button scrolls away with the header (laptop and narrow window), in the same place; signed out goes to sign-in", async ({ page }) => {
+  // Owner bug, 1 Jan: the stuck bar carried its page-coloured box over the photos. The bar no longer sticks.
   test.setTimeout(120_000);
   const { admin, eventId, jobs } = await rowsEvent(page, "sticky", 40);
   try {
     await page.setViewportSize({ width: 1280, height: 800 });
-    for (const [w, top] of [[1280, 0], [800, 56]]) {
+    for (const w of [1280, 800]) {
       await page.setViewportSize({ width: w, height: 700 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const download = bar(page).getByRole("button", { name: "Download 40 photos" });
+      await expect.poll(() => bar(page).evaluate((el) => getComputedStyle(el.parentElement!).position)).toBe("relative"); // hydrated: a computer
+      const rest = (await download.boundingBox())!;
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeGreaterThan(300);
-      await expect.poll(() => bar(page).evaluate((el) => getComputedStyle(el.parentElement!).position)).toBe("sticky"); // hydrated: a computer
-      const box = (await bar(page).getByRole("button", { name: "Download 40 photos" }).boundingBox())!;
-      expect(box.y).toBeGreaterThanOrEqual(top);
-      expect(box.y + box.height).toBeLessThanOrEqual(700);
+      const y = await page.evaluate(() => Math.round(window.scrollY));
+      const scrolled = (await download.boundingBox())!;
+      expect(Math.abs(scrolled.y - (rest.y - y))).toBeLessThanOrEqual(1); // moved with the page, not held on screen
+      expect(scrolled.y + scrolled.height).toBeLessThan(0);
       await page.evaluate(() => window.scrollTo(0, 0));
     }
     // Session gone while the page is open: the press goes to sign-in (and back here), no job.
@@ -529,6 +553,10 @@ test("Select 2 of 3 photos: the zip holds exactly those 2; Cancel and Escape cle
     expect(await sels()).toHaveLength(1);
     await expect(bar(page).getByRole("button", { name: "Download 2 ticked photos" })).toHaveAttribute("data-state", "done");
     await Promise.all([page.waitForEvent("download"), bar(page).getByRole("button", { name: "Download 2 ticked photos" }).click()]);
+    // 1.8yc (owner, 1 Jan): after the tick's 3 s the ticks clear and Select ends; the button shows the whole event again.
+    await expect(page.getByRole("button", { name: "Select", exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(bar(page).getByRole("button", { name: "Download 3 photos" })).toContainText("Download (3)");
+    await expect(page.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0); // Select has ended
     // Another member can't fetch this person's selection zip, even with the job id.
     const other = await browser.newContext();
     const otherPage = await other.newPage();
