@@ -48,7 +48,7 @@ Each press made you wait, and then come back and press again. The owner chose th
 - the Select bar's own download button. Amended (31 Dec, from the mock-up): on a computer the whole bottom Select bar goes; the top button follows the ticks (with nothing ticked, a disabled "Tick photos to download") and Cancel replaces Select above the grid. Select mode stays on after a download of ticked photos, so the button (with its ✓) can be pressed again (an exception to App rule 5). Phones keep their bottom bar;
 - the `?selection=` address state.
 
-**Always in view:** on a computer the action bar sticks to the top of the page while scrolling, so the button is there after ticking photos far down. Phones keep their bottom bar and Save to phone (decision D).
+**Always in view:** on a computer the action bar sticks to the top of the page while scrolling, so the button is there after ticking photos far down. Amended (1 Jan, owner): the bar no longer sticks. Stuck, it carried its page-coloured box over the photos. The owner picked "don't stick" over a full-width strip and over floating buttons, with the buttons staying where they are (1.8yf). Phones keep their bottom bar and Save to phone (decision D).
 
 **Phones:** unchanged (ADR-0023, as amended by 1.8w).
 

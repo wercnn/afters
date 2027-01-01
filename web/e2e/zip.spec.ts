@@ -394,19 +394,24 @@ test("Everyone with a new photo after a zip builds a new one; one photo is a pla
   }
 });
 
-test("the download button stays in view when the page is scrolled (laptop and narrow window); signed out goes to sign-in", async ({ page }) => {
+test("the download button scrolls away with the header (laptop and narrow window), in the same place; signed out goes to sign-in", async ({ page }) => {
+  // Owner bug, 1 Jan: the stuck bar carried its page-coloured box over the photos. The bar no longer sticks.
   test.setTimeout(120_000);
   const { admin, eventId, jobs } = await rowsEvent(page, "sticky", 40);
   try {
     await page.setViewportSize({ width: 1280, height: 800 });
-    for (const [w, top] of [[1280, 0], [800, 56]]) {
+    for (const w of [1280, 800]) {
       await page.setViewportSize({ width: w, height: 700 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const download = bar(page).getByRole("button", { name: "Download 40 photos" });
+      await expect.poll(() => bar(page).evaluate((el) => getComputedStyle(el.parentElement!).position)).toBe("relative"); // hydrated: a computer
+      const rest = (await download.boundingBox())!;
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeGreaterThan(300);
-      await expect.poll(() => bar(page).evaluate((el) => getComputedStyle(el.parentElement!).position)).toBe("sticky"); // hydrated: a computer
-      const box = (await bar(page).getByRole("button", { name: "Download 40 photos" }).boundingBox())!;
-      expect(box.y).toBeGreaterThanOrEqual(top);
-      expect(box.y + box.height).toBeLessThanOrEqual(700);
+      const y = await page.evaluate(() => Math.round(window.scrollY));
+      const scrolled = (await download.boundingBox())!;
+      expect(Math.abs(scrolled.y - (rest.y - y))).toBeLessThanOrEqual(1); // moved with the page, not held on screen
+      expect(scrolled.y + scrolled.height).toBeLessThan(0);
       await page.evaluate(() => window.scrollTo(0, 0));
     }
     // Session gone while the page is open: the press goes to sign-in (and back here), no job.
