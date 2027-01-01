@@ -86,10 +86,17 @@ test("event: only the group's owner can edit; Save updates the page, the menu an
     await f.name.fill("   "); await f.save.click();
     await expect(f.alert).toContainText("1 to 80 characters");
     await expect(f.name).toHaveValue("   ");
+    await expect(page.getByText(/\d+\/80/)).toBeHidden(); // the count is hidden far from the limit
     // 81 characters: the count turns red and Save is off; 80 emoji are fine (counted as characters). A forced submit is refused by the server.
+    await f.name.fill("x".repeat(69)); await expect(page.getByText("69/80")).toBeHidden();
+    await f.name.fill("x".repeat(70)); await expect(page.getByText("70/80")).toBeVisible(); // shown from limit - 10
+    await f.name.fill(`  ${"x".repeat(69)}  `); await expect(page.getByText(/\d+\/80/)).toBeHidden(); // spaces are not counted, as on the server
     await f.name.fill(""); await f.name.pressSequentially("x".repeat(81));
     await expect(page.getByText("81/80")).toBeVisible();
     await expect(f.save).toBeDisabled();
+    await f.name.fill(`${"x".repeat(80)}   `); // 80 plus trailing spaces: the trimmed count is 80, so Save is on
+    await expect(f.save).toBeEnabled();
+    await f.name.fill("x".repeat(81));
     await f.save.evaluate((b: HTMLButtonElement) => { b.disabled = false; b.removeAttribute("aria-disabled"); b.click(); });
     await expect(f.alert).toContainText("1 to 80 characters");
     await f.name.fill("🎉".repeat(80));
@@ -111,8 +118,9 @@ test("event: only the group's owner can edit; Save updates the page, the menu an
     await expect(page.getByTestId("sidebar").getByRole("link", { name: new RegExp(`${WEIRD} ${STAMP}`) })).toContainText("5 Nov");
     await expect(page).toHaveTitle(new RegExp(`^${WEIRD} ${STAMP} · `));
     expect(posts).toHaveLength(1);
-    await expect(edit).toBeFocused();
     await expect(page.getByText("✓ Saved")).toBeHidden({ timeout: 6000 }); // about 3 s
+    await expect(edit).toBeVisible(); // Edit is back where it was
+    await expect(edit).toBeFocused(); // and takes focus once "✓ Saved" is gone
     await page.reload();
     await expect(f.h1).toHaveText(`${WEIRD} ${STAMP}`);
     // Demoted while the form is open: RLS refuses (no row changes); the form stays open with the typed value, no redirect.
@@ -155,3 +163,53 @@ test("phone (390 px): the event form fits, with no sideways scroll", async ({ br
     await admin.from("groups").delete().eq("id", w.id);
   }
 });
+
+// The name and the date are reachable by their labels (hidden from sight, not from screen readers), and the limit is read out.
+test("event form: labels are linked, the limit is described, the name field has the title's font", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const w = await world("labels");
+  const owner = await open(browser, "olive", `/events/${w.eventId}`, { viewport: { width: 1280, height: 800 } });
+  const page = owner.page; const f = form(page);
+  try {
+    const h1 = await f.h1.evaluate((el) => { const c = getComputedStyle(el); return [c.fontFamily, c.fontSize, c.fontWeight, c.lineHeight]; });
+    await page.getByRole("button", { name: EVENT_EDIT }).click();
+    await expect(f.name).toBeVisible(); await expect(f.date).toBeVisible();
+    await expect(page.getByText("Event name", { exact: true })).not.toBeInViewport(); // the visible labels are gone (sr-only)
+    expect(await f.name.evaluate((el) => { const c = getComputedStyle(el); return [c.fontFamily, c.fontSize, c.fontWeight, c.lineHeight]; })).toEqual(h1);
+    await expect(f.name).toHaveAccessibleDescription("Up to 80 characters");
+  } finally {
+    await owner.context.close();
+    await admin.from("groups").delete().eq("id", w.id);
+  }
+});
+
+// Saving and opening the form leave the page where it is (chips row y), at a phone's and a computer's width.
+for (const [label, options] of [["390 px", IPHONE], ["1280 px", { viewport: { width: 1280, height: 800 } }]] as const) {
+  test(`event form: the chips row does not move when opening or saving (${label})`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const w = await world(`move${label.slice(0, 3)}`);
+    const owner = await open(browser, "olive", `/events/${w.eventId}`, options);
+    const page = owner.page; const f = form(page);
+    const chipsY = async () => (await page.getByRole("group", { name: "Photos by" }).boundingBox())!.y;
+    const edit = page.getByRole("button", { name: EVENT_EDIT });
+    try {
+      const before = await chipsY();
+      await edit.click(); await expect(f.name).toBeVisible();
+      expect(Math.abs((await chipsY()) - before)).toBeLessThanOrEqual(6); // a few px: the date row's buttons are 48 px, not 44
+      await f.name.fill(`${w.title} x`);
+      await f.save.click();
+      const saved = page.getByText("✓ Saved");
+      await expect(saved).toBeVisible();
+      expect(Math.abs((await chipsY()) - before)).toBeLessThanOrEqual(1); // saved in Edit's place: nothing moves
+      const editBox = await edit.boundingBox(); const savedBox = await saved.boundingBox();
+      expect(Math.abs(savedBox!.x - editBox!.x)).toBeLessThanOrEqual(2);
+      expect(Math.abs(savedBox!.y + savedBox!.height / 2 - (editBox!.y + editBox!.height / 2))).toBeLessThanOrEqual(2);
+      expect(await noSideScroll(page)).toBe(true);
+      await expect(saved).toBeHidden({ timeout: 6000 });
+      expect(Math.abs((await chipsY()) - before)).toBeLessThanOrEqual(1);
+    } finally {
+      await owner.context.close();
+      await admin.from("groups").delete().eq("id", w.id);
+    }
+  });
+}

@@ -9,6 +9,7 @@ const KINDS = {
   error: { role: "alert", look: "text-red-text" },
   done: { role: "status", look: "border-l-4 border-ink bg-table-2 px-3 py-2 font-semibold" },
   note: { role: "status", look: "text-ink-2" },
+  saved: { role: "status", look: "font-semibold" }, // "✓ Saved" after an edit, in the place the Edit link was
   hidden: { role: "status", look: "sr-only" }, // read out, not shown
   block: { role: "alert", look: "" }, // a whole "couldn't load" block (heading and text); keeps its own colours
 } as const;

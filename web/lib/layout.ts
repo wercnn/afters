@@ -47,5 +47,8 @@ export const MEMBERS_HEADING = "text-[28px] leading-tight font-bold";
 export const MEMBER_ROW = "flex items-center gap-3 border-b border-rule py-2";
 export const MEMBER_BADGE = "flex size-9 shrink-0 items-center justify-center";
 export const FIELD = "h-12 w-full border-2 border-ink bg-white px-3 text-[19px] font-medium";
+export const FIELD_INLINE = "h-12 min-w-0 border-2 border-ink bg-white px-3 text-[19px] font-medium"; // a field on a row with buttons
+// The event title's size, shared by the h1 and the edit field so opening the form changes nothing (40 px for a long title on a phone, 72 px on a computer).
+export const eventTitleSize = (title: string) => `${EVENT_TITLE} ${title.length > 24 ? "text-[40px]" : "text-[54px]"}`;
 export const HOME_MAIN = "mx-auto flex w-full max-w-md flex-1 flex-col gap-4 pb-6";
 export const HOME_TITLE = "text-[40px] leading-[1.05] font-bold";
