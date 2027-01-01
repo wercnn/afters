@@ -29,7 +29,7 @@ Each press made you wait, and then come back and press again. The owner chose th
   1. The press calls one server action, `requestDownload(eventId, scope)`, where scope is "all" or a list of photo ids.
   2. It returns either a ready URL, which the browser goes to straight away, or a job id.
   3. With a job id the button reads "Preparing 46 photos…". The page polls `downloadStatus(eventId, jobId)` every 2 s while it is open.
-  4. When the zip is done, the browser goes to the zip URL by itself. The button then reads "Ready · Download 46 photos", so if the browser blocked the automatic start, one more press gets the file.
+  4. When the zip is done, the browser goes to the zip URL by itself. The button keeps its label ("Download 46 photos") and swaps its download arrow for a ✓; if the browser blocked the automatic start, one more press gets the same file. Amended (1 Jan, owner): no "Ready" wording, the ✓ shows it; both buttons keep one fixed width on a computer, so the "Photos by" row never moves, and the buttons sit on that row, bottom edges lined up.
 
 **Reuse, never stale, never a deleted photo:**
 - "All" reuses the event's latest `build_zip` if it is done, stored, and includes every ready photo. Otherwise it enqueues a new one (or joins one already in flight) without asking.
@@ -45,7 +45,7 @@ Each press made you wait, and then come back and press again. The owner chose th
 
 **Removed:**
 - "Make a new zip", "Save N photos (zip)", "Made HH:MM" and "Choose again";
-- the Select bar's own download button. Amended (31 Dec, from the mock-up): on a computer the whole bottom Select bar goes; the top button follows the ticks (with nothing ticked, a disabled "Tick photos to download them") and Cancel replaces Select above the grid. Select mode stays on after a download of ticked photos, so "Ready · Download N photos" can be pressed again (an exception to App rule 5). Phones keep their bottom bar;
+- the Select bar's own download button. Amended (31 Dec, from the mock-up): on a computer the whole bottom Select bar goes; the top button follows the ticks (with nothing ticked, a disabled "Tick photos to download") and Cancel replaces Select above the grid. Select mode stays on after a download of ticked photos, so the button (with its ✓) can be pressed again (an exception to App rule 5). Phones keep their bottom bar;
 - the `?selection=` address state.
 
 **Always in view:** on a computer the action bar sticks to the top of the page while scrolling, so the button is there after ticking photos far down. Phones keep their bottom bar and Save to phone (decision D).
@@ -60,4 +60,4 @@ Each press made you wait, and then come back and press again. The owner chose th
 ## Consequences
 - A zip may still take minutes for large events, and the wait is the same as before. The difference is that people don't have to come back and press again while the page stays open.
 - Every press of a person or Select download for an unchanged set reuses the same zip for 24 h, so the worker's load goes down.
-- Some browsers may block a download started without a press. The "Ready" label covers that with one more press.
+- Some browsers may block a download started without a press. The ✓ button covers that with one more press.
