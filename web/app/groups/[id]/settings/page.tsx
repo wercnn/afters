@@ -52,7 +52,7 @@ async function Settings({ params }: { params: Promise<{ id: string }> }) {
       {group.invite_code && (
         <section aria-labelledby="invite-heading" className="flex flex-col gap-2">
           <h2 id="invite-heading" className={MEMBERS_HEADING}>Invite</h2>
-          <CopyInviteLink code={group.invite_code} />
+          <CopyInviteLink code={group.invite_code} groupId={id} canReset={isOwner} />
         </section>
       )}
     </main>
