@@ -36,3 +36,6 @@ All face data is kept during the friends phase. Unclaimed faces must be deleted 
 
 ## Related decisions
 ADR-0003, ADR-0007, ADR-0009, ADR-0013, ADR-0018
+
+## Leaving and removing (1.8yhb)
+On the Group settings page the owner can remove any other member, and every member except the owner can leave. Both are server actions that delete one `group_members` row as the signed-in user, so RLS decides (ADR-0025, `docs/data-model.md`); 0 rows deleted is shown as an error. The owner can't leave, so a group always has an owner. Photos stay in the group in both cases, and the person can come back only with an invite link. Once the row is gone, RLS hides the group, its events and photos from them, so the group, settings and event pages show the "This page isn’t here" not-found page. Their face data is untouched here: it follows `profiles.face_matching_consent` and account deletion, not membership.
