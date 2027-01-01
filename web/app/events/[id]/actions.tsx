@@ -64,8 +64,8 @@ export function EventActions({ readyIds, eventId, albums, userId, uploaderIds, p
         <span className="lg:hidden"><PlusIcon /></span><span className="contents max-lg:hidden"><UploadIcon />Upload photos</span>
       </Button>
       {/* Phone or computer is the device's call, not the width's (1.8w): a computer gets the zip at any width. */}
-      <ByDevice phone={<SaveToPhone key={filterId ?? "all"} eventId={eventId} photos={toSave} whose={whose} />}
-        computer={<DownloadButton key={shown.key} eventId={eventId} ids={shown.ids} all={shown.all} whose={shown.whose} selecting={shown.key === "none"} />} />
+      <ByDevice phone={<SaveToPhone key={filterId ?? "all"} photos={toSave} whose={whose} />}
+        computer={<DownloadButton key={shown.key} eventId={eventId} ids={shown.ids} all={shown.all} whose={shown.whose} selecting={shown.key === "none"} ticked={ticked.length > 0} />} />
     </div>
     </div>
   );

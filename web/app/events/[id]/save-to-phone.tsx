@@ -4,20 +4,17 @@
 // signed link), in batches of about 150 MB (lib/save-batches.ts). One tap fetches the batch and opens the share sheet
 // (owner, 27 Dec). A browser opens the sheet only shortly after a tap, so if the fetch took too long it refuses and the
 // button asks for one more tap; each further batch is one tap. Nothing is fetched before a tap. Where the share sheet can't take the files (some Android browsers, or HEIC there), they
-// download one by one instead. Saved photos are remembered on this phone: when everything is saved the button says so
-// where it happened; if some are saved (a refresh halfway, or new uploads later), it offers only the others.
+// download one by one instead. Nothing is remembered as saved (owner, 1 Jan): pressing always saves what is shown or ticked.
 // The device decides the method (1.8w, lib/device.ts): Android downloads straight away. A download is never called
 // "Saved" (owner, 27 Dec), and if an iPhone fell back to downloading it says the photos went to Files, not Photos.
-// Downloads aren't remembered as saved.
 // 1.8yc (owner, 1 Jan, ADR-0024 amendment): the bar's button follows the computer's standard. `Save (20)` on an iPhone,
 // `Download (20)` on Android (the count is what will be saved; a batch that needs another tap reads `Save (31–60)`),
 // flex-1 so its size never changes. The words stay while it works; a fill grows behind them (exact: photos got of the
-// batch), then completes and fades and the icon is a tick for 3 s. Problems are a line on the Select row (save-note.tsx),
-// never in the button. With everything already saved, pressing asks first ("Save them again?"). The photo viewer
-// (it passes `label`) keeps its own wording inside its button.
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+// batch), then completes and fades and the icon is a tick for 3 s; then, after ticked photos, the ticks clear and Select
+// ends (`onDone`), same as on a computer. Problems are a line on the Select row (save-note.tsx), never in the button, and
+// leave the ticks so the person can retry. The photo viewer (it passes `label`) keeps its own wording inside its button.
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/button";
-import { KeepItButton, useConfirm } from "@/components/confirm";
 import { batchRange, saveBatches } from "@/lib/save-batches";
 import { useSaveMethod } from "./by-device";
 import { clearSaveNote, publishSaveNote } from "./save-note";
@@ -49,19 +46,6 @@ export function SelectZero() {
 const plural = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
 const EXT: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/heic": "heic", "image/heif": "heif", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif", "image/tiff": "tiff" };
 
-// What this phone has saved, per event: photo ids in localStorage. A convenience only (cleared site data just shows
-// the Save button again), so every read and write is guarded.
-const key = (eventId: string) => `saved-photos:${eventId}`;
-function readSaved(eventId: string): Set<string> {
-  try { return new Set(JSON.parse(localStorage.getItem(key(eventId)) ?? "[]") as string[]); } catch { return new Set(); }
-}
-function addSaved(eventId: string, ids: string[]) {
-  try { const s = readSaved(eventId); ids.forEach((id) => s.add(id)); localStorage.setItem(key(eventId), JSON.stringify([...s])); } catch { /* not kept */ }
-  // The bar's button and the Select bar's are separate instances: tell the others to read again.
-  window.dispatchEvent(new Event("saved-photos"));
-}
-
-const noop = () => () => {};
 function canShareFiles(): boolean {
   try {
     return typeof navigator.share === "function" && typeof navigator.canShare === "function"
@@ -86,8 +70,8 @@ type Phase = { k: "idle" } | { k: "preparing"; i: number; got: number; of: numbe
 
 // The parent remounts this per scope (key: everyone, a person, or Select), so a run in progress is never mixed with
 // another album; within a scope new photos (the 3 s refresh) don't interrupt it.
-export function SaveToPhone({ eventId, photos, whose = "", label, downloadLabel, className = "", selection = false, onDone }: {
-  eventId: string; photos: SavePhoto[];
+export function SaveToPhone({ photos, whose = "", label, downloadLabel, className = "", selection = false, onDone }: {
+  photos: SavePhoto[];
   // whose: "" (everyone), "your " or "Mia’s " (a person's filter); only for the accessible name.
   whose?: string;
   // label, downloadLabel: the photo viewer's own wording inside its button ("Save to phone" / "Download photo"); without them
@@ -97,22 +81,9 @@ export function SaveToPhone({ eventId, photos, whose = "", label, downloadLabel,
   selection?: boolean; onDone?: () => void;
 }) {
   const viewer = label !== undefined;
-  const hydrated = useSyncExternalStore(noop, () => true, () => false);
   const downloadOnly = useSaveMethod() === "download";
   // How the last run ended up: through the share sheet, or as plain downloads (Android, or a fallback).
   const [via, setVia] = useState<"share" | "download">("share");
-  const [savedTick, setSavedTick] = useState(0);
-  // What this phone has saved (read in render; savedTick re-reads after a save). Empty on the server and while hydrating.
-  const saved = useMemo(() => (hydrated ? readSaved(eventId) : new Set<string>()),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [hydrated, eventId, savedTick]);
-  useEffect(() => {
-    const again = () => setSavedTick((t) => t + 1);
-    window.addEventListener("saved-photos", again);
-    return () => window.removeEventListener("saved-photos", again);
-  }, []);
-  const unsaved = selection ? photos : photos.filter((p) => !saved.has(p.id));
-  const allSaved = !selection && hydrated && photos.length > 0 && unsaved.length === 0;
   const [run, setRun] = useState<SavePhoto[][]>([]); // the batches being saved now
   const [phase, setPhase] = useState<Phase>({ k: "idle" });
   const [note, setNote] = useState("");
@@ -122,21 +93,20 @@ export function SaveToPhone({ eventId, photos, whose = "", label, downloadLabel,
   const abort = useRef<AbortController | null>(null);
   const alive = useRef(true);
   const share = useRef<boolean | null>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
   const fillRef = useRef<HTMLSpanElement>(null);
-  const again = useConfirm({ returnFocus: () => buttonRef.current });
   useEffect(() => { alive.current = true; return () => { alive.current = false; abort.current?.abort(); files.current = []; if (!viewer) clearSaveNote(true); }; }, [viewer]);
   const total = run.flat().length;
-  const markSaved = (ids: string[]) => addSaved(eventId, ids); // the event re-reads it in every instance, this one too
-  const finish = () => { setPhase({ k: "done" }); setNote(""); setRun([]); setTicked(true); onDone?.(); };
+  const finish = () => { setPhase({ k: "done" }); setNote(""); setRun([]); setTicked(true); };
   // A problem: a line on the Select row for the bar's button; in the viewer it is only read out (the viewer's own button text says it).
   const problem = (text: string, kind: "error" | "note" = "note", lingerMs = 0) => {
     if (viewer) setNote(text); else { setNote(""); publishSaveNote({ text, kind }, lingerMs); }
   };
-  // The tick goes back to the icon after a few seconds.
+  // The tick goes back to the icon after 3 s, and then Select ends (the ticks clear) after a finished save of ticked photos.
+  const doneRef = useRef(onDone);
+  useEffect(() => { doneRef.current = onDone; });
   useEffect(() => {
     if (!ticked) return;
-    const t = setTimeout(() => setTicked(false), TICK_MS);
+    const t = setTimeout(() => { setTicked(false); doneRef.current?.(); }, TICK_MS);
     return () => clearTimeout(t);
   }, [ticked]);
   // The fill: exact while photos arrive (got of the batch), complete and fading when done, empty otherwise. It never shrinks within a batch.
@@ -205,7 +175,6 @@ export function SaveToPhone({ eventId, photos, whose = "", label, downloadLabel,
       return void downloadFrom(batches, i);
     }
     files.current = [];
-    markSaved(batches[i].map((p) => p.id));
     if (i + 1 < batches.length) {
       const [a, b] = batchRange(batches, i + 1);
       if (await prepare(batches, i + 1)) { setPhase({ k: "ready", i: i + 1 }); setNote(`${a - 1} saved. Next: ${a === b ? a : `${a}–${b}`}.`); }
@@ -244,7 +213,7 @@ export function SaveToPhone({ eventId, photos, whose = "", label, downloadLabel,
     if (phase.k === "preparing") return;
     if (phase.k === "ready") return void openSheet(run, phase.i);
     // A new run (or a retry after a failed fetch): fetch, then open the share sheet in the same tap.
-    const batches = phase.k === "failed" ? run : saveBatches(allSaved ? photos : unsaved);
+    const batches = phase.k === "failed" ? run : saveBatches(photos);
     const i = phase.k === "failed" ? phase.i : 0;
     setRun(batches);
     setVia("share");
@@ -252,18 +221,10 @@ export function SaveToPhone({ eventId, photos, whose = "", label, downloadLabel,
     if (!share.current) return void downloadFrom(batches, i);
     if (await prepare(batches, i)) await openSheet(batches, i);
   }
-  // Saving what is all saved already asks first (the bar's button only).
   function tap() {
     if (phase.k === "preparing") return;
-    if (!viewer && allSaved && (phase.k === "idle" || phase.k === "done")) { again.ask(); return; }
     void start();
   }
-  useEffect(() => {
-    if (!again.armed) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") again.cancel(); };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [again.armed, again.cancel]);
 
   if (photos.length === 0) return <p className={`basis-full text-center text-sm text-ink-2 ${className}`}>Nothing to {downloadOnly ? "download" : "save"} yet</p>;
   const busy = phase.k === "preparing";
@@ -292,33 +253,23 @@ export function SaveToPhone({ eventId, photos, whose = "", label, downloadLabel,
     );
   }
 
-  // The bar's button. The count is what pressing it saves: everything shown, the ticked photos, or the ones not saved yet;
+  // The bar's button. The count is what pressing it saves: everything shown or the ticked photos;
   // a batch that needs its own tap reads as a range. Once a run has started the words stay as they were.
   const verb = downloadOnly ? "Download" : "Save";
   const atBatch = run.length > 1 && working && (phase.i > 0 || phase.k === "ready");
   const [a, b] = run.length > 0 && working ? batchRange(run, phase.i) : [1, photos.length];
   const count = busy && via === "download" ? phase.of : atBatch ? (a === b ? `${a}` : `${a}–${b}`)
-    : run.length > 0 && working ? total : allSaved ? photos.length : unsaved.length;
+    : run.length > 0 && working ? total : photos.length;
   const n = typeof count === "number" ? count : b - a + 1;
   const where = downloadOnly ? "" : " to your phone";
   const name = selection ? `${verb} ${n} ticked ${n === 1 ? "photo" : "photos"}${where}`
     : atBatch ? `${verb} ${a === b ? `photo ${a}` : `photos ${a}–${b}`}${where}`
-    : run.length === 0 && allSaved ? `${verb} all ${whose}${plural(n)}${whose ? "" : where} again`
-    : run.length === 0 && unsaved.length < photos.length ? `${verb} ${whose ? `${whose}${plural(n)} not yet saved` : `the ${plural(n)} not yet saved${where}`}`
     : `${verb} ${whose}${plural(n)}${whose ? "" : where}`;
   return (
     <>
       {/* Read out, not shown: the button's own words never change, so the bar never changes size (owner, 27 Dec). */}
       <p role="status" className="sr-only">{note}</p>
-      {again.armed && allSaved && (
-        // Above the bar, out of its layout, so nothing in the bar moves.
-        <div role="group" aria-label="Save again?" className="absolute inset-x-0 bottom-full z-[1] flex flex-wrap items-center gap-2 border-t border-rule bg-table px-[14px] py-3">
-          <p className="basis-full text-base">All {photos.length} are already in your Photos. Save them again?</p>
-          <Button kind="main" autoFocus onClick={() => { again.reset(); void start(); }}>Save again</Button>
-          <KeepItButton kind="secondary" onClick={again.cancel} />
-        </div>
-      )}
-      <Button ref={buttonRef} kind="secondary" onClick={tap} aria-disabled={busy || undefined} aria-busy={busy || undefined} aria-label={name}
+      <Button kind="secondary" onClick={tap} aria-disabled={busy || undefined} aria-busy={busy || undefined} aria-label={name}
         data-state={ticked ? "done" : undefined}
         className={`relative min-w-0 flex-1 overflow-hidden whitespace-nowrap max-lg:px-3 ${busy ? "!opacity-100" : ""} ${className}`}>
         <span ref={fillRef} data-testid="save-fill" aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 w-0 bg-ink/15" />

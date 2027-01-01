@@ -13,7 +13,7 @@ import { SELECTION_MAX, toggleId } from "@/lib/selection";
 import { useFilter } from "./use-filter";
 import { SaveToPhone, SelectZero } from "./save-to-phone";
 import { SaveNote } from "./save-note";
-import { publishTicks } from "./ticks";
+import { onEndSelecting, publishTicks } from "./ticks";
 import { ByDevice, useSaveMethod } from "./by-device";
 export { SubmitButton };
 
@@ -64,7 +64,7 @@ export function Grid({ uploaderIds, names, ...props }: GridProps & { uploaderIds
   return <FilteredGrid key={filterId ?? "all"} {...props} filterId={filterId} filterName={filterId ? names[filterId] : undefined} />;
 }
 
-function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventTitle, retry, currentUserId, isOwner, deletePhoto }: GridProps & {
+function FilteredGrid({ photos, filterId, filterName, groupName, eventTitle, retry, currentUserId, isOwner, deletePhoto }: GridProps & {
   filterId: string | null; filterName?: string;
 }) {
   const router = useRouter();
@@ -113,6 +113,8 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
   const chosenKey = chosen.join();
   useEffect(() => { publishTicks(selecting, chosenKey ? chosenKey.split(",") : []); }, [selecting, chosenKey]);
   useEffect(() => () => publishTicks(false, []), []);
+  // The computer's download button ends Select 3 s after a finished download of ticked photos.
+  useEffect(() => onEndSelecting(() => { setSelecting(false); setPicked([]); }), []);
 
   useEffect(() => {
     const t = setTimeout(() => setNow(Date.now()), 0);
@@ -214,7 +216,7 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
             <ByDevice phone={
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 {chosen.length > 0 ? (
-                  <SaveToPhone key={`selection:${chosen.join(",")}`} selection onDone={stopSelecting} eventId={eventId}
+                  <SaveToPhone key={`selection:${chosen.join(",")}`} selection onDone={stopSelecting}
                     photos={viewable.filter((p) => chosen.includes(p.id)).map((p) => ({ id: p.id, name: p.name, bytes: p.bytes ?? null, mime: p.mime ?? null }))} />
                 ) : (
                   <SelectZero />
@@ -228,7 +230,7 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
       {/* The fixed bar would cover the last row of photos. */}
       {selecting && !computer && <div aria-hidden="true" className="h-28" />}
       {open && (
-        <Viewer eventId={eventId} photos={viewable} index={openIndex} eventTitle={eventTitle} currentUserId={currentUserId} isOwner={isOwner} deletePhoto={deletePhoto}
+        <Viewer photos={viewable} index={openIndex} eventTitle={eventTitle} currentUserId={currentUserId} isOwner={isOwner} deletePhoto={deletePhoto}
           opener={openerRef} onMove={(i) => setOpenId(viewable[i].id)} onClose={() => setOpenId(null)} />
       )}
     </section>

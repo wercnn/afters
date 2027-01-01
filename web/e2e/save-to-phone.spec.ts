@@ -1,8 +1,8 @@
 // 1.6lb Save to phone (owner picks 27 Dec) on the 1.8yc button standard (ADR-0024 amendment): on a phone the one-row bar
 // has "+" and `Save (N)` (`Download (N)` on Android); the originals go to the share sheet in batches of about 150 MB,
 // one tap per batch (`Save (31–60)`); where the share sheet can't take files they download instead. The words never
-// change while it works: a fill grows behind them, then a tick for 3 s. Problems are a line on the Select row. What is
-// saved is remembered on this phone. Computers keep the zip.
+// change while it works: a fill grows behind them, then a tick for 3 s, then the ticks clear and Select ends (on a problem
+// they stay). Nothing is remembered as saved. Problems are a line on the Select row. Computers keep the zip.
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { createClient } from "@supabase/supabase-js";
 import sharp from "sharp";
@@ -74,9 +74,6 @@ async function expectDownloadNotSaved(bar: Locator) {
   await expect(selectRowNote(bar.page(), "They went to Files, not Photos. This browser can’t save to Photos.")).toBeVisible();
   await expect(bar.getByRole("button", { name: "Save 2 photos to your phone" })).toHaveText("Save (2)");
   await expect(bar.getByText(/Saved/)).toHaveCount(0);
-  // Not remembered as saved: after a reload the button offers all of them again.
-  await bar.page().reload();
-  await expect(bar.getByRole("button", { name: "Save 2 photos to your phone" })).toBeVisible();
 }
 
 test.describe("phone", () => {
@@ -96,10 +93,11 @@ test.describe("phone", () => {
 
     await expect(save).toHaveText("Save (3)");
     await save.click();
-    await expect(bar.getByRole("button", { name: "Save all 3 photos to your phone again" })).toHaveText("Save (3)");
+    await expect(save).toHaveAttribute("data-state", "done");
+    await expect(save).toHaveText("Save (3)");
     expect(await shares(page)).toEqual([{ n: 3, names: ["night-3.jpg", "night-2.jpg", "night-1.jpg"], types: ["image/jpeg", "image/jpeg", "image/jpeg"] }]);
-    await page.reload();
-    await expect(bar.getByRole("button", { name: "Save all 3 photos to your phone again" })).toHaveText("Save (3)");
+    await page.reload(); // nothing is remembered: the same button, the same count
+    await expect(bar.getByRole("button", { name: "Save 3 photos to your phone" })).toHaveText("Save (3)");
   });
 
   test("big photos go in batches: the first in the same tap, then one tap each", async ({ page }) => {
@@ -114,7 +112,7 @@ test.describe("phone", () => {
       await expect(bar.getByRole("status")).toHaveText(`${k - 1} saved. Next: ${k}.`);
       await b.click();
     }
-    await expect(bar.getByRole("button", { name: "Save all 3 photos to your phone again" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Save 3 photos to your phone" })).toBeVisible();
     expect((await shares(page)).map((s) => s.n)).toEqual([1, 1, 1]);
   });
 
@@ -132,7 +130,7 @@ test.describe("phone", () => {
     await expect(again).toHaveText("Save (1)"); // the button is back to normal
     expect(await shares(page)).toEqual([]);
     await again.click();
-    await expect(bar.getByRole("button", { name: "Save all 1 photo to your phone again" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Save 1 photo to your phone" })).toBeVisible();
     expect((await shares(page)).map((s) => s.n)).toEqual([1]);
   });
 
@@ -209,22 +207,6 @@ test.describe("phone", () => {
     expect(await shares(page)).toEqual([]);
   });
 
-  test("halfway through, a reload offers only the photos not saved yet", async ({ page }) => {
-    await stubShare(page);
-    const { eventId } = await setup(page, 3, 100 * MB); // one photo per batch
-    await page.goto(`/events/${eventId}`);
-    const bar = page.getByTestId("event-actions");
-    await bar.getByRole("button", { name: "Save 3 photos to your phone" }).click();
-    await expect(bar.getByRole("button", { name: "Save photo 2 to your phone" })).toBeVisible();
-    await page.reload();
-    const rest = bar.getByRole("button", { name: "Save the 2 photos not yet saved to your phone" });
-    await expect(rest).toHaveText("Save (2)");
-    await rest.click();
-    await bar.getByRole("button", { name: "Save photo 2 to your phone" }).click();
-    await expect(bar.getByRole("button", { name: "Save all 3 photos to your phone again" })).toBeVisible();
-    expect((await shares(page)).flatMap((s) => s.names).sort()).toEqual(["night-1.jpg", "night-2.jpg"]);
-  });
-
   test("the bottom bar keeps its height from idle to saved", async ({ page }) => {
     await stubShare(page);
     const { eventId } = await setup(page, 2);
@@ -241,7 +223,7 @@ test.describe("phone", () => {
     await expect(start).toHaveText("Save (2)"); // the words never change while it works
     expect((await bar.boundingBox())!.height).toBe(h0);
     expect((await btn.boundingBox())!.width).toBe(w0);
-    await expect(bar.getByRole("button", { name: "Save all 2 photos to your phone again" })).toBeVisible();
+    await expect(start).toHaveAttribute("data-state", "done");
     expect((await bar.boundingBox())!.height).toBe(h0);
     expect((await btn.boundingBox())!.width).toBe(w0); // idle, working, done: the same size
   });
@@ -302,47 +284,20 @@ test.describe("phone, the button standard (1.8yc)", () => {
     await expect(save).not.toHaveAttribute("data-state", "done");
   });
 
-  test("after some are saved the button offers only the rest: Save (5)", async ({ page }) => {
-    await stubShare(page);
-    const { eventId } = await setup(page, 8);
-    await page.goto(`/events/${eventId}`);
-    await page.getByRole("button", { name: "Select", exact: true }).click();
-    for (const n of [1, 2, 3]) await page.getByRole("img", { name: new RegExp(`^night-${n}\\.jpg`) }).click();
-    await page.getByTestId("selection-bar").getByRole("button", { name: "Save 3 ticked photos to your phone" }).click();
-    const bar = page.getByTestId("event-actions");
-    const rest = bar.getByRole("button", { name: "Save the 5 photos not yet saved to your phone" });
-    await expect(rest).toHaveText("Save (5)");
-    await rest.click();
-    await expect(bar.getByRole("button", { name: "Save all 8 photos to your phone again" })).toHaveText("Save (8)");
-    expect((await shares(page)).map((x) => x.n)).toEqual([3, 5]);
-  });
-
-  test("saving what is saved asks first: Keep it cancels, Save again saves", async ({ page }) => {
+  test("nothing is remembered: after a save, the same count and no question; pressing again saves again", async ({ page }) => {
     await stubShare(page);
     const { eventId } = await setup(page, 2);
     await page.goto(`/events/${eventId}`);
     const bar = page.getByTestId("event-actions");
-    await bar.getByRole("button", { name: "Save 2 photos to your phone" }).click();
-    const save = bar.getByRole("button", { name: "Save all 2 photos to your phone again" });
+    const save = bar.getByRole("button", { name: "Save 2 photos to your phone" });
+    await save.click();
+    await expect.poll(async () => (await shares(page)).length).toBe(1);
     await expect(save).toHaveText("Save (2)");
-    const [box, h0] = [(await save.boundingBox())!, (await bar.boundingBox())!.height];
+    await expect(save).not.toHaveAttribute("data-state", "done", { timeout: 6000 }); // the tick has gone, everything back to normal
+    expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith("saved-photos")))).toEqual([]);
     await save.click();
-    const ask = page.getByRole("group", { name: "Save again?" });
-    await expect(ask).toHaveText(/All 2 are already in your Photos\. Save them again\?/);
-    expect(await save.boundingBox()).toEqual(box); // nothing in the bar moved
-    expect((await bar.boundingBox())!.height).toBe(h0);
-    await ask.getByRole("button", { name: "Keep it" }).click();
-    await expect(ask).toHaveCount(0);
-    await expect(save).toBeFocused();
-    expect((await shares(page)).length).toBe(1);
-    await save.click();
-    await page.keyboard.press("Escape"); // Escape is Keep it too
-    await expect(ask).toHaveCount(0);
-    await save.click();
-    await ask.getByRole("button", { name: "Save again" }).dblclick(); // a double tap is one save
+    await expect(page.getByRole("group", { name: "Save again?" })).toHaveCount(0);
     await expect.poll(async () => (await shares(page)).length).toBe(2);
-    await page.waitForTimeout(500);
-    expect((await shares(page)).length).toBe(2);
   });
 
   test("more than 30 photos: the next batch reads Save (31–35)", async ({ page }) => {
@@ -358,7 +313,7 @@ test.describe("phone, the button standard (1.8yc)", () => {
     await expect(next).toHaveText("Save (31–35)");
     expect((await next.boundingBox())!.width).toBe(w);
     await next.click();
-    await expect(bar.getByRole("button", { name: "Save all 35 photos to your phone again" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Save 35 photos to your phone" })).toBeVisible();
     expect((await shares(page)).map((x) => x.n)).toEqual([30, 5]);
   });
 
@@ -426,10 +381,16 @@ test.describe("phone, Select mode", () => {
     const [s1, c1] = [(await save.boundingBox())!, (await cancel.boundingBox())!];
     expect(Math.abs(s1.y - c1.y)).toBeLessThan(2); // one row
     await save.click();
-    await expect(sel).toBeHidden(); // Select mode ends
+    // Done: the tick shows for 3 s with the ticks still there; then the ticks clear, Select ends and the bar is back to normal.
+    await expect(save).toHaveAttribute("data-state", "done");
+    await expect(sel).toBeVisible();
+    await expect(sel).toBeHidden({ timeout: 8000 });
     expect((await shares(page)).map((x) => x.names.sort())).toEqual([["night-2.jpg", "night-3.jpg"]]);
     expect(fetched).toHaveLength(2);
     await expect(page.getByRole("button", { name: "Select", exact: true })).toBeVisible();
+    await expect(page.getByTestId("event-actions").getByRole("button", { name: "Save 3 photos to your phone" })).toHaveText("Save (3)"); // the full count again
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await expect(page.getByTestId("selection-bar").getByRole("button", { name: "Save 0 ticked photos" })).toBeDisabled(); // nothing is still ticked
   });
 
   test("a cancelled sheet keeps Select mode, the ticks, and Save and Cancel in one row", async ({ page }) => {
@@ -444,6 +405,8 @@ test.describe("phone, Select mode", () => {
     await expect(selectRowNote(page, "Not saved. Tap Save to open the share sheet again.")).toBeVisible();
     const again = sel.getByRole("button", { name: "Save 1 ticked photo to your phone" });
     await expect(again).toHaveText("Save (1)");
+    await page.waitForTimeout(3500); // longer than a tick: a problem keeps Select and the ticks, so it can be retried
+    await expect(sel).toBeVisible();
     await expect(page.getByRole("button", { name: /^night-2\.jpg/ })).toHaveAttribute("aria-pressed", "true");
     const [s1, c1] = [(await again.boundingBox())!, (await sel.getByRole("button", { name: "Cancel" }).boundingBox())!];
     expect(Math.abs(s1.y - c1.y)).toBeLessThan(2);
@@ -464,7 +427,7 @@ test.describe("phone, Select mode", () => {
     await page.getByRole("img", { name: /^night-2\.jpg/ }).click();
     await page.evaluate(() => { (window as unknown as { __shareMode: string }).__shareMode = "ok"; });
     await sel.getByRole("button", { name: "Save 2 ticked photos to your phone" }).click();
-    await expect(sel).toBeHidden();
+    await expect(sel).toBeHidden({ timeout: 8000 });
     await expect(selectRowNote(page, "Not saved.")).toHaveCount(0); // the old line is gone with it
     expect((await shares(page)).map((x) => x.names.sort())).toEqual([["night-2.jpg", "night-3.jpg"]]);
   });
@@ -569,7 +532,7 @@ test.describe("an iPad held sideways (its Safari reports a Mac)", () => {
     const bar = page.getByTestId("event-actions");
     await expect(bar.getByRole("button", { name: /zip|Preparing/ })).toBeHidden();
     await bar.getByRole("button", { name: "Save 2 photos to your phone" }).click();
-    await expect(bar.getByRole("button", { name: "Save all 2 photos to your phone again" })).toBeVisible({ timeout: 10_000 });
+    await expect(bar.getByRole("button", { name: "Save 2 photos to your phone" })).toHaveAttribute("data-state", "done", { timeout: 10_000 });
     expect((await shares(page)).map((x) => x.n)).toEqual([2]);
   });
 });

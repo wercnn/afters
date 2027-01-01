@@ -262,6 +262,25 @@ test("a failed zip says so and pressing again retries; Taking a while after 10 m
   }
 });
 
+test("a failed download of ticked photos keeps Select and the ticks, so it can be tried again (1.8yc)", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { admin, eventId } = await rowsEvent(page, "failtick", 3);
+  try {
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await page.getByRole("button", { name: /^p0\.jpg/ }).click();
+    await page.getByRole("button", { name: /^p1\.jpg/ }).click();
+    await page.route(`**/events/${eventId}*`, (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+    await bar(page).getByRole("button", { name: "Download 2 ticked photos" }).click();
+    await expect(page.getByRole("alert").filter({ hasText: "Couldn’t start that download" })).toBeVisible();
+    await page.waitForTimeout(3500); // longer than the tick would have stayed
+    await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^p0\.jpg/ })).toHaveAttribute("aria-pressed", "true");
+    await expect(bar(page).getByRole("button", { name: "Download 2 ticked photos" })).toBeEnabled(); // can try again
+  } finally {
+    await cleanup(admin, eventId);
+  }
+});
+
 test("when the status check keeps failing the button is given back with a message, and a press reuses the job", async ({ page }) => {
   test.setTimeout(120_000);
   const { admin, eventId, jobs, park } = await rowsEvent(page, "poll", 2);
@@ -529,6 +548,10 @@ test("Select 2 of 3 photos: the zip holds exactly those 2; Cancel and Escape cle
     expect(await sels()).toHaveLength(1);
     await expect(bar(page).getByRole("button", { name: "Download 2 ticked photos" })).toHaveAttribute("data-state", "done");
     await Promise.all([page.waitForEvent("download"), bar(page).getByRole("button", { name: "Download 2 ticked photos" }).click()]);
+    // 1.8yc (owner, 1 Jan): after the tick's 3 s the ticks clear and Select ends; the button shows the whole event again.
+    await expect(page.getByRole("button", { name: "Select", exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(bar(page).getByRole("button", { name: "Download 3 photos" })).toContainText("Download (3)");
+    await expect(page.getByRole("button", { name: "Cancel", exact: true })).toHaveCount(0); // Select has ended
     // Another member can't fetch this person's selection zip, even with the job id.
     const other = await browser.newContext();
     const otherPage = await other.newPage();
