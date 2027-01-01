@@ -36,7 +36,7 @@ async function expectSignedOut(page: Page, event: string) {
   await page.goBack();
   await expect(page).toHaveURL(/\/signin\?next=/);
   await expect(page.getByTestId("sidebar")).toHaveCount(0);
-  await expect(page.getByText("Signed in as")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Your account" })).toHaveCount(0);
   await page.goForward().catch(() => {});
   // The session is really gone: a private page sends you to sign in again ...
   await page.goto(event);
@@ -47,7 +47,7 @@ async function expectSignedOut(page: Page, event: string) {
   await page.reload();
   await expect(page).toHaveURL(/\/signin/);
   await expect(page.getByTestId("sidebar")).toHaveCount(0);
-  await expect(page.getByText("Signed in as")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Your account" })).toHaveCount(0);
 }
 
 // Count the POSTs to /api/signout, so a double click or tap can be shown to send one.
