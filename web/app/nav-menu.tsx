@@ -59,9 +59,11 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
         </p>
         {/* The gear sits at the right end of the name's row (owner, 1 Jan), before the phone menu's close button. Everyone
             sees it; the page decides what each member may change. */}
-        <div className="flex shrink-0 items-center gap-1">
+        {/* On a phone the gear is pulled right, tight against the close button (owner, 1 Jan). On a laptop it stays inside
+            the sidebar's edge, so its black "you are here" box never hangs past it. */}
+        <div className="flex shrink-0 items-center">
           <ButtonLink kind="icon" href={`/groups/${groupId}/settings`} onClick={go(`/groups/${groupId}/settings`)} aria-label="Group settings" title="Group settings"
-            aria-current={settingsCurrent ? "page" : undefined} className={settingsCurrent ? "bg-ink text-white" : ""}><Gear /></ButtonLink>
+            aria-current={settingsCurrent ? "page" : undefined} className={`${onClose ? "-mr-2" : ""} ${settingsCurrent ? "bg-ink text-white" : ""}`}><Gear /></ButtonLink>
           {onClose && (
             <Button kind="icon" data-close aria-label="Close menu" onClick={onClose}>
               <svg {...icon}><path d="M6 6l12 12M18 6L6 18" /></svg>
