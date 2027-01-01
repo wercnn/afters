@@ -7,10 +7,6 @@ import { useEffect, useRef, useState } from "react";
 import { Button, ButtonLink } from "@/components/button";
 import { useFullScreen } from "@/components/use-full-screen";
 import { InviteStatus, useInviteLink } from "@/components/invite-link";
-import { EditForm, useEditing } from "./edit-form";
-import { updateGroupName } from "./edit-actions";
-import { GROUP_NAME_MAX } from "@/lib/edit-rules";
-import { Message } from "@/components/message";
 import { playCue, unlockAudio } from "@/lib/sound";
 import {
   NAV_ROW, NAV_ROW_SUBTITLE, NAV_ROW_TITLE, SIDEBAR_BODY, SIDEBAR_FOOTER, SIDEBAR_NAME, TOPBAR, TOPBAR_NAME, TOPBAR_PIN,
@@ -21,12 +17,18 @@ export type NavEvent = { id: string; title: string; subtitle: string };
 const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, "aria-hidden": true } as const;
 const Plus = () => <svg {...icon}><path d="M12 5v14M5 12h14" /></svg>;
 const Check = () => <svg {...icon}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
+const Gear = () => (
+  <svg {...icon}>
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1" />
+  </svg>
+);
 const LinkIcon = () => (
   <svg {...icon}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
 );
 
-export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId, memberLabel, isOwner, nameId, onNavigate, onClose }: {
-  groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string; isOwner: boolean;
+export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId, memberLabel, settingsCurrent, nameId, onNavigate, onClose }: {
+  groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string; settingsCurrent?: boolean;
   nameId?: string; onNavigate?: (href: string) => void; onClose?: () => void;
 }) {
   // In the slide-in menu a link first closes the menu (through history), then navigates; plain clicks only.
@@ -37,7 +39,6 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
   };
   // Sound and a white flash over the sidebar/menu on each invite: after a copy, or as the share sheet opens on a phone. The flash is skipped
   // for reduced motion; each copy bumps the key, so the animation restarts. 90 ms in, so it lands with the shutter click.
-  const rename = useEditing();
   const [flash, setFlash] = useState(0);
   const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(flashTimer.current), []);
@@ -52,21 +53,14 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
     <div className={`relative ${SIDEBAR_BODY}`}>
       {flash > 0 && <div key={flash} data-testid="flash" aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 animate-[flash_450ms_ease-out_forwards] bg-white opacity-0" />}
       <div className="flex items-start justify-between gap-2">
-        {rename.editing ? (
-          <>
-          <span id={nameId} className="sr-only">{groupName}</span>{/* the menu dialog is labelled by the group name, also while it is edited */}
-          <EditForm className="min-w-0 flex-1" action={updateGroupName.bind(null, groupId)} onDone={() => rename.close(true)} onCancel={() => rename.close()}
-            fields={[{ name: "name", label: "Group name", value: groupName, max: GROUP_NAME_MAX }]} />
-          </>
-        ) : (
-          <div className="flex min-w-0 items-center gap-2">
-            <p id={nameId} className={`min-w-0 truncate ${SIDEBAR_NAME}`}>
-              <Link href={`/groups/${groupId}`} onClick={go(`/groups/${groupId}`)} className="hover:underline">{groupName}</Link>
-            </p>
-            {isOwner && <Button kind="text" autoFocus={rename.refocus} onClick={rename.open} aria-label="Edit group name">Edit</Button>}
-            {rename.saved && <Message kind="hidden">Saved</Message>}
-          </div>
-        )}
+        <div className="flex min-w-0 items-center gap-2">
+          <p id={nameId} className={`min-w-0 truncate ${SIDEBAR_NAME}`}>
+            <Link href={`/groups/${groupId}`} onClick={go(`/groups/${groupId}`)} className="hover:underline">{groupName}</Link>
+          </p>
+          {/* Everyone sees the gear; the page decides what each member may change. */}
+          <ButtonLink kind="icon" href={`/groups/${groupId}/settings`} onClick={go(`/groups/${groupId}/settings`)} aria-label="Group settings" title="Group settings"
+            aria-current={settingsCurrent ? "page" : undefined} className={settingsCurrent ? "bg-ink text-white" : ""}><Gear /></ButtonLink>
+        </div>
         {onClose && (
           <Button kind="icon" data-close aria-label="Close menu" onClick={onClose}>
             <svg {...icon}><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -106,7 +100,7 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
 }
 
 export function MobileNav({ you, ...side }: {
-  you: React.ReactNode; groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string; isOwner: boolean;
+  you: React.ReactNode; groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string; settingsCurrent?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();

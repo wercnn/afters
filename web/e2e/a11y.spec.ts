@@ -30,6 +30,7 @@ test("Copy invite link: success is announced next to the button; a clipboard fai
   await signIn(page, `e2e-a11y-copy-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, "Cleo");
   await joinRegulars(page);
+  await page.goto("/groups/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/settings");
 
   const button = page.getByRole("button", { name: /Copy invite link|Copied/ });
   await button.click();

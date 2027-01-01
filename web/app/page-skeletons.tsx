@@ -127,6 +127,32 @@ export function GroupSkeleton() {
   );
 }
 
+export function SettingsSkeleton() {
+  const bar = "bg-table-2";
+  return (
+    <ShellSkeleton>
+      <main aria-busy="true" className={GROUP_MAIN}>
+        <div aria-hidden="true" data-testid="page-title"><Line text={PAGE_TITLE} width="w-2/3" /></div>
+        <section aria-hidden="true" className="flex flex-col gap-2">
+          <Line text={MEMBERS_HEADING} width="w-24" />
+          <Line text="text-2xl" width="w-48" />
+        </section>
+        <section aria-hidden="true" className="flex flex-col gap-2">
+          <Line text={MEMBERS_HEADING} width="w-36" />
+          <div className="flex flex-col border-t border-rule">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className={MEMBER_ROW}>
+                <div className={`${MEMBER_BADGE} ${bar}`} />
+                <Line text="" width="w-40" />
+              </div>
+            ))}
+          </div>
+        </section>
+      </main>
+    </ShellSkeleton>
+  );
+}
+
 // Home has no shell. It usually redirects; when it doesn't it shows the tilted strip and a title.
 export function HomeSkeleton() {
   return (
