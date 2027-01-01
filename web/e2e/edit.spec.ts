@@ -5,6 +5,8 @@ import { IPHONE, finishProfile, makeGroup, signIn, waitForCodeTemplate } from ".
 
 // Edit names (1.8yda, 1.8ydb): the event's name and date and the group name by the group's owner; your own name by anyone. RLS is checked in supabase/tests/rls.test.sql ("member cannot change events", "owner can change events").
 test.beforeAll(waitForCodeTemplate);
+// Clicks and fills have no timeout by default, so a locator that never resolves would hang until the test's 180 s; bound them (and page loads, which also have none) so a failure names its step.
+test.use({ actionTimeout: 15_000, navigationTimeout: 30_000 });
 const STAMP = Date.now();
 let admin: SupabaseClient;
 const people = { olive: { email: `e2e-edit-olive-${STAMP}@example.com`, name: "Olive", id: "", state: undefined as StorageState | undefined },
@@ -13,7 +15,10 @@ const people = { olive: { email: `e2e-edit-olive-${STAMP}@example.com`, name: "O
 // Each person signs in once; every test opens its own context from the saved session.
 test.beforeAll(async ({ browser }) => {
   admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
+  // A fresh pair of users per run, so `--repeat-each` works (a second sign-in of the same email skips the name step).
+  const u = Math.random().toString(36).slice(2, 8);
   for (const p of Object.values(people)) {
+    p.email = p.email.replace('@', u + '@');
     const context = await browser.newContext();
     const page = await context.newPage();
     await signIn(page, p.email);
@@ -111,7 +116,10 @@ test("event: only the group's owner can edit; Save updates the page, the menu an
     await f.name.fill("\u200b\u2060"); await f.save.click(); // only invisible characters: refused like blanks
     await expect(f.alert).toContainText("1 to 80 characters");
     expect((await admin.from("events").select("title").eq("id", w.eventId).single()).data?.title).toBe(w.title);
+    // Escape is heard from inside the form only. A refused Save disables the button while it sends, which can drop focus to the page, so put it back in the field first.
+    await f.name.focus();
     await page.keyboard.press("Escape");
+    await expect(f.name).toHaveCount(0);
 
     // Save with emoji and non-Latin text, and a new date; double submit sends one request.
     await edit.click();
