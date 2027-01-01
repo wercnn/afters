@@ -57,7 +57,7 @@ test("grid shows the thumbnail, downloads the exact original, retries a failed p
     await expect(dialog).toBeVisible();
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      dialog.getByRole("link", { name: "Download original" }).click(),
+      dialog.getByRole("link", { name: "Download photo" }).click(),
     ]);
     expect(download.suggestedFilename()).toBe("Gus's night.png");
     const bytes = await readFile((await download.path())!);
@@ -180,7 +180,7 @@ test("frame numbers follow upload order and never shift; newest is shown first; 
   }
 });
 
-test("Retry and Download all send a signed-out user to sign in; several failed tiles have distinct Retry names; retry error banner", async ({ page }) => {
+test("Retry and Download send a signed-out user to sign in; several failed tiles have distinct Retry names; retry error banner", async ({ page }) => {
   test.setTimeout(150_000);
   const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
   await admin.storage.createBucket(process.env.S3_BUCKET!);
@@ -207,9 +207,9 @@ test("Retry and Download all send a signed-out user to sign in; several failed t
     await expect(page.getByRole("img", { name: /^a\.png/ })).toBeVisible({ timeout: 60_000 });
     await expect(page.getByRole("img", { name: /^b\.png/ })).toBeVisible({ timeout: 60_000 });
 
-    // Session gone while the page is open: Download all goes to sign-in, not a 404.
+    // Session gone while the page is open: Download goes to sign-in, not a 404.
     await page.context().clearCookies();
-    await page.getByRole("button", { name: "Download all" }).click();
+    await page.getByTestId("event-actions").getByRole("button", { name: "Download 2 photos" }).click();
     await expect(page).toHaveURL(signinUrl);
     expect((await admin.from("jobs").select("id").eq("type", "build_zip").eq("payload->>event_id", eventId)).data).toHaveLength(0);
 

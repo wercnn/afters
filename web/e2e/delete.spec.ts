@@ -77,9 +77,9 @@ test("uploader deletes a photo: row, original, thumbnail and zips go; its duplic
     await page.reload();
     await expect(page.getByRole("img", { name: "second.png" })).toBeHidden();
 
-    await page.getByRole("button", { name: "Download all" }).click();
-    await expect(page.getByRole("link", { name: /^Save \d+ photos? \(zip\)$/ })).toBeVisible({ timeout: 90_000 });
-    expect((await zipKeys(eventId)).length).toBeGreaterThan(0);
+    // One photo is left (the other is a duplicate), and one photo is never zipped: ask for the event zip directly.
+    await admin.from("jobs").insert({ type: "build_zip", payload: { event_id: eventId } });
+    await expect.poll(async () => (await zipKeys(eventId)).length, { timeout: 90_000 }).toBeGreaterThan(0);
 
     // A second member sees the photo but no Delete button, and RLS refuses their delete (0 rows).
     // They sign in through the UI; for the RLS check, an admin-generated magic-link OTP gives a real session.
@@ -92,7 +92,7 @@ test("uploader deletes a photo: row, original, thumbnail and zips go; its duplic
     await op.goto(eventUrl);
     await op.getByRole("img", { name: "first.png" }).click();
     await expect(op.getByRole("dialog")).toBeVisible();
-    await expect(op.getByRole("link", { name: "Download original" })).toBeVisible();
+    await expect(op.getByRole("dialog").getByRole("link", { name: "Download photo" })).toBeVisible();
     await expect(op.getByRole("button", { name: "Delete photo" })).toHaveCount(0);
     const { data: link } = await admin.auth.admin.generateLink({ type: "magiclink", email: otherEmail });
     const user = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!);
@@ -259,8 +259,6 @@ test("deleting after a zip existed removes it at once and queues one rebuild abo
     const first = Date.parse(afterFirst[0].run_after);
     expect(first).toBeGreaterThan(Date.now() + 30_000);
     expect(first).toBeLessThan(Date.now() + 70_000);
-    await expect(page.getByText("Updating the zip after a photo was removed…")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Download all" })).toHaveCount(0);
 
     // A second delete pushes the same job back; no second build.
     await page.waitForTimeout(1_500);

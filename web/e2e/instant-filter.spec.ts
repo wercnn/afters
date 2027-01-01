@@ -31,7 +31,7 @@ test("a Photos by tap filters without a server round trip, and Back undoes it", 
   const frames = page.getByRole("region", { name: "Photos" }).getByRole("listitem");
   const bar = page.getByTestId("event-actions");
   await expect(frames).toHaveCount(5);
-  await expect(bar.getByRole("button", { name: "Download all 5 photos" })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Download 5 photos" })).toBeVisible();
 
   // Any request for this event page from here on (a page load or a router fetch) would be a server round trip.
   const trips: string[] = [];

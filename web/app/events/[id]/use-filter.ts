@@ -14,7 +14,7 @@ export function useFilter(userId: string, uploaderIds: string[]): string | null 
 
 /**
  * Show another person without a server round trip. Returns false (let the link navigate normally) when the address
- * holds anything besides ?by= (a selection zip's state or an error banner, which are server state and should clear),
+ * holds anything besides ?by= (an error banner, which is server state and should clear),
  * or when the tap opens a new tab.
  */
 export function showFilter(e: React.MouseEvent, eventId: string, by: string | null): boolean {

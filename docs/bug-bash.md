@@ -30,7 +30,7 @@ The commands act only on those two accounts and that group, print no keys and no
 3. Upload 10 generated photos (create them with a script; never real photos).
 4. View a photo, step through them (arrows, swipe on a phone), download one original.
 5. Delete one of your own photos.
-6. Download all (the zip), then upload another photo and check the zip says it is out of date.
+6. Download everyone (the zip), then upload another photo and check the next press makes a new zip (no stale-zip note).
 7. Switch between events (sidebar on desktop, menu on a phone).
 8. Two people uploading to the same event at once.
 9. Slow connection and going offline during an upload; Back, reload and leaving halfway.

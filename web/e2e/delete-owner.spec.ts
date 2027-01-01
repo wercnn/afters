@@ -80,7 +80,7 @@ test("a group owner can delete a member's photo; a plain member can't (UI and RL
     // A plain member sees the photo but no Delete, and RLS refuses a direct delete (0 rows).
     await pages[2].goto(eventUrl);
     await pages[2].getByRole("img", { name: "sams-one.png" }).click();
-    await expect(pages[2].getByRole("link", { name: "Download original" })).toBeVisible();
+    await expect(pages[2].getByRole("link", { name: "Download photo" })).toBeVisible();
     await expect(pages[2].getByRole("button", { name: /^Delete/ })).toHaveCount(0);
     const { data: link } = await admin.auth.admin.generateLink({ type: "magiclink", email: pat.email });
     const patDb = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!);

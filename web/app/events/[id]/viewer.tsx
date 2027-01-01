@@ -104,7 +104,7 @@ export function Viewer({ eventId, photos, index, eventTitle, currentUserId, isOw
           <ByDevice phone={
             <SaveToPhone key={photo.id} selection eventId={eventId} label="Save to phone" downloadLabel="Download photo" onDark className="!flex-none"
               photos={[{ id: photo.id, name: photo.name, bytes: photo.bytes ?? null, mime: photo.mime ?? null }]} />
-          } computer={<a href={`/api/photos/${photo.id}/download`} className={buttonClass("onDark")}>Download original</a>} />
+          } computer={<a href={`/api/photos/${photo.id}/download`} className={buttonClass("onDark")}>Download photo</a>} />
           {canDelete && (confirming ? (
             <>
               <form action={deletePhoto.bind(null, photo.id)}>

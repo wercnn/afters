@@ -2,7 +2,7 @@
 
 A web app where a friend group uploads the photos from a night out, keeps every one at full resolution, and gets them all back in one place. (The working name lives in `APP_NAME` in `web/lib/config.ts` and `worker/app/config.py`, so renaming it is a two-line change.)
 
-<img src="docs/images/event-phone.png" alt="An event page at phone width: six generated test photos in a film-strip grid, with Upload photos and Download all buttons" width="280">
+<img src="docs/images/event-phone.png" alt="An event page at phone width: six generated test photos in a film-strip grid, with Upload photos and Download buttons" width="280">
 
 *An event page at phone width, with generated test images.*
 
