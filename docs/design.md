@@ -123,6 +123,9 @@ One button in the action bar, on the same row as "Photos by" (right-aligned). It
 ### Person albums
 "Photos by" (1.8o, owner's pick 3A): a label, then 44 px square buttons with a 2 px ink border: "Everyone N", then one per person (their initials and photo count, the full name as `title` and accessible label, "(you)" for the signed-in user, who comes first). The selected one is filled ink with its count in the `stamp` colour (`aria-current`). Each is a link to `?by=…`. Someone who marked "I was there" but has no photos gets a dashed square with 0 that does nothing (`aria-disabled`, "<name> was there, no photos"). The row wraps on a phone, and "+ I was there too" ends it.
 
+### Edit links (1.8yda)
+Names and dates are changed in place, never on a separate page. The link is a quiet underlined `text` button reading "Edit" (its accessible name says what: "Edit event name and date"). On the event page it follows the date stamp and photo count, for the group's owner only. Pressing it swaps the title and date for a small form: labelled fields (with a count where there is a limit), a red Save and an underlined Cancel; Escape is Cancel and focus goes back to Edit. After Save, "✓ Saved" shows for 3 s beside the date.
+
 ## Words
 - Plain, short and a bit dry. Sentence case. Say what happened and what to do next.
 - Buttons say what they do: "Upload photos", not "Submit".

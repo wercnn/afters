@@ -1,6 +1,7 @@
 // Event page. Reads and writes as the signed-in user, so RLS decides: non-members get a 404, and a user
 // can only add or remove their own attendance row (ADR-0013).
 import { notFound, redirect } from "next/navigation";
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { deleteObject, deletePrefix, gridKeyFor, headObject, presignThumb } from "@/lib/storage";
 import { readListOrThrow, readOrThrow } from "@/lib/read";
@@ -11,12 +12,15 @@ import { EventActions, type Album } from "./actions";
 import { PeopleFilter, type Person } from "./people-filter";
 import { Grid, type GridPhoto } from "./grid";
 import { Uploader } from "./uploader";
+import { EventHeading } from "./event-heading";
 import { DeleteEvent } from "./delete-event";
 import { deleteEvent } from "./delete-event-action";
 import { Message } from "@/components/message";
-import { EVENT_ACTIONS_ROOM, EVENT_MAIN, EVENT_TITLE } from "@/lib/layout";
+import { EVENT_MAIN } from "@/lib/layout";
 import { stampDate } from "@/lib/stamp";
 import { eventPath } from "@/lib/selection";
+import { APP_NAME } from "@/lib/config";
+import { dateRange } from "@/lib/edit-rules";
 
 type Attendee = { user_id: string; profiles: { display_name: string | null } | null };
 
@@ -247,22 +251,10 @@ async function Event({ params, searchParams }: {
     <GroupShell groupId={event.group_id} currentEventId={id}>
     <main className={EVENT_MAIN}>
       <header className="flex flex-col gap-4">
-        <h1 data-testid="page-title" className={`break-words ${EVENT_TITLE} ${event.title.length > 24 ? "text-[40px]" : "text-[54px]"}`}>
-          {event.title}
-        </h1>
-        <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-          <div className={`flex flex-col gap-3 ${EVENT_ACTIONS_ROOM}`}>
-            <p className="flex flex-wrap items-center gap-3">
-              <time dateTime={event.date} className="bg-ink px-2 font-stamp text-[26px] leading-9 text-stamp">
-                <span aria-hidden>{stamp}</span>
-                <span className="sr-only">{long}</span>
-              </time>
-              <span>{count}</span>
-            </p>
-            <PeopleFilter eventId={id} people={who} counts={counts} total={photos.length} currentUserId={user.id} uploaderIds={uploaderIds}
-              offerAttendance={!hasPhotos} marked={marked} setAttendance={setAttendance.bind(null, id, !marked)} />
-          </div>
-        </div>
+        <EventHeading eventId={id} title={event.title} date={event.date} stamp={stamp} long={long} count={count} canEdit={isOwner} range={dateRange()}>
+          <PeopleFilter eventId={id} people={who} counts={counts} total={photos.length} currentUserId={user.id} uploaderIds={uploaderIds}
+            offerAttendance={!hasPhotos} marked={marked} setAttendance={setAttendance.bind(null, id, !marked)} />
+        </EventHeading>
       </header>
       <EventActions readyIds={readyIds} eventId={id} albums={albums} userId={user.id} uploaderIds={uploaderIds}
         phonePhotos={photos.filter((p) => p.status === "ready" && p.thumbUrl).map((p) => ({ id: p.id, name: p.name, bytes: p.bytes ?? null, mime: p.mime ?? null }))} />
@@ -292,6 +284,14 @@ async function Event({ params, searchParams }: {
     </main>
     </GroupShell>
   );
+}
+
+// The tab title is the event's name; it refreshes after an edit (1.8yd). A page the user can't read keeps the app name.
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const supabase = await supabaseForUser();
+  const { data } = await supabase.from("events").select("title").eq("id", id).maybeSingle();
+  return { title: data?.title ? `${data.title} · ${APP_NAME}` : APP_NAME };
 }
 
 export default function EventPage({ params, searchParams }: {
