@@ -94,9 +94,10 @@ function Field({ field, value, onChange, autoFocus, mode, titleClass }: {
   );
 }
 
-export function EditForm({ action, fields, onDone, onCancel, headingClass }: {
+export function EditForm({ action, fields, onDone, onCancel, headingClass, className }: {
   action: (prev: EditResult, form: FormData) => Promise<EditResult>;
   fields: EditField[]; onDone: () => void; onCancel: () => void;
+  className?: string; // layout only, e.g. the menu's flex-1
   headingClass?: string; // the first field is then the page's title (this text size and weight); the other fields sit on the buttons' row
 }) {
   const [state, formAction] = useActionState(action, null);
@@ -114,7 +115,7 @@ export function EditForm({ action, fields, onDone, onCancel, headingClass }: {
   );
   const error = state && !state.ok && <Message kind="error">{state.message}</Message>;
   return (
-    <form action={formAction} className={`flex flex-col ${heading ? "-mb-1 gap-4" : "gap-3"}`}
+    <form action={formAction} className={`flex flex-col ${heading ? "-mb-1 gap-4" : "gap-3"} ${className ?? ""}`}
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}>
       {heading ? field(fields[0], 0) : fields.map(field)}
       {!heading && error}
