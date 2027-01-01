@@ -308,7 +308,7 @@ test("the download button stays in view when the page is scrolled (laptop and na
       await page.setViewportSize({ width: w, height: 700 });
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBeGreaterThan(300);
-      await expect.poll(() => bar(page).evaluate((el) => getComputedStyle(el).position)).toBe("sticky"); // hydrated: a computer
+      await expect.poll(() => bar(page).evaluate((el) => getComputedStyle(el.parentElement!).position)).toBe("sticky"); // hydrated: a computer
       const box = (await bar(page).getByRole("button", { name: "Download 40 photos" }).boundingBox())!;
       expect(box.y).toBeGreaterThanOrEqual(top);
       expect(box.y + box.height).toBeLessThanOrEqual(700);

@@ -5,7 +5,7 @@
 // what it covers (everyone, one person, or the ticked photos), is in download-button.tsx.
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/button";
-import { EVENT_ACTIONS_BAR, EVENT_ACTIONS_BAR_PRE, EVENT_ACTIONS_STICKY } from "@/lib/layout";
+import { EVENT_ACTIONS_BAR, EVENT_ACTIONS_BAR_PRE, EVENT_ACTIONS_STICKY, EVENT_ACTIONS_WRAP, EVENT_ACTIONS_WRAP_PRE } from "@/lib/layout";
 import { useFilter } from "./use-filter";
 import { SaveToPhone, type SavePhoto } from "./save-to-phone";
 import { ByDevice, useSaveMethod } from "./by-device";
@@ -52,15 +52,22 @@ export function EventActions({ readyIds, eventId, albums, userId, uploaderIds, p
   useEffect(() => {
     const el = barRef.current;
     const root = document.documentElement;
-    if (computer) root.style.setProperty("--event-bar-h", "0px");
-    if (!el || computer || typeof ResizeObserver === "undefined") return () => { root.style.removeProperty("--event-bar-h"); };
-    const set = () => root.style.setProperty("--event-bar-h", `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    // The header leaves room for the computer's bar beside "Photos by": its measured width.
+    root.style.setProperty("--event-actions-w", "0px");
+    root.style.setProperty("--event-bar-h", computer ? "0px" : "140px");
+    if (!el || typeof ResizeObserver === "undefined") return () => { root.style.removeProperty("--event-bar-h"); root.style.removeProperty("--event-actions-w"); };
+    const set = () => {
+      const r = el.getBoundingClientRect();
+      if (computer) root.style.setProperty("--event-actions-w", `${Math.ceil(r.width) + 24}px`);
+      else root.style.setProperty("--event-bar-h", `${Math.ceil(r.height)}px`);
+    };
     set();
     const ro = new ResizeObserver(set);
     ro.observe(el);
-    return () => { ro.disconnect(); root.style.removeProperty("--event-bar-h"); };
+    return () => { ro.disconnect(); root.style.removeProperty("--event-bar-h"); root.style.removeProperty("--event-actions-w"); };
   }, [computer]);
   return (
+    <div className={computer ? EVENT_ACTIONS_WRAP : method === null ? EVENT_ACTIONS_WRAP_PRE : "contents"}>
     <div data-testid="event-actions" ref={barRef} className={computer ? EVENT_ACTIONS_STICKY : method === null ? EVENT_ACTIONS_BAR_PRE : EVENT_ACTIONS_BAR}>
       <Button kind="main" className={`${grow} ${uploadSquare}`}
         aria-label="Upload photos" onClick={() => document.getElementById("photo-input")?.click()}>
@@ -71,6 +78,7 @@ export function EventActions({ readyIds, eventId, albums, userId, uploaderIds, p
         computer={shown.key === "none"
           ? <Button kind="secondary" disabled className="whitespace-nowrap">Tick photos to download them</Button>
           : <DownloadButton key={shown.key} eventId={eventId} ids={shown.ids} all={shown.all} whose={shown.whose} />} />
+    </div>
     </div>
   );
 }

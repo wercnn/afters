@@ -111,7 +111,7 @@ Black page, photo as large as fits without cropping, sprocket holes above and be
 ### Download button (1.8o)
 
 On a phone this is "Save to phone" (ADR-0023): the same scope (everyone, one person, or the ticked photos), straight to Photos through the share sheet in batches of about 150 MB, plain downloads where the share sheet can't take files. The rest is for computers (ADR-0024).
-One button in the action bar, which sticks to the top of the page while scrolling so it is in view after ticking photos far down. It says what you will get and follows what is shown:
+One button in the action bar, on the same row as "Photos by" (right-aligned), which sticks to the top of the page while scrolling so it is in view after ticking photos far down. It says what you will get and follows what is shown:
 - "Download 46 photos" (everyone), "Download Mia’s 12 photos" / "Download your 12 photos" (a person), "Download 3 photos" (the ticked photos in Select mode). Exactly one photo, in any of these, is "Download photo": a plain link to the original, never a zip. The viewer's computer button also reads "Download photo".
 - Press: if the zip is ready the download starts at once. Otherwise "Preparing 46 photos…" (disabled), and the download starts by itself when it is done; then "Ready · Download 46 photos" (press again if the browser blocked the start). Changing the person or the ticks resets the button.
 - Messages (shared `Message`): "The zip didn’t finish. Your photos are fine." (failed; the button stays, pressing again retries), "Taking a while. Your photos are fine.", "Couldn’t start that download. Please try again." Over 500 for a person or the ticked photos: a disabled "Too many to zip at once (500 max). Use Select." Everyone has no cap.

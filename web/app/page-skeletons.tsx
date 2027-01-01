@@ -4,7 +4,7 @@
 // lib/layout.ts moves the placeholder with it. Nothing here has text, so a screen reader reads only aria-busy.
 import { FilmStrip } from "@/components/film-strip";
 import {
-  EVENT_ACTIONS_BAR_PRE, EVENT_MAIN, EVENT_TITLE, FIELD, GROUP_MAIN, HOME_MAIN, HOME_TITLE, MEMBERS_HEADING, MEMBER_BADGE,
+  EVENT_ACTIONS_BAR_PRE, EVENT_ACTIONS_ROOM, EVENT_ACTIONS_WRAP_PRE, EVENT_MAIN, EVENT_TITLE, FIELD, GROUP_MAIN, HOME_MAIN, HOME_TITLE, MEMBERS_HEADING, MEMBER_BADGE,
   MEMBER_ROW, NAV_ROW, NAV_ROW_SUBTITLE, NAV_ROW_TITLE, PAGE_TITLE, SELECT_ROW, SHELL_ROOT, SIDEBAR_ASIDE, SIDEBAR_BODY,
   SIDEBAR_FOOTER, SIDEBAR_NAME, TOPBAR, TOPBAR_NAME, TOPBAR_PIN,
 } from "@/lib/layout";
@@ -64,7 +64,7 @@ export function EventSkeleton() {
         <header className="flex flex-col gap-4">
           <div data-testid="page-title" aria-hidden="true"><Line text={`text-[54px] ${EVENT_TITLE}`} width="w-3/4 max-w-xl" /></div>
           <div aria-hidden="true" className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-            <div className="flex flex-col gap-3">
+            <div className={`flex flex-col gap-3 ${EVENT_ACTIONS_ROOM}`}>
               <div className="flex items-center gap-3">
                 <div className="h-9 w-28 bg-table-2" />
                 <div className="h-6 w-40 bg-table-2" />
@@ -77,9 +77,11 @@ export function EventSkeleton() {
             </div>
           </div>
         </header>
-        <div aria-hidden="true" className={EVENT_ACTIONS_BAR_PRE}>
-          <div className="btn min-w-0 flex-1 bg-table-2 lg:w-44 lg:flex-none" />
-          <div className="btn min-w-0 flex-1 bg-table-2 lg:w-44 lg:flex-none" />
+        <div aria-hidden="true" className={EVENT_ACTIONS_WRAP_PRE}>
+          <div className={EVENT_ACTIONS_BAR_PRE}>
+            <div className="btn min-w-0 flex-1 bg-table-2 lg:w-44 lg:flex-none" />
+            <div className="btn min-w-0 flex-1 bg-table-2 lg:w-44 lg:flex-none" />
+          </div>
         </div>
         <div aria-hidden="true">
           <div className={SELECT_ROW} />

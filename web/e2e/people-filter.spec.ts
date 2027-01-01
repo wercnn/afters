@@ -44,6 +44,9 @@ async function cleanup(db: SupabaseClient, eventId: string, groupId: string) {
 }
 
 for (const size of SIZES) {
+  // 390 px is a phone (by device, ADR-0024): a narrow computer window has the sticky bar as a row between the two.
+  test.describe(`at ${size.width}px`, () => {
+    if (size.width === 390) test.use({ userAgent: IPHONE.userAgent, hasTouch: true });
   test(`Photos by: one row of squares is the filter, at ${size.width}px`, async ({ page }) => {
     test.setTimeout(120_000);
     await page.setViewportSize(size);
@@ -104,11 +107,12 @@ for (const size of SIZES) {
       // The empty gap between the filter and the Select row is gone: one flex gap (24 px), not two or three.
       const rowBox = (await row.boundingBox())!;
       const select = (await page.getByRole("button", { name: "Select", exact: true }).boundingBox())!;
-      expect(select.y - (rowBox.y + rowBox.height)).toBeLessThan(130); // the sticky action bar (ADR-0024) is one row between them
+      expect(select.y - (rowBox.y + rowBox.height)).toBeLessThan(60);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(size.width);
     } finally {
       await cleanup(db, eventId, groupId);
     }
+  });
   });
 }
 

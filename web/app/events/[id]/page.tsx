@@ -14,7 +14,7 @@ import { Uploader } from "./uploader";
 import { DeleteEvent } from "./delete-event";
 import { deleteEvent } from "./delete-event-action";
 import { Message } from "@/components/message";
-import { EVENT_MAIN, EVENT_TITLE } from "@/lib/layout";
+import { EVENT_ACTIONS_ROOM, EVENT_MAIN, EVENT_TITLE } from "@/lib/layout";
 import { stampDate } from "@/lib/stamp";
 import { eventPath } from "@/lib/selection";
 
@@ -251,7 +251,7 @@ async function Event({ params, searchParams }: {
           {event.title}
         </h1>
         <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-          <div className="flex flex-col gap-3">
+          <div className={`flex flex-col gap-3 ${EVENT_ACTIONS_ROOM}`}>
             <p className="flex flex-wrap items-center gap-3">
               <time dateTime={event.date} className="bg-ink px-2 font-stamp text-[26px] leading-9 text-stamp">
                 <span aria-hidden>{stamp}</span>
