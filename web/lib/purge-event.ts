@@ -1,5 +1,5 @@
-// Shared by "Delete event" and "Delete group" (ADR-0022): what happens to one event's jobs and storage after its row is
-// gone. Server only. Errors are logged, never thrown: the row is already deleted and the purge job is the backstop.
+// Shared by "Delete event" and "Delete group" (ADR-0022): one event's jobs and storage after its row is gone. Errors are
+// logged, never thrown: the purge job is the backstop.
 import { deletePrefix } from "@/lib/storage";
 import { supabaseAdmin } from "@/lib/supabase-server";
 import { PURGE_DELAY_MS } from "@/lib/event-delete";

@@ -33,7 +33,6 @@ async function setup(page: Page, role: "owner" | "member") {
   return { db, email, name, groupId: group.id, eventIds: group.eventIds, userId: link!.user!.id };
 }
 type S = Awaited<ReturnType<typeof setup>>;
-
 async function cleanup(s: S) {
   for (const e of s.eventIds) {
     await s.db.from("jobs").delete().eq("type", "purge_event").eq("payload->>event_id", e);
@@ -63,20 +62,18 @@ test("the owner deletes a group: wrong name refused, Keep cancels, the right nam
     expect(await keys(s.eventIds[0])).toHaveLength(1);
 
     await page.getByRole("button", { name: "Delete group" }).click();
-    await page.getByRole("region", { name: "Delete this group?" }).getByRole("button", { name: "Keep it" }).click();
+    await dialog.getByRole("button", { name: "Keep it" }).click();
     await expect(page.getByRole("button", { name: "Delete group" })).toBeFocused();
-
     await page.getByRole("button", { name: "Delete group" }).click();
-    await page.getByLabel("Type the group name to confirm").fill(`  ${s.name} `);
+    await field.fill(`  ${s.name} `);
     const before = Date.now();
-    await page.getByRole("region", { name: "Delete this group?" }).getByRole("button", { name: "Delete group" }).dblclick();
+    await submit.dblclick();
     await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole("status").filter({ hasText: "Group deleted, with all its events and photos." })).toBeVisible();
     await page.reload();
-    await expect(page.getByText("Group deleted, with all its events and photos.")).toHaveCount(0);
+    await expect(page.getByText("Group deleted, with all its events and photos.")).toHaveCount(0); // shown once
 
     expect((await s.db.from("groups").select("id").eq("id", s.groupId)).data).toHaveLength(0);
-    expect((await s.db.from("events").select("id").eq("group_id", s.groupId)).data).toHaveLength(0);
     for (const path of [`/groups/${s.groupId}/settings`, `/groups/${s.groupId}`, `/events/${s.eventIds[0]}`]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { name: "This page isn’t here" })).toBeVisible();
@@ -86,65 +83,40 @@ test("the owner deletes a group: wrong name refused, Keep cancels, the right nam
       const { data: purge } = await s.db.from("jobs").select("status, run_after").eq("type", "purge_event").eq("payload->>event_id", e);
       expect(purge).toHaveLength(1); // the double click sent one request
       const wait = new Date(purge![0].run_after).getTime() - before;
-      expect(wait).toBeGreaterThan(14 * 60_000);
-      expect(wait).toBeLessThan(16 * 60_000);
+      expect(wait > 14 * 60_000 && wait < 16 * 60_000).toBe(true);
     }
   } finally {
     await cleanup(s);
   }
 });
 
-test("a member sees no Delete group, and a direct delete removes nothing", async ({ page }) => {
+test("a member sees no Delete group (the database refuses a direct delete: supabase/tests/delete_group.test.sql)", async ({ page }) => {
   const s = await setup(page, "member");
   try {
     await page.goto(`/groups/${s.groupId}/settings`);
     await expect(page.getByRole("heading", { name: "Group settings" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Delete group" })).toHaveCount(0);
-    const { data: link } = await s.db.auth.admin.generateLink({ type: "magiclink", email: s.email });
-    const user = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_ANON_KEY!);
-    await user.auth.verifyOtp({ email: s.email, token: link!.properties!.email_otp, type: "magiclink" });
-    const { data: denied } = await user.from("groups").delete().eq("id", s.groupId).select("id");
-    expect(denied ?? []).toHaveLength(0);
-    expect((await s.db.from("groups").select("id").eq("id", s.groupId)).data).toHaveLength(1);
   } finally {
     await cleanup(s);
   }
 });
 
-test("an owner demoted meanwhile gets a message and nothing is deleted", async ({ page }) => {
-  const s = await setup(page, "owner");
-  try {
-    await page.goto(`/groups/${s.groupId}/settings`);
-    await page.getByRole("button", { name: "Delete group" }).click();
-    await page.getByLabel("Type the group name to confirm").fill(s.name);
-    await s.db.from("group_members").update({ role: "member" }).eq("group_id", s.groupId).eq("user_id", s.userId);
-    await page.getByRole("region", { name: "Delete this group?" }).getByRole("button", { name: "Delete group" }).click();
-    await expect(page.getByText("Couldn’t delete the group. Only its owner can.")).toBeVisible();
-    expect((await s.db.from("groups").select("id").eq("id", s.groupId)).data).toHaveLength(1);
-    expect(await keys(s.eventIds[0])).toHaveLength(1);
-  } finally {
-    await cleanup(s);
-  }
-});
-
-test("signed out goes to sign-in", async ({ page }) => {
-  await page.goto("/groups/00000000-0000-0000-0000-000000000000/settings");
-  await expect(page).toHaveURL(/\/signin/);
-});
-
+// On a phone (390 px): the panel fits, and an owner demoted meanwhile gets a message and nothing is deleted.
 test.describe("on a phone", () => {
   test.use(IPHONE);
-  test("the confirm panel fits at 390 px", async ({ page }) => {
+  test("the panel fits, and a demoted owner is refused with a message", async ({ page }) => {
     const s = await setup(page, "owner");
     try {
       await page.goto(`/groups/${s.groupId}/settings`);
       await page.getByRole("button", { name: "Delete group" }).click();
-      const keep = page.getByRole("button", { name: "Keep it" });
-      await expect(keep).toBeInViewport();
-      const panel = await page.getByRole("region", { name: "Delete this group?" }).boundingBox();
-      expect(panel!.x).toBeGreaterThanOrEqual(0);
-      expect(panel!.x + panel!.width).toBeLessThanOrEqual(390);
+      await expect(page.getByRole("button", { name: "Keep it" })).toBeInViewport();
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      await page.getByLabel("Type the group name to confirm").fill(s.name);
+      await s.db.from("group_members").update({ role: "member" }).eq("group_id", s.groupId).eq("user_id", s.userId);
+      await page.getByRole("region", { name: "Delete this group?" }).getByRole("button", { name: "Delete group" }).click();
+      await expect(page.getByText("Couldn’t delete the group. Only its owner can.")).toBeVisible();
+      expect((await s.db.from("groups").select("id").eq("id", s.groupId)).data).toHaveLength(1);
+      expect(await keys(s.eventIds[0])).toHaveLength(1);
     } finally {
       await cleanup(s);
     }

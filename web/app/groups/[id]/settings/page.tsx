@@ -17,6 +17,12 @@ import { supabaseForUser } from "@/lib/supabase-server";
 // Many-to-one embed: PostgREST returns one profile object (untyped client infers an array).
 type Member = { user_id: string; role: string; profiles: { display_name: string | null } | null };
 
+const DELETE_ERRORS: Record<string, string> = {
+  "delete-group-name": "That name doesn’t match. Type the group name exactly to delete it.",
+  "delete-group-owner": "Couldn’t delete the group. Only its owner can.",
+  "delete-group": "Couldn’t delete the group. Please try again.",
+};
+
 async function Settings({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
   const { id } = await params;
   const { error } = await searchParams;
@@ -69,15 +75,8 @@ async function Settings({ params, searchParams }: { params: Promise<{ id: string
           <CopyInviteLink code={group.invite_code} groupId={id} canReset={isOwner} />
         </section>
       )}
-      {error === "delete-group-name" && (
-        <Message kind="error" clearParam="error">That name doesn’t match. Type the group name exactly to delete it.</Message>
-      )}
-      {error === "delete-group-owner" && (
-        <Message kind="error" clearParam="error">Couldn’t delete the group. Only its owner can.</Message>
-      )}
-      {error === "delete-group" && (
-        <Message kind="error" clearParam="error">Couldn’t delete the group. Please try again.</Message>
-      )}
+      {error && DELETE_ERRORS[error] && <Message kind="error" clearParam="error">{DELETE_ERRORS[error]}</Message>}
+      {isOwner && !counts && <Message kind="error">Couldn’t load Delete group. Reload the page to try again.</Message>}
       {counts && <DeleteGroup name={group.name} eventCount={counts.events} photoCount={counts.photos} action={deleteGroup.bind(null, id)} />}
     </main>
     </GroupShell>

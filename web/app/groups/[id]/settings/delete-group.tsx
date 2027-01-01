@@ -1,6 +1,5 @@
 "use client";
-// "Delete group" for the group's owner (task 1.8yhd). Opens in place like Delete event: it names how many events and photos
-// go and needs the group's name typed. The button stays disabled until it matches; the server checks the name again.
+// "Delete group" for the owner (1.8yhd): opens in place like Delete event; the name must be typed, and the server checks again.
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/button";
 import { KeepItButton, useConfirm } from "@/components/confirm";
