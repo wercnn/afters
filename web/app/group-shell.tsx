@@ -3,6 +3,7 @@
 import { readListOrThrow, readOrThrow } from "@/lib/read";
 import { supabaseForUser } from "@/lib/supabase-server";
 import { SHELL_ROOT, SIDEBAR_ASIDE } from "@/lib/layout";
+import { YouMenu } from "./you-menu";
 import { MobileNav, Sidebar, type NavEvent } from "./nav-menu";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -42,9 +43,9 @@ export async function GroupShell({ groupId, currentEventId, children }: {
   const side = {
     groupId, groupName: groupRow?.name ?? "Group", inviteCode: groupRow?.invite_code ?? "", events: navEvents, currentEventId,
     isOwner: mineRow?.role === "owner",
-    displayName: meRow?.display_name?.trim() ?? "", // empty shows as "Someone", and the form opens empty
     memberLabel: `${count} ${count === 1 ? "member" : "members"}`,
   };
+  const displayName = meRow?.display_name?.trim() ?? ""; // empty shows as "Someone", and the form opens empty
   const initials = (meRow?.display_name ?? "").trim().slice(0, 2) || "?";
 
   return (
@@ -52,8 +53,12 @@ export async function GroupShell({ groupId, currentEventId, children }: {
       <aside data-testid="sidebar" className={SIDEBAR_ASIDE}>
         <Sidebar {...side} />
       </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <MobileNav initials={initials} {...side} />
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        {/* From 1024 px there is no top bar: the same button sits at the page's top right (the titles leave room, lg:pr-14). */}
+        <div className="absolute right-[22px] top-[22px] z-[8] hidden lg:block">
+          <YouMenu initials={initials} displayName={displayName} email={user?.email ?? ""} />
+        </div>
+        <MobileNav you={<YouMenu initials={initials} displayName={displayName} email={user?.email ?? ""} />} {...side} />
         {children}
       </div>
     </div>

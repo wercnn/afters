@@ -20,7 +20,7 @@ Sign-in uses an email and a 6-digit code (Supabase email OTP, not magic links). 
 - Local limits in `supabase/config.jsonc`: 100 emails per hour and one code per email per second. Production limits are set in the dashboard.
 
 ### Sign out
-Sign out ends the session on this device only (`scope: "local"`): it clears this browser's cookies and does not revoke the user's other sessions. The route refuses cross-site requests, so another site can't sign a user out. See `docs/architecture.md`, "Sign out".
+Sign out (a button in the "you" menu behind your initials, top right) ends the session on this device only (`scope: "local"`): it clears this browser's cookies and does not revoke the user's other sessions. The route refuses cross-site requests, so another site can't sign a user out. See `docs/architecture.md`, "Sign out".
 
 ## Access control
 Row-level security is on for every table (ADR-0013). Members can read and write only their own groups' data. Clients can never read emails, face embeddings, face centroids or jobs, and only the worker (service role) writes them. The full list of policies is in `docs/data-model.md`.

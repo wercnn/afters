@@ -1,5 +1,5 @@
 "use client";
-// "Signed in as <name>", and under it "Change name" (left) and "Sign out" (right). A plain form POST to /api/signout (not a server action, not router navigation):
+// The inside of the "you" menu (1.8yg): your name and email, then "Change name" and "Sign out". Sign out is a plain form POST to /api/signout (not a server action, not router navigation):
 // the answer is a redirect, so the browser loads /signin from scratch and nothing of the old page can stay on screen.
 // Uploads still running? The first tap only warns; a second tap within 4 s signs out anyway.
 import { useEffect, useState } from "react";
@@ -13,7 +13,7 @@ import { EditForm, useEditing } from "./edit-form";
 
 const WARN_MS = 4000;
 
-export function SignOutRow({ displayName }: { displayName: string }) {
+export function YouPanel({ displayName, email }: { displayName: string; email: string }) {
   const uploading = useUploadsInProgress() > 0;
   const confirm = useConfirm({ timeoutMs: WARN_MS });
   const warned = confirm.armed !== null;
@@ -37,22 +37,21 @@ export function SignOutRow({ displayName }: { displayName: string }) {
   }
   return (
     <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 truncate text-ink-2">Signed in as {displayName || "Someone"}</span>
-        {edit.saved && <Message kind="hidden">Saved</Message>}
+      <div className="flex flex-col border-b border-rule pb-2">
+        <span className="truncate font-bold">{displayName || "Someone"}</span>
+        <span className="truncate text-ink-2">{email}</span>
       </div>
-      <div className="flex items-center justify-between gap-2">
-        <Button kind="text" className="px-1" autoFocus={edit.refocus} onClick={edit.open}>Change name</Button>
-        <form method="post" action="/api/signout" className="shrink-0" onSubmit={(e) => {
-          if (sent) return e.preventDefault(); // double tap: one request
-          if (uploading && !warned) { e.preventDefault(); confirm.ask(); return; }
-          setSent(true);
-        }}>
-          <Button kind="text" className="px-1" type="submit" aria-disabled={sent}>
-            {warning ? "Uploads still running. Sign out anyway?" : "Sign out"}
-          </Button>
-        </form>
-      </div>
+      {edit.saved && <Message kind="hidden">Saved</Message>}
+      <Button kind="text" className="self-start px-1" autoFocus={edit.refocus} onClick={edit.open}>Change name</Button>
+      <form method="post" action="/api/signout" onSubmit={(e) => {
+        if (sent) return e.preventDefault(); // double tap: one request
+        if (uploading && !warned) { e.preventDefault(); confirm.ask(); return; }
+        setSent(true);
+      }}>
+        <Button kind="text" className="px-1 text-left" type="submit" aria-disabled={sent}>
+          {warning ? "Uploads still running. Sign out anyway?" : "Sign out"}
+        </Button>
+      </form>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-// Sign out (1.8oa2): "Signed in as <name>" and a Sign out button at the bottom of the sidebar and the phone menu.
+// Sign out (1.8oa2, moved in 1.8yg): your name and email and a Sign out button in the "you" menu behind your initials (top right).
 // A plain form POST to /api/signout, answered with a redirect: a full page load of /signin (this device only).
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
@@ -11,6 +11,14 @@ async function setup(page: Page, tag: string, name = "Nina") {
   await signIn(page, `e2e-signout-${tag}-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
   await finishProfile(page, name);
   await joinRegulars(page);
+}
+
+// Opens the "you" menu (your initials, top right) and returns its panel.
+async function openYou(page: Page) {
+  await page.getByRole("button", { name: "Your account" }).click();
+  const panel = page.getByRole("dialog", { name: "Your account" });
+  await expect(panel).toBeVisible();
+  return panel;
 }
 
 async function eventUrl(page: Page) {
@@ -28,7 +36,7 @@ async function expectSignedOut(page: Page, event: string) {
   await page.goBack();
   await expect(page).toHaveURL(/\/signin\?next=/);
   await expect(page.getByTestId("sidebar")).toHaveCount(0);
-  await expect(page.getByText("Signed in as")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Your account" })).toHaveCount(0);
   await page.goForward().catch(() => {});
   // The session is really gone: a private page sends you to sign in again ...
   await page.goto(event);
@@ -39,7 +47,7 @@ async function expectSignedOut(page: Page, event: string) {
   await page.reload();
   await expect(page).toHaveURL(/\/signin/);
   await expect(page.getByTestId("sidebar")).toHaveCount(0);
-  await expect(page.getByText("Signed in as")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Your account" })).toHaveCount(0);
 }
 
 // Count the POSTs to /api/signout, so a double click or tap can be shown to send one.
@@ -49,13 +57,14 @@ function countPosts(page: Page) {
   return posts;
 }
 
-test("desktop: the sidebar says who you are and Sign out ends the session (double click sends one request)", async ({ page }) => {
+test("desktop: the you menu says who you are and Sign out ends the session (double click sends one request)", async ({ page }) => {
   await setup(page, "desk");
   const event = await eventUrl(page);
-  const side = page.getByTestId("sidebar").first();
-  await expect(side.getByText("Signed in as Nina")).toBeVisible();
+  const panel = await openYou(page);
+  await expect(panel.getByText("Nina", { exact: true })).toBeVisible();
+  await expect(panel.getByText(/^e2e-signout-desk-.*@example\.com$/)).toBeVisible();
   const posts = countPosts(page);
-  await side.getByRole("button", { name: "Sign out" }).dblclick();
+  await panel.getByRole("button", { name: "Sign out" }).dblclick();
   await expectSignedOut(page, event);
   expect(posts).toHaveLength(1);
 });
@@ -63,12 +72,11 @@ test("desktop: the sidebar says who you are and Sign out ends the session (doubl
 test.describe("phone", () => {
   test.use({ ...IPHONE, isMobile: true });
 
-  test("the menu has Sign out too, and signing out from the open menu leaves the sign-in page on screen", async ({ page }) => {
+  test("the you menu has Sign out on a phone too, and signing out from it leaves the sign-in page on screen", async ({ page }) => {
     await setup(page, "phone");
     const event = page.url();
-    await page.getByRole("button", { name: "All events" }).click();
-    const menu = page.getByRole("dialog");
-    await expect(menu.getByText("Signed in as Nina")).toBeVisible();
+    const menu = await openYou(page);
+    await expect(menu.getByText("Nina", { exact: true })).toBeVisible();
     const posts = countPosts(page);
     const button = menu.getByRole("button", { name: "Sign out" });
     await button.tap();
@@ -80,7 +88,8 @@ test.describe("phone", () => {
 
 test("a name with emoji, quotes and non-Latin letters is shown as typed", async ({ page }) => {
   await setup(page, "odd", `Zoë "Ž" 山田 🎉`);
-  await expect(page.getByTestId("sidebar").first().getByText(`Signed in as Zoë "Ž" 山田 🎉`)).toBeVisible();
+  const panel = await openYou(page);
+  await expect(panel.getByText(`Zoë "Ž" 山田 🎉`, { exact: true })).toBeVisible();
 });
 
 test("a cross-site POST is refused (403) and the user stays signed in; GET is 405", async ({ page }) => {
@@ -91,7 +100,8 @@ test("a cross-site POST is refused (403) and the user stays signed in; GET is 40
   expect(bare.status()).toBe(403);
   expect((await page.request.get("/api/signout")).status()).toBe(405);
   await page.reload();
-  await expect(page.getByTestId("sidebar").first().getByText("Signed in as Nina")).toBeVisible();
+  const panel = await openYou(page);
+  await expect(panel.getByText("Nina", { exact: true })).toBeVisible();
 });
 
 // --- uploads still running: the first tap warns, the second signs out ---
@@ -129,7 +139,7 @@ test("uploads in progress: the first Sign out tap warns, the second signs out", 
     await page.route(PUTS, () => {}); // the upload never finishes
     await page.getByLabel("Choose photos").setInputFiles({ name: "stall.png", mimeType: "image/png", buffer: png() });
     await expect(page.getByText(/going up/).first()).toBeVisible();
-    const button = page.getByTestId("sidebar").first().getByRole("button", { name: /Sign out/ });
+    const button = (await openYou(page)).getByRole("button", { name: /Sign out/ });
     await button.click();
     await expect(button).toHaveText("Uploads still running. Sign out anyway?");
     await expect(page).toHaveURL(eventPage);
@@ -153,7 +163,7 @@ test("the uploads warning goes back to Sign out after a few seconds", async ({ p
     await page.route(PUTS, () => {});
     await page.getByLabel("Choose photos").setInputFiles({ name: "stall.png", mimeType: "image/png", buffer: png() });
     await expect(page.getByText(/going up/).first()).toBeVisible();
-    const button = page.getByTestId("sidebar").first().getByRole("button", { name: /Sign out/ });
+    const button = (await openYou(page)).getByRole("button", { name: /Sign out/ });
     await button.click();
     await expect(button).toHaveText("Uploads still running. Sign out anyway?");
     await expect(button).toHaveText("Sign out", { timeout: 7000 });

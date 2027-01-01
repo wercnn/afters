@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 type StorageState = Awaited<ReturnType<import("@playwright/test").BrowserContext["storageState"]>>;
 import { IPHONE, finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
 
@@ -52,6 +52,7 @@ const noSideScroll = (page: Page) => page.evaluate(() => document.documentElemen
 const EVENT_EDIT = "Edit event name and date";
 const GROUP_EDIT = "Edit group name";
 const ME_EDIT = "Change name";
+const YOU = "Your account";
 const WEIRD = "Soirée 🎉 誕生日";
 
 test("event: only the group's owner can edit; Save updates the page, the menu and the tab; a reload keeps it", async ({ browser }) => {
@@ -65,7 +66,9 @@ test("event: only the group's owner can edit; Save updates the page, the menu an
     await expect(form(member.page).h1).toHaveText(w.title);
     await expect(member.page.getByRole("button", { name: EVENT_EDIT })).toHaveCount(0);
     await expect(member.page.getByRole("button", { name: GROUP_EDIT })).toHaveCount(0);
+    await member.page.getByRole("button", { name: YOU }).click();
     await expect(member.page.getByRole("button", { name: ME_EDIT })).toBeVisible();
+    await member.page.keyboard.press("Escape");
 
     const edit = page.getByRole("button", { name: EVENT_EDIT });
     await expect(page).toHaveTitle(new RegExp(`^${w.title} · `));
@@ -149,8 +152,7 @@ test("event: only the group's owner can edit; Save updates the page, the menu an
 });
 
 // The sidebar's forms: the label is the field's exact name, Save/Cancel are inside the sidebar.
-async function editInSidebar(page: Page, edit: string, label: string, max: number) {
-  const side = page.getByTestId("sidebar");
+async function editInSidebar(page: Page, edit: string, label: string, max: number, side = page.getByTestId("sidebar")) {
   const field = side.getByLabel(label, { exact: true });
   const save = side.getByRole("button", { name: "Save", exact: true });
   const alert = side.getByRole("alert");
@@ -177,6 +179,7 @@ test("group name: only the owner edits it; emoji and non-Latin text; the menu up
   const member = await open(browser, "sam", `/groups/${w.id}`);
   const owner = await open(browser, "olive", `/groups/${w.id}`, { viewport: { width: 1280, height: 800 } });
   try {
+    await member.page.getByRole("button", { name: YOU }).click();
     await expect(member.page.getByRole("button", { name: ME_EDIT })).toBeVisible();
     await expect(member.page.getByRole("button", { name: GROUP_EDIT })).toHaveCount(0);
     const side = await editInSidebar(owner.page, GROUP_EDIT, "Group name", 60);
@@ -197,17 +200,17 @@ test("group name: only the owner edits it; emoji and non-Latin text; the menu up
   }
 });
 
-test("your name: anyone edits their own; Change name and Sign out share a line, 24 px+ apart", async ({ browser }) => {
+test("your name: anyone edits their own, in the \"you\" panel", async ({ browser }) => {
   test.setTimeout(120_000);
   const w = await world("me");
   const sam = await open(browser, "sam", `/groups/${w.id}`, { viewport: { width: 1280, height: 800 } });
   try {
-    const side = page_side(sam.page);
-    await expect(side.getByRole("button", { name: "Sign out" })).toBeVisible();
-    await expectSameLineApart(side);
-    await editInSidebar(sam.page, ME_EDIT, "Your name", 40);
-    await expect(side.getByText(`Signed in as ${WEIRD} ${STAMP}`)).toBeVisible();
-    await expect(side.getByRole("button", { name: ME_EDIT })).toBeFocused();
+    await expect(page_side(sam.page).getByRole("button", { name: ME_EDIT })).toHaveCount(0); // no longer in the sidebar
+    await sam.page.getByRole("button", { name: YOU }).click();
+    const panel = sam.page.getByRole("dialog", { name: YOU });
+    await editInSidebar(sam.page, ME_EDIT, "Your name", 40, panel);
+    await expect(panel.getByText(`${WEIRD} ${STAMP}`, { exact: true })).toBeVisible();
+    await expect(panel.getByRole("button", { name: ME_EDIT })).toBeFocused();
     expect((await admin.from("profiles").select("display_name").eq("id", people.sam.id).single()).data?.display_name).toBe(`${WEIRD} ${STAMP}`);
   } finally {
     await sam.context.close();
@@ -215,13 +218,6 @@ test("your name: anyone edits their own; Change name and Sign out share a line, 
     await admin.from("groups").delete().eq("id", w.id);
   }
 });
-// "Change name" and "Sign out" are on one line (same vertical middle) and at least 24 px apart.
-async function expectSameLineApart(scope: Locator) {
-  const a = (await scope.getByRole("button", { name: ME_EDIT }).boundingBox())!;
-  const b = (await scope.getByRole("button", { name: "Sign out" }).boundingBox())!;
-  expect(Math.abs(a.y + a.height / 2 - (b.y + b.height / 2))).toBeLessThan(4);
-  expect(b.x - (a.x + a.width)).toBeGreaterThanOrEqual(24);
-}
 const page_side = (page: Page) => page.getByTestId("sidebar");
 
 test("phone (390 px): the forms fit; Escape closes a form, not the menu; Back closes the menu", async ({ browser }) => {
@@ -245,12 +241,16 @@ test("phone (390 px): the forms fit; Escape closes a form, not the menu; Back cl
     await page.keyboard.press("Escape");
     await expect(menu.getByLabel("Group name", { exact: true })).toHaveCount(0);
     await expect(menu).toBeVisible(); // the form closed, the menu stayed
-    await expectSameLineApart(menu);
-    await menu.getByRole("button", { name: ME_EDIT }).click();
-    await expect(menu.getByLabel("Your name", { exact: true })).toBeInViewport({ ratio: 1 });
-    await menu.getByRole("button", { name: "Cancel" }).click();
+    await expect(menu.getByRole("button", { name: ME_EDIT })).toHaveCount(0); // Change name lives in the "you" menu now (1.8yg)
     await page.goBack();
     await expect(menu).toBeHidden();
+    expect(await noSideScroll(page)).toBe(true);
+    // Your name: the form in the "you" panel fits the phone.
+    await page.getByRole("button", { name: YOU }).click();
+    const you = page.getByRole("dialog", { name: YOU });
+    await you.getByRole("button", { name: ME_EDIT }).click();
+    await expect(you.getByLabel("Your name", { exact: true })).toBeInViewport({ ratio: 1 });
+    await you.getByRole("button", { name: "Cancel" }).click();
     expect(await noSideScroll(page)).toBe(true);
   } finally {
     await owner.context.close();
