@@ -11,7 +11,8 @@ import { SubmitButton } from "@/components/submit-button";
 import { SELECT_ROW } from "@/lib/layout";
 import { SELECTION_MAX, toggleId } from "@/lib/selection";
 import { useFilter } from "./use-filter";
-import { SaveToPhone } from "./save-to-phone";
+import { SaveToPhone, SelectZero } from "./save-to-phone";
+import { SaveNote } from "./save-note";
 import { publishTicks } from "./ticks";
 import { ByDevice, useSaveMethod } from "./by-device";
 export { SubmitButton };
@@ -50,7 +51,6 @@ const Tick = () => (
     <path d="M5 12l5 5 9-10" />
   </svg>
 );
-const plural = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
 
 type GridProps = {
   eventId: string; photos: GridPhoto[]; groupName: string; eventTitle: string; retry: (photoId: string) => Promise<void>;
@@ -133,6 +133,8 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
     <section aria-label="Photos">
       {viewable.length > 0 && (
         <div className={SELECT_ROW}>
+          {/* A problem saving to a phone: a short line left of Select, never in the bar (1.8yc). */}
+          <SaveNote />
           <Button kind="underlined" aria-pressed={selecting} onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
             className="ml-auto">
             {selecting ? "Cancel" : "Select"}
@@ -212,11 +214,10 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
             <ByDevice phone={
               <div className="flex min-w-0 flex-1 items-center gap-2">
                 {chosen.length > 0 ? (
-                  <SaveToPhone key={`selection:${chosen.join(",")}`} selection onDone={stopSelecting} eventId={eventId} label={`Save ${plural(chosen.length)} to your phone`}
-                    downloadLabel={`Download ${plural(chosen.length)}`}
+                  <SaveToPhone key={`selection:${chosen.join(",")}`} selection onDone={stopSelecting} eventId={eventId}
                     photos={viewable.filter((p) => chosen.includes(p.id)).map((p) => ({ id: p.id, name: p.name, bytes: p.bytes ?? null, mime: p.mime ?? null }))} />
                 ) : (
-                  <SelectHint />
+                  <SelectZero />
                 )}
               </div>
             } computer={null} />
@@ -232,10 +233,4 @@ function FilteredGrid({ eventId, photos, filterId, filterName, groupName, eventT
       )}
     </section>
   );
-}
-
-// With nothing ticked: "Tick photos to save them" on an iPhone or iPad, "… to download them" on Android.
-function SelectHint() {
-  const verb = useSaveMethod() === "download" ? "download" : "save";
-  return <Button kind="secondary" disabled className="min-w-0 flex-1 whitespace-nowrap opacity-60">Tick photos to {verb} them</Button>;
 }

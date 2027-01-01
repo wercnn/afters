@@ -102,7 +102,7 @@ export function Viewer({ eventId, photos, index, eventTitle, currentUserId, isOw
           {/* An iPhone or iPad saves into Photos through the share sheet (a plain download lands in Files there; owner,
               27 Dec), Android downloads, a computer downloads the original; by device, not width (1.8w). */}
           <ByDevice phone={
-            <SaveToPhone key={photo.id} selection eventId={eventId} label="Save to phone" downloadLabel="Download photo" onDark className="!flex-none"
+            <SaveToPhone key={photo.id} selection eventId={eventId} label="Save to phone" downloadLabel="Download photo" className="!flex-none"
               photos={[{ id: photo.id, name: photo.name, bytes: photo.bytes ?? null, mime: photo.mime ?? null }]} />
           } computer={<a href={`/api/photos/${photo.id}/download`} className={buttonClass("onDark")}>Download photo</a>} />
           {canDelete && (confirming ? (

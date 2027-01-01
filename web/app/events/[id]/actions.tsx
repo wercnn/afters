@@ -16,8 +16,6 @@ const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke
 const PlusIcon = () => <svg {...icon} width={24} height={24} strokeWidth={2.4}><path d="M12 5v14M5 12h14" /></svg>;
 const UploadIcon = () => <svg {...icon}><path d="M12 16V4M7 9l5-5 5 5M4 20h16" /></svg>;
 
-const plural = (n: number) => `${n} ${n === 1 ? "photo" : "photos"}`;
-
 // Phone: one line per button, so labels never wrap. Upload always has the whole first row and the Save button the next.
 const grow = "flex-1 whitespace-nowrap max-lg:px-3 lg:flex-none";
 // On a phone (1.6lb, owner pick 1): one row, a square "+" for Upload beside the wide Save to phone button.
@@ -36,8 +34,6 @@ export function EventActions({ readyIds, eventId, albums, userId, uploaderIds, p
   // Phone: Save to phone for what is shown (no zip on a phone, owner 27 Dec).
   const shownIds = filter ? new Set(filter.ids) : null;
   const toSave = shownIds ? phonePhotos.filter((p) => shownIds.has(p.id)) : phonePhotos;
-  const downloadLabel = `Download ${whose}${plural(toSave.length)}`;
-  const saveLabel = `Save ${whose}${plural(toSave.length)}${filter ? "" : " to your phone"}`;
   // Computer: the ticked photos win over the person, who wins over everyone. Another set remounts the button (key).
   const { selecting, ids: ticked } = useTicks();
   const shown = selecting && ticked.length === 0 ? { ids: [], all: false, whose: "", key: "none" }
@@ -68,7 +64,7 @@ export function EventActions({ readyIds, eventId, albums, userId, uploaderIds, p
         <span className="lg:hidden"><PlusIcon /></span><span className="contents max-lg:hidden"><UploadIcon />Upload photos</span>
       </Button>
       {/* Phone or computer is the device's call, not the width's (1.8w): a computer gets the zip at any width. */}
-      <ByDevice phone={<SaveToPhone key={filterId ?? "all"} eventId={eventId} photos={toSave} label={saveLabel} downloadLabel={downloadLabel} />}
+      <ByDevice phone={<SaveToPhone key={filterId ?? "all"} eventId={eventId} photos={toSave} whose={whose} />}
         computer={<DownloadButton key={shown.key} eventId={eventId} ids={shown.ids} all={shown.all} whose={shown.whose} selecting={shown.key === "none"} />} />
     </div>
     </div>
