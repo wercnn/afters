@@ -112,8 +112,7 @@ test("Download everyone: Preparing, then the zip starts by itself with exactly t
     const zipPath = await saveZip(download, "all");
     expect(names(zipPath)).toEqual(["first.png", "second.png"]);
     for (const f of files) expect(sha(execFileSync("unzip", ["-p", zipPath, f.name], { maxBuffer: 10_000_000 }))).toBe(sha(f.buffer));
-    // When the browser blocks the automatic start, one more press gets the file.
-    // The ready file stays for another press even after the tick has gone back to the arrow.
+    // One more press gets the same file.
     await Promise.all([page.waitForEvent("download"), again.click()]);
     expect(await jobs()).toHaveLength(1);
 
@@ -180,14 +179,22 @@ test("one press: Preparing (double press has one effect), the download starts wh
   const { admin, eventId, jobs, park, finish } = await rowsEvent(page, "prep", 3);
   try {
     const button = bar(page).getByRole("button", { name: "Download 3 photos" });
+    // Hold the first request for 1.2 s, so the fill grows while asking and then across the moment "preparing" arrives.
+    let held = false;
+    await page.route(`**/events/${eventId}*`, async (route) => {
+      const req = route.request();
+      if (req.method() === "POST" && "next-action" in req.headers() && !held) { held = true; await new Promise((r) => setTimeout(r, 1200)); }
+      await route.continue();
+    });
     await button.dblclick();
-    // The fill only ever grows while preparing, also across "asking" turning into "preparing" (the job is parked meanwhile).
+    // The fill only ever grows while preparing, also when "asking" turns into "preparing" (the job is parked meanwhile).
     const fill = bar(page).locator('button[aria-label^="Download"] span[aria-hidden="true"][class*="bg-ink"]');
     const widths: number[] = [];
     await Promise.all([park(1), (async () => {
-      for (let i = 0; i < 14; i++) { widths.push(await fill.evaluate((e) => e.getBoundingClientRect().width)); await page.waitForTimeout(100); }
+      for (let i = 0; i < 30; i++) { widths.push(await fill.evaluate((e) => e.getBoundingClientRect().width)); await page.waitForTimeout(100); }
     })()]);
-    expect(widths.at(-1)!, "the fill grew").toBeGreaterThan(widths[0]);
+    await page.unroute(`**/events/${eventId}*`);
+    expect(widths[5], "the fill grew while asking").toBeGreaterThan(widths[0]);
     for (let i = 1; i < widths.length; i++) expect(widths[i], `fill at sample ${i}: ${widths.join(", ")}`).toBeGreaterThanOrEqual(widths[i - 1]);
     const busy = bar(page).getByRole("button", { name: "Download 3 photos" });
     await expect(busy).toBeDisabled();
