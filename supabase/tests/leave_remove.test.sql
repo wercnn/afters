@@ -2,7 +2,7 @@
 -- Adds Jo (a second member) and Kit (a third member).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(9);
+select plan(10);
 
 insert into auth.users (instance_id, id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values ('00000000-0000-0000-0000-000000000000', '44444444-4444-4444-4444-444444444444',
@@ -39,11 +39,13 @@ select ok(pg_temp.is_member('44444444-4444-4444-4444-444444444444'), 'a member c
 select ok(pg_temp.is_member('11111111-1111-1111-1111-111111111111'), 'a member cannot remove the owner');
 set local role authenticated;
 
--- The owner leaving: 0 rows.
+-- The only owner leaving: the last-owner trigger refuses.
 select pg_temp.login('11111111-1111-1111-1111-111111111111');
-delete from public.group_members where user_id = '11111111-1111-1111-1111-111111111111';
+select throws_ok(
+  $$delete from public.group_members where user_id = '11111111-1111-1111-1111-111111111111'$$,
+  '42501', null, 'the only owner cannot leave (keep_an_owner trigger)');
 reset role;
-select ok(pg_temp.is_member('11111111-1111-1111-1111-111111111111'), 'the owner cannot leave');
+select ok(pg_temp.is_member('11111111-1111-1111-1111-111111111111'), 'the owner is still a member');
 set local role authenticated;
 
 -- The owner removes a member: ok. The member's photo stays.

@@ -38,10 +38,9 @@ select pg_temp.login('11111111-1111-1111-1111-111111111111');
 select throws_ok(
   $$update public.group_members set role = 'member' where user_id = '11111111-1111-1111-1111-111111111111'$$,
   '42501', null, 'the only owner cannot demote themselves');
--- The delete policy stops an owner leaving (0 rows, no error), so the row is still there.
-delete from public.group_members where user_id = '11111111-1111-1111-1111-111111111111';
-select is((select count(*) from public.group_members where user_id = '11111111-1111-1111-1111-111111111111')::int, 1,
-          'the only owner cannot leave');
+select throws_ok(
+  $$delete from public.group_members where user_id = '11111111-1111-1111-1111-111111111111'$$,
+  '42501', null, 'the only owner cannot leave');
 
 -- With a second owner, the first can step down.
 reset role;
@@ -54,9 +53,9 @@ select lives_ok(
   'an owner can step down when another owner exists');
 
 select pg_temp.login('22222222-2222-2222-2222-222222222222');
-delete from public.group_members where user_id = '22222222-2222-2222-2222-222222222222';
-select is((select count(*) from public.group_members where user_id = '22222222-2222-2222-2222-222222222222')::int, 1,
-          'the remaining owner cannot remove themselves after the other stepped down');
+select throws_ok(
+  $$delete from public.group_members where user_id = '22222222-2222-2222-2222-222222222222'$$,
+  '42501', null, 'the remaining owner cannot remove themselves after the other stepped down');
 select lives_ok($$delete from public.groups where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$$,
   'owner can delete the group (member cascade is not blocked by the owner guard)');
 reset role;

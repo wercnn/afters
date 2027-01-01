@@ -1,8 +1,8 @@
 "use server";
 // Remove a member (owner) and Leave group (everyone else), 1.8yhb. Both delete one group_members row as the signed-in
-// user, so RLS decides who may (migration 20270101000000_leave_or_remove.sql: a member may delete their own row unless
-// they own the group; the owner may delete other rows, never their own). Nothing here checks roles itself. Deleting
-// 0 rows is a failure (refused, or already gone). Photos stay: only the membership row goes.
+// user, so RLS decides who may (a member deletes their own row, the owner any row; the keep_an_owner trigger refuses the
+// only owner leaving with 42501). Nothing here checks roles itself. Deleting 0 rows, or any error including that 42501,
+// is a failure with the same clear message. Photos stay: only the membership row goes.
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { supabaseForUser } from "@/lib/supabase-server";
