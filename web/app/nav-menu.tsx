@@ -8,6 +8,10 @@ import { Button, ButtonLink } from "@/components/button";
 import { useFullScreen } from "@/components/use-full-screen";
 import { InviteStatus, useInviteLink } from "@/components/invite-link";
 import { SignOutRow } from "./sign-out-form";
+import { EditForm, useEditing } from "./edit-form";
+import { updateGroupName } from "./edit-actions";
+import { GROUP_NAME_MAX } from "@/lib/edit-rules";
+import { Message } from "@/components/message";
 import { playCue, unlockAudio } from "@/lib/sound";
 import {
   NAV_ROW, NAV_ROW_SUBTITLE, NAV_ROW_TITLE, SIDEBAR_BODY, SIDEBAR_FOOTER, SIDEBAR_NAME, TOPBAR, TOPBAR_NAME, TOPBAR_PIN,
@@ -22,8 +26,8 @@ const LinkIcon = () => (
   <svg {...icon}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
 );
 
-export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId, memberLabel, displayName, nameId, onNavigate, onClose }: {
-  groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string; displayName: string;
+export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId, memberLabel, displayName, isOwner, nameId, onNavigate, onClose }: {
+  groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string; displayName: string; isOwner: boolean;
   nameId?: string; onNavigate?: (href: string) => void; onClose?: () => void;
 }) {
   // In the slide-in menu a link first closes the menu (through history), then navigates; plain clicks only.
@@ -34,6 +38,7 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
   };
   // Sound and a white flash over the sidebar/menu on each invite: after a copy, or as the share sheet opens on a phone. The flash is skipped
   // for reduced motion; each copy bumps the key, so the animation restarts. 90 ms in, so it lands with the shutter click.
+  const rename = useEditing();
   const [flash, setFlash] = useState(0);
   const flashTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(flashTimer.current), []);
@@ -47,10 +52,22 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
   return (
     <div className={`relative ${SIDEBAR_BODY}`}>
       {flash > 0 && <div key={flash} data-testid="flash" aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 animate-[flash_450ms_ease-out_forwards] bg-white opacity-0" />}
-      <div className="flex items-center justify-between gap-2">
-        <p id={nameId} className={`min-w-0 truncate ${SIDEBAR_NAME}`}>
-          <Link href={`/groups/${groupId}`} onClick={go(`/groups/${groupId}`)} className="hover:underline">{groupName}</Link>
-        </p>
+      <div className="flex items-start justify-between gap-2">
+        {rename.editing ? (
+          <>
+          <span id={nameId} className="sr-only">{groupName}</span>{/* the menu dialog is labelled by the group name, also while it is edited */}
+          <EditForm className="min-w-0 flex-1" action={updateGroupName.bind(null, groupId)} onDone={() => rename.close(true)} onCancel={() => rename.close()}
+            fields={[{ name: "name", label: "Group name", value: groupName, max: GROUP_NAME_MAX }]} />
+          </>
+        ) : (
+          <div className="flex min-w-0 items-center gap-2">
+            <p id={nameId} className={`min-w-0 truncate ${SIDEBAR_NAME}`}>
+              <Link href={`/groups/${groupId}`} onClick={go(`/groups/${groupId}`)} className="hover:underline">{groupName}</Link>
+            </p>
+            {isOwner && <Button kind="text" autoFocus={rename.refocus} onClick={rename.open} aria-label="Edit group name">Edit</Button>}
+            {rename.saved && <Message kind="hidden">Saved</Message>}
+          </div>
+        )}
         {onClose && (
           <Button kind="icon" data-close aria-label="Close menu" onClick={onClose}>
             <svg {...icon}><path d="M6 6l12 12M18 6L6 18" /></svg>
@@ -91,7 +108,7 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
 }
 
 export function MobileNav({ initials, ...side }: {
-  initials: string; groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string; displayName: string;
+  initials: string; groupId: string; groupName: string; inviteCode: string; events: NavEvent[]; currentEventId?: string; memberLabel: string; displayName: string; isOwner: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();

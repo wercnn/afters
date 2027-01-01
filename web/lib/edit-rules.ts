@@ -3,6 +3,8 @@
 import { isValidDateString } from "./upload-rules";
 
 export const EVENT_TITLE_MAX = 80;
+export const GROUP_NAME_MAX = 60;
+export const DISPLAY_NAME_MAX = 40;
 
 // The trimmed text, or null when it is not a string, is empty after trimming, or is over `max` characters
 // (counted as characters, not UTF-16 units, as the database counts them).
