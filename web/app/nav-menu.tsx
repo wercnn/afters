@@ -53,20 +53,21 @@ export function Sidebar({ groupId, groupName, inviteCode, events, currentEventId
   return (
     <div className={`relative ${SIDEBAR_BODY}`}>
       {flash > 0 && <div key={flash} data-testid="flash" aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 animate-[flash_450ms_ease-out_forwards] bg-white opacity-0" />}
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <p id={nameId} className={`min-w-0 truncate ${SIDEBAR_NAME}`}>
-            <Link href={`/groups/${groupId}`} onClick={go(`/groups/${groupId}`)} className="hover:underline">{groupName}</Link>
-          </p>
-          {/* Everyone sees the gear; the page decides what each member may change. */}
+      <div className="flex w-full items-center justify-between gap-2">
+        <p id={nameId} className={`min-w-0 flex-1 truncate ${SIDEBAR_NAME}`}>
+          <Link href={`/groups/${groupId}`} onClick={go(`/groups/${groupId}`)} className="hover:underline">{groupName}</Link>
+        </p>
+        {/* The gear sits at the right end of the name's row (owner, 1 Jan), before the phone menu's close button. Everyone
+            sees it; the page decides what each member may change. */}
+        <div className="flex shrink-0 items-center gap-1">
           <ButtonLink kind="icon" href={`/groups/${groupId}/settings`} onClick={go(`/groups/${groupId}/settings`)} aria-label="Group settings" title="Group settings"
             aria-current={settingsCurrent ? "page" : undefined} className={settingsCurrent ? "bg-ink text-white" : ""}><Gear /></ButtonLink>
+          {onClose && (
+            <Button kind="icon" data-close aria-label="Close menu" onClick={onClose}>
+              <svg {...icon}><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </Button>
+          )}
         </div>
-        {onClose && (
-          <Button kind="icon" data-close aria-label="Close menu" onClick={onClose}>
-            <svg {...icon}><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </Button>
-        )}
       </div>
       <ButtonLink kind="main" href={`/groups/${groupId}#new-event`} onClick={go(`/groups/${groupId}#new-event`)}><Plus />New event</ButtonLink>
       <nav aria-label="Events" className="min-h-0 flex-1 overflow-y-auto">
