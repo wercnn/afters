@@ -33,8 +33,8 @@ function settle(r: Answer, set: Dispatch<SetStateAction<Phase>>) {
   set({ k: r.kind === "stuck" ? "stuck" : r.kind === "error" ? "error" : "failed" });
 }
 
-// On a wide screen the message hangs under the buttons, so the row above the grid keeps its height.
-const note = "order-first basis-full text-right lg:absolute lg:top-full lg:right-0 lg:order-none lg:mt-1 lg:basis-auto lg:whitespace-nowrap lg:bg-table";
+// On a wide screen the message sits on the Select row, left of Select (clear of it), so the row above keeps its height.
+const note = "order-first basis-full text-right lg:absolute lg:top-full lg:right-24 lg:order-none lg:mt-4 lg:flex lg:h-11 lg:basis-auto lg:items-center lg:whitespace-nowrap lg:bg-table";
 
 export function DownloadButton({ eventId, ids, all, whose }: {
   eventId: string; ids: string[]; all: boolean; whose: string; // `ids`: the photos covered; `all`: the whole event; `whose`: "", "your " or "Mia’s "

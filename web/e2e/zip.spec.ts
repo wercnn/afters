@@ -264,6 +264,34 @@ test("when the status check keeps failing the button is given back with a messag
   }
 });
 
+test("at 1280 the buttons line up with the Photos by chips (idle, a person, an error), and the message stays clear of Select", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { admin, eventId } = await rowsEvent(page, "align", 3);
+  try {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const download = () => bar(page).getByRole("button", { name: /^Download/ });
+    const chip = page.getByRole("link", { name: /^Everyone/ });
+    const aligned = async () => {
+      const [b, c] = [(await download().boundingBox())!, (await chip.boundingBox())!];
+      expect(Math.abs(b.y + b.height - (c.y + c.height))).toBeLessThanOrEqual(1);
+    };
+    await expect(download()).toBeVisible();
+    await aligned();
+    await page.goto(`/events/${eventId}?by=me`);
+    await expect(bar(page).getByRole("button", { name: "Download your 3 photos" })).toBeVisible();
+    await aligned();
+    await page.route(`**/events/${eventId}*`, (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
+    await download().click();
+    const message = page.getByRole("alert").filter({ hasText: "Couldn’t start that download" });
+    await expect(message).toBeVisible();
+    await aligned();
+    const [m, sel] = [(await message.boundingBox())!, (await page.getByRole("button", { name: "Select", exact: true }).boundingBox())!];
+    expect(sel.x - (m.x + m.width)).toBeGreaterThanOrEqual(12);
+  } finally {
+    await cleanup(admin, eventId);
+  }
+});
+
 test("Everyone with a new photo after a zip builds a new one; one photo is a plain link, never a job; over 500 is refused", async ({ page }) => {
   test.setTimeout(120_000);
   const { admin, eventId, addPhotos, jobs, park, finish } = await rowsEvent(page, "one", 2);
