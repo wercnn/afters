@@ -366,6 +366,18 @@ test("a narrow laptop window still gets the computer download, not Save to phone
   const bar = page.getByTestId("event-actions");
   await expect(bar.getByRole("button", { name: "Download 2 photos" })).toBeVisible();
   await expect(bar.getByRole("button", { name: /to your phone/ })).toBeHidden();
+  // The computer bar's text fits at 390 px: every visible control is on one line, nothing runs off its box or the screen.
+  const boxes = await bar.locator("button, a, p").evaluateAll((els) => els.filter((el) => el.getClientRects().length > 0 && !el.classList.contains("sr-only")).map((el) => {
+    const r = el.getBoundingClientRect();
+    return { text: el.textContent, wraps: el.scrollHeight > el.clientHeight + 1, overflows: el.scrollWidth > el.clientWidth + 1, left: r.left, right: r.right };
+  }));
+  expect(boxes.length).toBeGreaterThan(1);
+  for (const b of boxes) {
+    expect(b.wraps, `${b.text} wraps`).toBe(false);
+    expect(b.overflows, `${b.text} runs off its box`).toBe(false);
+    expect(b.left, `${b.text} inside the screen (left)`).toBeGreaterThanOrEqual(0);
+    expect(b.right, `${b.text} inside the screen (right)`).toBeLessThanOrEqual(390);
+  }
   await page.getByRole("img", { name: /^night-1\.jpg/ }).click();
   await expect(page.getByRole("dialog").getByRole("link", { name: "Download photo" })).toBeVisible();
   await expect(page.getByRole("dialog").getByRole("button", { name: "Save to phone" })).toBeHidden();

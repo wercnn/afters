@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
-import { finishProfile, joinRegulars, SEED_GROUP_ID, signIn, waitForCodeTemplate } from "./helpers";
+import { IPHONE, finishProfile, joinRegulars, SEED_GROUP_ID, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -31,6 +31,7 @@ async function expectChromeThroughout(page: Page, testId: string, settle: () => 
   expect(bad).toEqual([]);
 }
 
+// The 390 px part is a narrow computer window on purpose: it checks the width-driven layout (top bar and menu), not a device.
 test("sidebar and the slide-in menu move between events", async ({ page }) => {
   test.setTimeout(90_000);
   const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
@@ -110,6 +111,7 @@ test("sidebar and the slide-in menu move between events", async ({ page }) => {
 });
 
 // 1.8i: the group name is a link to the group page (members, invite link, New event), in the sidebar and the top bar.
+// The 390 px part is a narrow computer window on purpose: the top bar follows the width, not the device.
 test("the group name links to the group page, in the sidebar and in the phone top bar", async ({ page }) => {
   const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
   let eventId = "";
@@ -140,11 +142,11 @@ test("the group name links to the group page, in the sidebar and in the phone to
 });
 
 // 1.8i shared full-screen helper: Back closes the slide-in menu and stays on the page; a double Close does not leave it.
-test("phone menu: Back closes it, and a double Close stays on the page", async ({ page }) => {
+test("phone menu: Back closes it, and a double Close stays on the page", async ({ browser }) => {
+  const page = await (await browser.newContext(IPHONE)).newPage();
   const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
   let eventId = "";
   try {
-    await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page, `e2e-nav-back-${Date.now()}@example.com`, "/signin?next=/join/seedinvite01");
     await finishProfile(page, "Bo");
     await joinRegulars(page);

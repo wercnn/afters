@@ -2,7 +2,7 @@
 // leaving mid-upload warns, the panel is a dialog on phone, and server errors are readable 503s.
 import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/client-s3";
 import { createClient } from "@supabase/supabase-js";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { deflateSync } from "node:zlib";
 import { IPHONE, expectVisible, finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
 
@@ -63,10 +63,13 @@ async function cleanup(eventId: string) {
 }
 
 // Runs a test body inside a fresh event and always cleans it up.
-function withEvent(body: (page: Page, eventId: string) => Promise<void>) {
-  return async ({ page }: { page: Page }) => {
+// With a device (IPHONE), the test runs in a new context with that identity, not a desktop Chrome at phone width.
+function withEvent(body: (page: Page, eventId: string) => Promise<void>, device?: typeof IPHONE) {
+  return async ({ page: desktop, browser }: { page: Page; browser: Browser }) => {
+    const ctx = device ? await browser.newContext(device) : undefined;
+    const page = ctx ? await ctx.newPage() : desktop;
     const eventId = await newEvent(page);
-    try { await body(page, eventId); } finally { await cleanup(eventId); }
+    try { await body(page, eventId); } finally { await cleanup(eventId); await ctx?.close(); }
   };
 }
 
@@ -122,7 +125,6 @@ test("a failure after Close shows a pill that reopens the panel", withEvent(asyn
 }));
 
 test("on a phone the panel is a dialog that holds focus", withEvent(async (page) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await page.getByLabel("Choose photos").setInputFiles(pic("p.png", 51));
   const dialog = page.getByRole("dialog", { name: "Uploads" });
   await expect(dialog).toBeVisible();
@@ -133,7 +135,7 @@ test("on a phone the panel is a dialog that holds focus", withEvent(async (page)
   await page.keyboard.press("Shift+Tab");
   expect(await inside()).toBe(true);
   await expect(dialog.locator('p[aria-live="polite"]')).toHaveCount(1);
-}));
+}, IPHONE));
 
 test("a 503 from the server shows its message, and Retry works", withEvent(async (page) => {
   await page.route("**/api/uploads/complete", (route) =>
@@ -210,7 +212,6 @@ test("one failed row has Retry but no Retry all", withEvent(async (page) => {
 
 // 1.8i shared full-screen helper: Back closes the phone panel, and the uploads keep running.
 test("on a phone, Back closes the upload panel and the uploads keep running", withEvent(async (page, eventId) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await page.route(PUTS, async (route) => {
     if (route.request().method() !== "PUT") return route.continue();
     await new Promise((r) => setTimeout(r, 3000));
@@ -224,7 +225,7 @@ test("on a phone, Back closes the upload panel and the uploads keep running", wi
   await expectVisible(page.getByRole("button", { name: "Uploading 1…" }));
   await page.getByRole("button", { name: "Uploading 1…" }).click();
   await expect(page.locator('li[data-status="done"]')).toHaveCount(1, { timeout: 30_000 });
-}));
+}, IPHONE));
 
 // 1.8o: on a phone the reopen pill sits above the fixed Upload photos bar, not on top of it.
 test.describe("on a phone (by device: a computer's bar is at the top, ADR-0024)", () => {
@@ -251,7 +252,6 @@ test.describe("on a phone (by device: a computer's bar is at the top, ADR-0024)"
 
 // 1.8u: the phone top bar is pinned (its own stacking context); the open menu must still cover the upload pill.
 test("on a phone the open menu covers the upload pill", withEvent(async (page) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await page.route(PUTS, async (route) => {
     if (route.request().method() !== "PUT") return route.continue();
     await new Promise((r) => setTimeout(r, 6000));
@@ -269,4 +269,4 @@ test("on a phone the open menu covers the upload pill", withEvent(async (page) =
     return !!hit && !!hit.closest(".fixed.inset-0.z-50") && !el.contains(hit);
   });
   expect(onTop).toBe(true);
-}));
+}, IPHONE));
