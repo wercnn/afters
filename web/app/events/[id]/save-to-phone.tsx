@@ -156,6 +156,7 @@ export function SaveToPhone({ eventId, photos, whose = "", label, downloadLabel,
     if (phase.k !== "done") { el.style.transition = "none"; el.style.width = "0"; return; }
     el.style.transition = still ? "none" : "width 0.2s ease-out, opacity 0.3s ease 0.2s";
     el.style.width = "100%"; el.style.opacity = "0";
+    // After the complete-and-fade (0.2 s + 0.3 s delay, about 0.5 s) the fill is put back to empty, unseen, ready for the next run.
     const t = setTimeout(() => { el.style.transition = "none"; el.style.width = "0"; }, still ? 0 : 600);
     return () => clearTimeout(t);
   }, [phase.k, got, of]);
@@ -262,7 +263,7 @@ export function SaveToPhone({ eventId, photos, whose = "", label, downloadLabel,
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") again.cancel(); };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [again]);
+  }, [again.armed, again.cancel]);
 
   if (photos.length === 0) return <p className={`basis-full text-center text-sm text-ink-2 ${className}`}>Nothing to {downloadOnly ? "download" : "save"} yet</p>;
   const busy = phase.k === "preparing";
