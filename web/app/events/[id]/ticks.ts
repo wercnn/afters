@@ -16,6 +16,11 @@ export function publishTicks(selecting: boolean, ids: string[]) {
   subs.forEach((f) => f());
 }
 
+// After a finished download of ticked photos the button asks the grid to end Select mode (owner, 1 Jan): the grid listens here.
+let endHandler: (() => void) | null = null;
+export function onEndSelecting(f: () => void) { endHandler = f; return () => { if (endHandler === f) endHandler = null; }; }
+export function endSelecting() { endHandler?.(); }
+
 export function useTicks(): State {
   return useSyncExternalStore((f) => { subs.add(f); return () => { subs.delete(f); }; }, () => state, () => IDLE);
 }

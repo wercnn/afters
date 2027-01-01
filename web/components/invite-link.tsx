@@ -2,6 +2,7 @@
 // Shared by the group page's "Copy invite link" and the sidebar/menu "Invite friends": one copy routine, one
 // fallback (a selected read-only field when the clipboard is refused), one status line for screen readers.
 import { useEffect, useRef, useState } from "react";
+import { Message } from "@/components/message";
 
 // `onTap` runs synchronously at the start of the tap (to unlock audio inside the gesture). `onDone` runs once per invite:
 // after a successful copy, or as the share sheet opens on a phone (owner, 27 Dec: phones never copy, so waiting for a
@@ -64,9 +65,9 @@ export function InviteStatus({ copied, manualUrl, field }: {
   return (
     <>
       {/* Next to the button, not inside it, so a screen reader announces the result. */}
-      <p role="status" className={manualUrl ? "text-ink-2" : "sr-only"}>
+      <Message kind={manualUrl ? "note" : "hidden"}>
         {manualUrl ? "Couldn’t copy. Copy this link:" : copied ? "Invite link copied" : ""}
-      </p>
+      </Message>
       {manualUrl && (
         <input ref={field} readOnly aria-label="Invite link" value={manualUrl} onFocus={(e) => e.currentTarget.select()}
           className="h-12 w-full border-2 border-ink bg-white px-3 text-[17px]" />

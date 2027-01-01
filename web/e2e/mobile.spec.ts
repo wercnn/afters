@@ -5,7 +5,6 @@ import { deflateSync } from "node:zlib";
 import { IPHONE, finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
-test.use({ viewport: { width: 390, height: 844 } });
 
 // Minimal PNG encoder (64x64 RGB, colourful gradient so the screenshot shows something).
 function crc32(buf: Buffer) {
@@ -34,7 +33,7 @@ function png(r: number, g: number, b: number) {
 
 const pageWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
 
-// A phone, by device (1.8w, ADR-0024): a computer's action bar sticks to the top instead of the bottom.
+// A phone, by device (1.8w, ADR-0024): a computer's action bar is in the page header instead of fixed at the bottom.
 test.describe("on a phone", () => {
   test.use(IPHONE);
   test("390px: no horizontal scroll, uploader names, screenshot", async ({ page }) => {

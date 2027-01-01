@@ -45,10 +45,10 @@ Each press made you wait, and then come back and press again. The owner chose th
 
 **Removed:**
 - "Make a new zip", "Save N photos (zip)", "Made HH:MM" and "Choose again";
-- the Select bar's own download button. Amended (31 Dec, from the mock-up): on a computer the whole bottom Select bar goes; the top button follows the ticks (with nothing ticked, a disabled "Tick photos to download") and Cancel replaces Select above the grid. Select mode stays on after a download of ticked photos, so the button (with its ✓) can be pressed again (an exception to App rule 5). Phones keep their bottom bar;
+- the Select bar's own download button. Amended (31 Dec, from the mock-up): on a computer the whole bottom Select bar goes; the top button follows the ticks (with nothing ticked, a disabled "Tick photos to download") and Cancel replaces Select above the grid. Select mode stays on after a download of ticked photos, so the button (with its ✓) can be pressed again (an exception to App rule 5). **Amendment (1 Jan, owner, from a mock-up): that exception is removed.** After the ✓ (3 s), the ticks clear and Select ends, on a computer as on a phone; a failure keeps the ticks. Phones keep their bottom bar;
 - the `?selection=` address state.
 
-**Always in view:** on a computer the action bar sticks to the top of the page while scrolling, so the button is there after ticking photos far down. Phones keep their bottom bar and Save to phone (decision D).
+**Not sticky:** on a computer the action bar sticks to the top of the page while scrolling, so the button is there after ticking photos far down. Amended (1 Jan, owner): the bar no longer sticks. Stuck, it carried its page-coloured box over the photos. The owner picked "don't stick" over a full-width strip and over floating buttons, with the buttons staying where they are (1.8yf). Phones keep their bottom bar and Save to phone (decision D).
 
 **Phones:** unchanged (ADR-0023, as amended by 1.8w).
 
@@ -74,4 +74,4 @@ This replaces the labels and states above where they differ. Options pages:
 - **Done:** the download starts by itself and the arrow becomes a ✓ for 3 seconds, then goes back to normal. Pressing again gets the same file at once.
 - **Problems:** a short line next to Select, never inside the button.
 
-**Phones** get the same standard in a follow-up (1.8yc): `Save (20)` on an iPhone or iPad, `Download (20)` on Android. The fill there is exact, because the phone fetches each photo itself. The phone still remembers what's already in Photos: it offers `Save (5)` for new uploads, and asks before saving everything again. Batches of 30 on an iPhone read `Save (31–60)`.
+**Phones** get the same standard in a follow-up (1.8yc): `Save (20)` on an iPhone or iPad, `Download (20)` on Android. The fill there is exact, because the phone fetches each photo itself. **Amended (1 Jan, owner): phones no longer remember saves.** There is no `Save (5)` and no "save them again?" question; pressing always saves what is shown or ticked, and the `saved-photos` localStorage memory is gone. Batches of 30 on an iPhone read `Save (31–60)`.

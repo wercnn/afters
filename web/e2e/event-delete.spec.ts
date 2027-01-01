@@ -140,7 +140,7 @@ test("a member sees no Delete event, and the database refuses a direct delete", 
   }
 });
 
-// A phone, by device (1.8w, ADR-0024): a computer's action bar sticks to the top instead of the bottom.
+// A phone, by device (1.8w, ADR-0024): a computer's action bar is in the page header instead of fixed at the bottom.
 test.describe("on a phone", () => {
   test.use(IPHONE);
   test("on a phone the owner's Delete event isn't hidden under the bottom bar", async ({ page }) => {

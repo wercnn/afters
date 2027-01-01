@@ -5,7 +5,7 @@ import { expect, test } from "@playwright/test";
 import { IPHONE, expectVisible, finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
-test.use({ viewport: { width: 390, height: 844 } });
+test.use(IPHONE);
 
 test("the phone top bar stays reachable when the page is scrolled, and stays under the viewer", async ({ page }) => {
   const db = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);

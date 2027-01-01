@@ -34,3 +34,5 @@ Owner decision A. Width was a guess at the device: a sideways iPad got the zip a
 - A download is never called "Saved": it ends on "Download started". When an iPhone or iPad falls back to downloading (no share sheet for files, refused files, a failed share), the button says "Download started (in Files)" and the status line says the photos went to Files, not Photos. Downloads aren't remembered as saved, so the button offers them again.
 
 Alternatives: a server-side guess from the User-Agent header (can't see an iPad's touch screen, so it would still need the client check); `pointer: coarse` media queries (true on touch laptops too).
+
+**Amended (1 Jan, ADR-0024):** the button wording above and the "remembered in localStorage" behaviour (`Saved all N`, offering only the rest) are gone; phones follow the computer's button and remember nothing.

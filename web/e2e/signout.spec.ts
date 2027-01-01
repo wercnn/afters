@@ -3,7 +3,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
 import { deflateSync } from "node:zlib";
-import { finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
+import { IPHONE, finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -61,7 +61,7 @@ test("desktop: the sidebar says who you are and Sign out ends the session (doubl
 });
 
 test.describe("phone", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  test.use({ ...IPHONE, isMobile: true });
 
   test("the menu has Sign out too, and signing out from the open menu leaves the sign-in page on screen", async ({ page }) => {
     await setup(page, "phone");
