@@ -141,11 +141,10 @@ test("1280 px: the panel is drawn above the upload corner panel", async ({ page 
     expect(top).toBe("Your account");
     // Whatever the uploader has on screen, a click outside the you panel is swallowed by the backdrop.
     const corner = page.getByRole("region", { name: "Uploads" });
-    if (await corner.count()) {
-      const c = (await corner.boundingBox())!;
-      const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.getAttribute("data-testid"), [c.x + c.width / 2, c.y + c.height / 2]);
-      expect(hit).toBe("you-backdrop");
-    }
+    await expect(corner).toBeVisible(); // the test sets up a stalled upload, so the corner panel must be there
+    const c = (await corner.boundingBox())!;
+    const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.getAttribute("data-testid"), [c.x + c.width / 2, c.y + c.height / 2]);
+    expect(hit).toBe("you-backdrop");
   } finally { await cleanup(id); }
 });
 

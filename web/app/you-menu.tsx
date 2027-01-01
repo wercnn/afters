@@ -20,7 +20,7 @@ export function YouMenu({ initials, displayName, email }: { initials: string; di
     <div className="relative shrink-0">
       <Button kind="icon" ref={button} aria-label="Your account" aria-haspopup="dialog" aria-expanded={open} onClick={() => {
         const r = button.current!.getBoundingClientRect();
-        setAt({ top: r.bottom + 4, right: Math.max(0, window.innerWidth - r.right) });
+        setAt({ top: r.bottom + 4, right: Math.max(0, document.documentElement.clientWidth - r.right) });
         setOpen(true);
       }}>
         <span aria-hidden="true" className="flex size-8 items-center justify-center bg-ink text-sm font-bold text-white">{initials}</span>
