@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanDate, dateRange, cleanText, EVENT_TITLE_MAX } from "../lib/edit-rules";
+import { cleanDate, dateRange, cleanText, DISPLAY_NAME_MAX, EVENT_TITLE_MAX, GROUP_NAME_MAX } from "../lib/edit-rules";
 
 describe("cleanText", () => {
   it("trims", () => expect(cleanText("  Pub night \n", EVENT_TITLE_MAX)).toBe("Pub night"));
@@ -9,6 +9,12 @@ describe("cleanText", () => {
   it("allows exactly the limit and refuses one more (server side, whatever the input's maxLength says)", () => {
     expect(cleanText("a".repeat(80), EVENT_TITLE_MAX)).toHaveLength(80);
     expect(cleanText("a".repeat(81), EVENT_TITLE_MAX)).toBeNull();
+  });
+  it("group names allow 60 and display names 40 characters", () => {
+    expect(cleanText("a".repeat(60), GROUP_NAME_MAX)).not.toBeNull();
+    expect(cleanText("a".repeat(61), GROUP_NAME_MAX)).toBeNull();
+    expect(cleanText("🎉".repeat(40), DISPLAY_NAME_MAX)).not.toBeNull();
+    expect(cleanText("🎉".repeat(41), DISPLAY_NAME_MAX)).toBeNull();
   });
   it("counts characters, not UTF-16 units, like the database", () => {
     expect(cleanText("🎉".repeat(80), EVENT_TITLE_MAX)).not.toBeNull();
