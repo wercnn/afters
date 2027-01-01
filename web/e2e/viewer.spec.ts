@@ -2,7 +2,7 @@ import { DeleteObjectsCommand, ListObjectsV2Command, S3Client } from "@aws-sdk/c
 import { createClient } from "@supabase/supabase-js";
 import { expect, test } from "@playwright/test";
 import { deflateSync } from "node:zlib";
-import { IPHONE_UA, finishProfile, joinRegulars, SEED_GROUP_ID, signIn, waitForCodeTemplate } from "./helpers";
+import { IPHONE, IPHONE_UA, finishProfile, joinRegulars, SEED_GROUP_ID, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -27,7 +27,7 @@ function png(r: number, g: number, b: number) {
   ]);
 }
 
-test("viewer: position, arrows and keys, Escape returns focus, Keep it cancels a delete", async ({ page }) => {
+test("viewer: position, arrows and keys, Escape returns focus, Keep it cancels a delete", async ({ page, browser }) => {
   test.setTimeout(150_000);
   const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
   await admin.storage.createBucket(process.env.S3_BUCKET!);
@@ -59,9 +59,11 @@ test("viewer: position, arrows and keys, Escape returns focus, Keep it cancels a
     await expect(dialog.getByText("1 of 3")).toBeVisible();
     if (process.env.UPDATE_SCREENSHOTS === "1") {
       await page.screenshot({ path: "../docs/screenshots/viewer-desktop-1280.png" });
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.screenshot({ path: "../docs/screenshots/viewer-mobile-390.png" });
-      await page.setViewportSize({ width: 1280, height: 720 });
+      // An iPhone (same session), not a desktop Chrome at phone width.
+      const phone = await (await browser.newContext({ ...IPHONE, storageState: await page.context().storageState() })).newPage();
+      await phone.goto(page.url());
+      await phone.getByRole("button", { name: /, by Vee$/ }).first().click();
+      await phone.screenshot({ path: "../docs/screenshots/viewer-mobile-390.png" });
     }
     await expect(dialog.getByText("Uploaded by you")).toBeVisible();
     const name = async () => dialog.getByRole("img").getAttribute("alt");
@@ -124,7 +126,7 @@ test("viewer: Back closes it, Close then Back leaves the page, swipe moves betwe
   test.setTimeout(150_000);
   const admin = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!);
   await admin.storage.createBucket(process.env.S3_BUCKET!);
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  const context = await browser.newContext(IPHONE);
   const page = await context.newPage();
   let eventId = "";
   try {

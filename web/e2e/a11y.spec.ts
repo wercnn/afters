@@ -2,7 +2,7 @@
 // panel staying clear of the Upload photos / Download photo buttons.
 import { createClient } from "@supabase/supabase-js";
 import { expect, test, type Page } from "@playwright/test";
-import { finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
+import { IPHONE, finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -49,7 +49,7 @@ test("Copy invite link: success is announced next to the button; a clipboard fai
 });
 
 test.describe("phone", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  test.use(IPHONE);
 
   test("the upload panel gives focus back to Upload photos when it closes, by Close, Escape or Back", async ({ page }) => {
     const eventId = await newEvent(page, "phone");

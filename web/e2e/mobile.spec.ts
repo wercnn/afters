@@ -5,7 +5,6 @@ import { deflateSync } from "node:zlib";
 import { IPHONE, finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
-test.use({ viewport: { width: 390, height: 844 } });
 
 // Minimal PNG encoder (64x64 RGB, colourful gradient so the screenshot shows something).
 function crc32(buf: Buffer) {

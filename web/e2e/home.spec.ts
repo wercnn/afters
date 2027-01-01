@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
-import { finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
+import { IPHONE, finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
 
 test.beforeAll(waitForCodeTemplate);
 
@@ -20,7 +20,7 @@ test("signed out, / goes to the sign-in page", async ({ page }) => {
   await expect(page).toHaveURL(/\/signin$/);
 });
 
-test("a new user starts a group, and / then goes straight into it", async ({ page }) => {
+test("a new user starts a group, and / then goes straight into it", async ({ page, browser }) => {
   const db = admin();
   const groupName = `E2E group 🍻 友達 ${Date.now()}`;
   try {
@@ -33,8 +33,10 @@ test("a new user starts a group, and / then goes straight into it", async ({ pag
     await expect(page.getByText("Signed in as Hollis", { exact: true })).toBeVisible();
 
     if (process.env.UPDATE_SCREENSHOTS === "1") {
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.screenshot({ path: "../docs/screenshots/start-group-mobile-390.png", fullPage: true });
+      // The phone shot is an iPhone (same session), not a desktop Chrome at phone width.
+      const phone = await (await browser.newContext({ ...IPHONE, storageState: await page.context().storageState() })).newPage();
+      await phone.goto("/");
+      await phone.screenshot({ path: "../docs/screenshots/start-group-mobile-390.png", fullPage: true });
     }
 
     // Empty and whitespace-only names are refused.
