@@ -488,6 +488,7 @@ test("Select 2 of 3 photos: the zip holds exactly those 2; Cancel and Escape cle
     expect((await admin.from("jobs").select("id").eq("type", "build_zip").eq("payload->>event_id", eventId)).data).toHaveLength(0);
     const sels = async () => (await admin.from("jobs").select("id").eq("type", "build_selection_zip").eq("payload->>event_id", eventId)).data ?? [];
     expect(await sels()).toHaveLength(1);
+    await expect(bar(page).getByRole("button", { name: "Download 2 photos" })).toHaveAttribute("data-state", "done");
     await Promise.all([page.waitForEvent("download"), bar(page).getByRole("button", { name: "Download 2 photos" }).click()]);
     // Another member can't fetch this person's selection zip, even with the job id.
     const other = await browser.newContext();

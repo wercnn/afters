@@ -88,7 +88,8 @@ export function DownloadButton({ eventId, ids, all, whose }: {
       {phase.k === "stuck" && <Message kind="note" className={note}>Taking a while. Your photos are fine.</Message>}
       {phase.k === "lost" && <Message kind="error" className={note}>Couldn’t check on the download. Try again.</Message>}
       {phase.k === "error" && <Message kind="error" className={note}>Couldn’t start that download. Please try again.</Message>}
-      {phase.k === "ready" && <Message kind="hidden">Download started</Message>}
+      {/* Always mounted, filled only when ready, so screen readers announce the change. */}
+      <Message kind="hidden">{phase.k === "ready" ? "Download started" : ""}</Message>
       <Button kind="secondary" disabled={busy} aria-busy={busy || undefined} onClick={press} className={grow}
         data-state={phase.k === "ready" ? "done" : undefined}>
         {busy ? <><Spinner />Preparing {plural(n)}…</> : (
