@@ -105,6 +105,12 @@ export function EditForm({ action, fields, onDone, onCancel, headingClass, class
   const done = useRef(onDone);
   useEffect(() => { done.current = onDone; });
   useEffect(() => { if (state?.ok) done.current(); }, [state]);
+  // A refused save: Save was disabled while sending, so focus can have dropped out of the form, where Escape (Cancel)
+  // no longer reaches it. Put it back in the first field, so the keyboard user can fix the value or press Escape.
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state && !state.ok && !formRef.current?.contains(document.activeElement)) formRef.current?.querySelector<HTMLElement>("input, textarea")?.focus();
+  }, [state]);
   const lengths = values.map(trimmedLength);
   const tooLong = fields.some((f, i) => !!f.max && lengths[i] > f.max);
   const heading = headingClass !== undefined;
@@ -115,7 +121,7 @@ export function EditForm({ action, fields, onDone, onCancel, headingClass, class
   );
   const error = state && !state.ok && <Message kind="error">{state.message}</Message>;
   return (
-    <form action={formAction} className={`flex flex-col ${heading ? "-mb-1 gap-4" : "gap-3"} ${className ?? ""}`}
+    <form ref={formRef} action={formAction} className={`flex flex-col ${heading ? "-mb-1 gap-4" : "gap-3"} ${className ?? ""}`}
       onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); onCancel(); } }}>
       {heading ? field(fields[0], 0) : fields.map(field)}
       {!heading && error}

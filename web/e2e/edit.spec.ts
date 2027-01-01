@@ -116,8 +116,9 @@ test("event: only the group's owner can edit; Save updates the page, the menu an
     await f.name.fill("\u200b\u2060"); await f.save.click(); // only invisible characters: refused like blanks
     await expect(f.alert).toContainText("1 to 80 characters");
     expect((await admin.from("events").select("title").eq("id", w.eventId).single()).data?.title).toBe(w.title);
-    // Escape is heard from inside the form only. A refused Save disables the button while it sends, which can drop focus to the page, so put it back in the field first.
-    await f.name.focus();
+    // A refused Save disabled the button while it sent, which could drop focus to the page, where Escape isn't heard.
+    // The form puts focus back in the field (1.8xk), so the keyboard user can press Escape straight away.
+    await expect(f.name).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(f.name).toHaveCount(0);
 
