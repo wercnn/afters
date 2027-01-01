@@ -40,6 +40,8 @@ test("invite link: sign in with a code, come back to the invite, join; joining a
   await joinRegulars(page);
   await expect(page).toHaveURL(/\/groups\/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa$/);
   await expect(page.getByRole("heading", { name: "New event" })).toBeVisible();
+  await page.getByRole("link", { name: "Group settings" }).click();
+  await expect(page).toHaveURL(/\/groups\/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\/settings$/);
   const members = page.getByRole("region", { name: "Members" });
   await expect(members).toContainText("Jo, that’s you");
   await expect(members).toContainText("Alex (owner)");

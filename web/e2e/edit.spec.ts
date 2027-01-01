@@ -173,7 +173,8 @@ async function editInSidebar(page: Page, edit: string, label: string, max: numbe
   return side;
 }
 
-test("group name: only the owner edits it; emoji and non-Latin text; the menu updates", async ({ browser }) => {
+const GEAR = "Group settings";
+test("group name: only the owner edits it, on the settings page; emoji and non-Latin text; the menu updates", async ({ browser }) => {
   test.setTimeout(120_000);
   const w = await world("group");
   const member = await open(browser, "sam", `/groups/${w.id}`);
@@ -181,19 +182,28 @@ test("group name: only the owner edits it; emoji and non-Latin text; the menu up
   try {
     await member.page.getByRole("button", { name: YOU }).click();
     await expect(member.page.getByRole("button", { name: ME_EDIT })).toBeVisible();
-    await expect(member.page.getByRole("button", { name: GROUP_EDIT })).toHaveCount(0);
-    const side = await editInSidebar(owner.page, GROUP_EDIT, "Group name", 60);
-    await expect(side.getByRole("link", { name: `${WEIRD} ${STAMP}` })).toBeVisible();
-    await expect(side.getByRole("button", { name: GROUP_EDIT })).toBeFocused();
+    await member.page.keyboard.press("Escape");
+    await expect(member.page.getByRole("button", { name: GROUP_EDIT })).toHaveCount(0); // no Edit in the sidebar any more
+    await member.page.getByRole("link", { name: GEAR }).click();
+    await expect(member.page.getByRole("heading", { name: "Group settings", level: 1 })).toBeVisible();
+    await expect(member.page.getByRole("button", { name: GROUP_EDIT })).toHaveCount(0); // a member sees no Edit
+    await owner.page.getByTestId("sidebar").getByRole("link", { name: GEAR }).click();
+    await expect(owner.page).toHaveURL(`/groups/${w.id}/settings`);
+    const main = owner.page.getByRole("main");
+    await editInSidebar(owner.page, GROUP_EDIT, "Group name", 60, main);
+    await expect(main.getByTestId("group-name")).toHaveText(`${WEIRD} ${STAMP}`);
+    await expect(owner.page.getByTestId("sidebar").getByRole("link", { name: `${WEIRD} ${STAMP}` })).toBeVisible();
+    await expect(main.getByRole("button", { name: GROUP_EDIT })).toBeFocused();
     expect((await admin.from("groups").select("name").eq("id", w.id).single()).data?.name).toBe(`${WEIRD} ${STAMP}`);
     await member.page.reload();
     await expect(member.page.getByTestId("sidebar").getByRole("link", { name: `${WEIRD} ${STAMP}` })).toBeVisible();
+    await expect(member.page.getByTestId("group-name")).toHaveText(`${WEIRD} ${STAMP}`);
     // Demoted: RLS refuses, the form stays open with the typed value.
     await admin.from("group_members").update({ role: "member" }).eq("group_id", w.id).eq("user_id", people.olive.id);
-    await side.getByRole("button", { name: GROUP_EDIT }).click(); await side.getByLabel("Group name", { exact: true }).fill("Typed while demoted");
-    await side.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(side.getByRole("alert")).toHaveText("Couldn’t save. Please try again.");
-    await expect(side.getByLabel("Group name", { exact: true })).toHaveValue("Typed while demoted");
+    await main.getByRole("button", { name: GROUP_EDIT }).click(); await main.getByLabel("Group name", { exact: true }).fill("Typed while demoted");
+    await main.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(main.getByRole("alert")).toHaveText("Couldn’t save. Please try again.");
+    await expect(main.getByLabel("Group name", { exact: true })).toHaveValue("Typed while demoted");
   } finally {
     await owner.context.close(); await member.context.close();
     await admin.from("groups").delete().eq("id", w.id);
@@ -220,7 +230,7 @@ test("your name: anyone edits their own, in the \"you\" panel", async ({ browser
 });
 const page_side = (page: Page) => page.getByTestId("sidebar");
 
-test("phone (390 px): the forms fit; Escape closes a form, not the menu; Back closes the menu", async ({ browser }) => {
+test("phone (390 px): the forms fit; Escape closes a form; Back closes the menu", async ({ browser }) => {
   test.setTimeout(180_000);
   const w = await world("phone");
   const owner = await open(browser, "olive", `/events/${w.eventId}`, IPHONE);
@@ -234,13 +244,16 @@ test("phone (390 px): the forms fit; Escape closes a form, not the menu; Back cl
     await f.save.click();
     await expect(page.getByText("✓ Saved")).toBeVisible();
     expect(await noSideScroll(page)).toBe(true);
+    // Group name: the form on the settings page fits; Escape closes it.
+    await page.goto(`/groups/${w.id}/settings`);
+    await page.getByRole("button", { name: GROUP_EDIT }).click();
+    await expect(page.getByLabel("Group name", { exact: true })).toBeInViewport({ ratio: 1 });
+    expect(await noSideScroll(page)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(page.getByLabel("Group name", { exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "All events" }).click();
     const menu = page.getByRole("dialog");
-    await menu.getByRole("button", { name: GROUP_EDIT }).click();
-    await expect(menu.getByLabel("Group name", { exact: true })).toBeInViewport({ ratio: 1 });
-    await page.keyboard.press("Escape");
-    await expect(menu.getByLabel("Group name", { exact: true })).toHaveCount(0);
-    await expect(menu).toBeVisible(); // the form closed, the menu stayed
+    await expect(menu.getByRole("button", { name: GROUP_EDIT })).toHaveCount(0); // the menu has the gear, not Edit
     await expect(menu.getByRole("button", { name: ME_EDIT })).toHaveCount(0); // Change name lives in the "you" menu now (1.8yg)
     await page.goBack();
     await expect(menu).toBeHidden();
