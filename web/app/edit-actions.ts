@@ -5,7 +5,7 @@
 // is a failure too.
 import { revalidatePath } from "next/cache";
 import { supabaseForUser } from "@/lib/supabase-server";
-import { cleanDate, cleanText, EVENT_TITLE_MAX } from "@/lib/edit-rules";
+import { cleanDate, cleanText, DISPLAY_NAME_MAX, EVENT_TITLE_MAX, GROUP_NAME_MAX } from "@/lib/edit-rules";
 
 export type EditResult = { ok: true } | { ok: false; message: string } | null;
 
@@ -29,4 +29,20 @@ export async function updateEvent(eventId: string, _prev: EditResult, form: Form
   const date = cleanDate(form.get("date"));
   if (!date) return { ok: false, message: "Pick a date between 2000 and a year from today." };
   return save("events", eventId, { title, date });
+}
+
+export async function updateGroupName(groupId: string, _prev: EditResult, form: FormData): Promise<EditResult> {
+  const name = cleanText(form.get("name"), GROUP_NAME_MAX);
+  if (!name) return { ok: false, message: `Give the group a name of 1 to ${GROUP_NAME_MAX} characters.` };
+  return save("groups", groupId, { name });
+}
+
+// Yourself: the id comes from the session, never from the form.
+export async function updateMyName(_prev: EditResult, form: FormData): Promise<EditResult> {
+  const name = cleanText(form.get("name"), DISPLAY_NAME_MAX);
+  if (!name) return { ok: false, message: `Type a name of 1 to ${DISPLAY_NAME_MAX} characters.` };
+  const supabase = await supabaseForUser();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { ok: false, message: "Couldn’t save. Please try again." };
+  return save("profiles", user.id, { display_name: name });
 }
