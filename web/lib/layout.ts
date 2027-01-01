@@ -27,7 +27,7 @@ export const EVENT_ACTIONS_BAR =
 // right-aligned: the wrapper is zero-height, the bar hangs above it (bottom-4, so the buttons' bottom edge is the chips'),
 // and the left block of the header leaves room for it (EVENT_ACTIONS_ROOM). Below that it is a plain row.
 export const EVENT_ACTIONS_WRAP = "relative z-[5] lg:-mb-6 lg:h-0 lg:self-stretch";
-export const EVENT_ACTIONS_STICKY =
+export const EVENT_ACTIONS_COMPUTER =
   "flex flex-wrap items-center justify-end gap-2 bg-table py-2 lg:absolute lg:right-0 lg:bottom-4 lg:h-16 lg:flex-nowrap";
 // Before the page knows the device (server render): a phone-sized window gets the fixed bottom bar, a wide one the computer's.
 export const EVENT_ACTIONS_WRAP_PRE = `contents lg:block lg:relative lg:z-[5] lg:-mb-6 lg:h-0 lg:self-stretch`;

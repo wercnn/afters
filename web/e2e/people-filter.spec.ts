@@ -44,7 +44,7 @@ async function cleanup(db: SupabaseClient, eventId: string, groupId: string) {
 }
 
 for (const size of SIZES) {
-  // 390 px is a phone (by device, ADR-0024): a narrow computer window has the sticky bar as a row between the two.
+  // 390 px is a phone (by device, ADR-0024): a narrow computer window has the bar as a row between the two.
   test.describe(`at ${size.width}px`, () => {
     if (size.width === 390) test.use({ userAgent: IPHONE.userAgent, hasTouch: true });
   test(`Photos by: one row of squares is the filter, at ${size.width}px`, async ({ page }) => {
