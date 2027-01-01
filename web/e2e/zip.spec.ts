@@ -181,7 +181,7 @@ test("one press: Preparing (double press has one effect), the download starts wh
     const button = bar(page).getByRole("button", { name: "Download 3 photos" });
     await button.dblclick();
     await park(1);
-    const busy = bar(page).getByRole("button", { name: "Preparing 3 photos…" });
+    const busy = bar(page).getByRole("button", { name: "Download 3 photos" });
     await expect(busy).toBeDisabled();
     await expect(busy).toHaveAttribute("aria-busy", "true");
     expect(await jobs()).toHaveLength(1);
@@ -189,14 +189,14 @@ test("one press: Preparing (double press has one effect), the download starts wh
     await page.getByRole("button", { name: "Select", exact: true }).click();
     await page.getByRole("button", { name: /^p0\.jpg/ }).click();
     await page.getByRole("button", { name: /^p1\.jpg/ }).click();
-    await expect(bar(page).getByRole("button", { name: "Download 2 photos" })).toBeEnabled();
+    await expect(bar(page).getByRole("button", { name: "Download 2 ticked photos" })).toBeEnabled();
     await page.getByRole("button", { name: /^p1\.jpg/ }).click();
     await page.getByRole("button", { name: /^p0\.jpg/ }).click();
-    await expect(bar(page).getByRole("button", { name: "Tick photos to download" })).toBeDisabled(); // nothing ticked
+    await expect(bar(page).getByRole("button", { name: "Download 0 ticked photos" })).toBeDisabled(); // nothing ticked
     await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(bar(page).getByRole("button", { name: "Download 3 photos" })).toBeEnabled(); // reset, not "Preparing"
     await bar(page).getByRole("button", { name: "Download 3 photos" }).click(); // joins the job in flight
-    await expect(bar(page).getByRole("button", { name: "Preparing 3 photos…" })).toBeDisabled();
+    await expect(bar(page).getByRole("button", { name: "Download 3 photos" })).toBeDisabled();
     expect(await jobs()).toHaveLength(1);
     // The zip finishes while the page is open: the download starts by itself.
     const [download] = await Promise.all([page.waitForEvent("download", { timeout: 20_000 }), finish((await jobs())[0].id)]);
@@ -223,12 +223,12 @@ test("a failed zip says so and pressing again retries; Taking a while after 10 m
     const press = () => bar(page).getByRole("button", { name: "Download 2 photos" }).click();
     await press();
     await park(1);
-    await expect(bar(page).getByRole("button", { name: "Preparing 2 photos…" })).toBeDisabled();
+    await expect(bar(page).getByRole("button", { name: "Download 2 photos" })).toBeDisabled();
     await admin.from("jobs").update({ status: "failed", error: "test" }).eq("id", (await jobs())[0].id);
     await expect(page.getByRole("alert").filter({ hasText: "The zip didn’t finish. Your photos are fine." })).toBeVisible({ timeout: 10_000 });
     await press(); // retry
     await park(2);
-    await expect(bar(page).getByRole("button", { name: "Preparing 2 photos…" })).toBeDisabled();
+    await expect(bar(page).getByRole("button", { name: "Download 2 photos" })).toBeDisabled();
     await expect(page.getByText("The zip didn’t finish")).toBeHidden();
     // Pending for over 10 minutes: Taking a while, and the button can be pressed again for a new zip.
     await admin.from("jobs").update({ created_at: new Date(Date.now() - 11 * 60_000).toISOString() }).eq("id", (await jobs())[1].id);
@@ -253,21 +253,21 @@ test("when the status check keeps failing the button is given back with a messag
   try {
     await bar(page).getByRole("button", { name: "Download 2 photos" }).click();
     await park(1);
-    await expect(bar(page).getByRole("button", { name: "Preparing 2 photos…" })).toBeDisabled();
+    await expect(bar(page).getByRole("button", { name: "Download 2 photos" })).toBeDisabled();
     await page.route(`**/events/${eventId}*`, (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
     await expect(page.getByRole("alert").filter({ hasText: "Couldn’t check on the download. Try again." })).toBeVisible({ timeout: 25_000 });
     await page.unroute(`**/events/${eventId}*`);
     await bar(page).getByRole("button", { name: "Download 2 photos" }).click(); // pressable; joins the job in flight
-    await expect(bar(page).getByRole("button", { name: "Preparing 2 photos…" })).toBeDisabled();
+    await expect(bar(page).getByRole("button", { name: "Download 2 photos" })).toBeDisabled();
     expect(await jobs()).toHaveLength(1);
   } finally {
     await cleanup(admin, eventId);
   }
 });
 
-test("at 1280 the buttons line up with the Photos by chips and nothing on that row moves (idle, a person, Preparing, Ready, Select, an error)", async ({ page }) => {
+test("at 1280 the buttons line up with the Photos by chips and nothing on that row moves (Everyone, a person, Select 0/1/3, busy, done, reset, an error)", async ({ page }) => {
   test.setTimeout(180_000);
-  const { admin, eventId, addPhotos, park, finish, jobs } = await rowsEvent(page, "align", 3);
+  const { admin, eventId, park, finish, jobs } = await rowsEvent(page, "align", 3);
   try {
     // Seven more people with a photo each, so the chips wrap onto a second line beside the bar.
     for (let i = 0; i < 7; i++) {
@@ -276,43 +276,66 @@ test("at 1280 the buttons line up with the Photos by chips and nothing on that r
       await admin.from("photos").insert({ event_id: eventId, uploader_id: u.user!.id, storage_key: `x/${eventId}/o${i}`, sha256: `${eventId}-o${i}`,
         status: "ready", thumb_key: `x/${eventId}/o${i}-thumb`, original_filename: `o${i}.jpg` });
     }
-    void addPhotos;
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`/events/${eventId}`);
-    const download = () => bar(page).getByRole("button", { name: /^(Download|Preparing|Tick)/ });
+    // The download button or link, whatever the count.
+    const download = () => bar(page).locator('button[aria-label^="Download"], a[aria-label^="Download"]');
     const chip = page.getByRole("link", { name: /^Everyone/ });
     const header = page.locator("main > header");
     const chips = page.getByRole("group", { name: "Photos by" }); // all the chips: the bar lines up with its last line
     await expect(download()).toBeVisible();
     const still = async () => {
+      await page.evaluate(() => window.scrollTo(0, 0)); // ticking a photo far down scrolls the page
       const [b, c, g, h] = [(await download().boundingBox())!, (await chip.boundingBox())!, (await chips.boundingBox())!, (await header.boundingBox())!];
       expect(Math.abs(b.y + b.height - (g.y + g.height)), "button bottom vs chips bottom").toBeLessThanOrEqual(1);
-      return { chipY: Math.round(c.y), headerH: Math.round(h.height), barX: Math.round(b.x + b.width) };
+      return { chipY: Math.round(c.y), headerH: Math.round(h.height), width: Math.round(b.width), left: Math.round(b.x) };
     };
     const idle = await still();
     expect((await chips.boundingBox())!.height, "the chips wrap onto two lines").toBeGreaterThan(60);
     const same = async (what: string) => expect(await still(), what).toEqual(idle);
-    // Press: Preparing, then finished: the same label with a tick. The chips and the header don't move, nor does the bar's right edge.
+    // A person (3 photos) and back.
+    await chips.getByRole("link", { name: /^Zia/ }).click();
+    await expect(bar(page).getByRole("button", { name: "Download your 3 photos" })).toBeVisible();
+    await same("a person");
+    await chip.click();
+    await expect(download()).toHaveAttribute("aria-label", "Download 10 photos");
+    // Select with 0, 1 and 3 ticked.
+    await page.getByRole("button", { name: "Select", exact: true }).click();
+    await expect(download()).toHaveAttribute("aria-label", "Download 0 ticked photos");
+    await same("Select, 0 ticked");
+    await page.getByRole("button", { name: /^p0\.jpg/ }).click();
+    await expect(download()).toHaveAttribute("aria-label", "Download photo");
+    await same("Select, 1 ticked");
+    await page.getByRole("button", { name: /^p1\.jpg/ }).click();
+    await page.getByRole("button", { name: /^p2\.jpg/ }).click();
+    await expect(download()).toHaveAttribute("aria-label", "Download 3 ticked photos");
+    await same("Select, 3 ticked");
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await expect(download()).toHaveAttribute("aria-label", "Download 10 photos");
+    // Press: busy (the words don't change), then done (a tick), then back to the arrow after about 3 s.
     await download().click();
     await park(1);
-    await expect(bar(page).getByRole("button", { name: /^Preparing/ })).toBeVisible();
-    await same("Preparing");
+    await expect(download()).toBeDisabled();
+    await expect(download()).toHaveAttribute("aria-busy", "true");
+    await expect(download()).toContainText("Download (10)");
+    await same("busy");
     await finish((await jobs())[0].id);
     await expect(download()).toHaveAttribute("data-state", "done", { timeout: 20_000 });
-    await same("Ready");
-    await page.getByRole("button", { name: "Select", exact: true }).click();
-    await expect(bar(page).getByRole("button", { name: "Tick photos to download" })).toBeVisible();
-    await same("Select");
-    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await same("done");
+    await expect(download()).not.toHaveAttribute("data-state", "done", { timeout: 10_000 });
+    await same("after the tick went back");
+    // A second press still gets the ready file at once: no new job.
+    await Promise.all([page.waitForEvent("download"), download().click()]);
+    expect(await jobs()).toHaveLength(1);
     // A person, and an error on the Select row (the message is clear of Select).
     await page.goto(`/events/${eventId}?by=me`);
     await expect(bar(page).getByRole("button", { name: "Download your 3 photos" })).toBeVisible();
-    await still();
+    await same("a person, reloaded");
     await page.route(`**/events/${eventId}*`, (route) => (route.request().method() === "POST" ? route.abort() : route.fallback()));
     await download().click();
     const message = page.getByRole("alert").filter({ hasText: "Couldn’t start that download" });
     await expect(message).toBeVisible();
-    await still();
+    await same("an error");
     const [m, sel] = [(await message.boundingBox())!, (await page.getByRole("button", { name: "Select", exact: true }).boundingBox())!];
     expect(sel.x - (m.x + m.width)).toBeGreaterThanOrEqual(12);
   } finally {
@@ -331,7 +354,7 @@ test("Everyone with a new photo after a zip builds a new one; one photo is a pla
     await page.reload();
     await bar(page).getByRole("button", { name: "Download 3 photos" }).click();
     await park(2);
-    await expect(bar(page).getByRole("button", { name: "Preparing 3 photos…" })).toBeDisabled();
+    await expect(bar(page).getByRole("button", { name: "Download 3 photos" })).toBeDisabled();
 
     // One ticked photo: "Download photo", a link to its original. No zip job.
     await page.getByRole("button", { name: "Select", exact: true }).click();
@@ -347,7 +370,8 @@ test("Everyone with a new photo after a zip builds a new one; one photo is a pla
     // 501 of someone's photos: too many for one zip. Everyone has no cap.
     await addPhotos(3, 504);
     await page.goto(`/events/${eventId}?by=me`);
-    await expect(bar(page).getByRole("button", { name: "Too many to zip at once (500 max). Use Select." })).toBeDisabled();
+    await expect(bar(page).getByRole("button", { name: "Download your 504 photos" })).toBeDisabled();
+    await expect(page.getByText("Too many to zip at once (500 max). Use Select.")).toBeVisible();
     await page.goto(`/events/${eventId}`);
     await expect(bar(page).getByRole("button", { name: "Download 504 photos" })).toBeEnabled();
   } finally {
@@ -456,7 +480,7 @@ test("Select 2 of 3 photos: the zip holds exactly those 2; Cancel and Escape cle
     // Cancel clears the ticks, and the button goes back to everyone.
     await page.getByRole("button", { name: "Select", exact: true }).click();
     await expect(page.getByTestId("selection-bar")).toHaveCount(0);
-    await expect(bar(page).getByRole("button", { name: "Tick photos to download" })).toBeDisabled(); // not "Download 3 photos"
+    await expect(bar(page).getByRole("button", { name: "Download 0 ticked photos" })).toBeDisabled(); // not "Download 3 photos"
     await photo("one.png").click();
     await expect(photo("one.png")).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("status").filter({ hasText: /selected/ })).toHaveText("1 selected");
@@ -479,7 +503,7 @@ test("Select 2 of 3 photos: the zip holds exactly those 2; Cancel and Escape cle
     await page.getByRole("button", { name: "Select", exact: true }).click();
     for (const n of ["one.png", "two.png", "three.png", "two.png"]) await photo(n).click();
     await expect(page.getByRole("status").filter({ hasText: /selected/ })).toHaveText("2 selected");
-    const [download] = await Promise.all([page.waitForEvent("download", { timeout: 90_000 }), bar(page).getByRole("button", { name: "Download 2 photos" }).click()]);
+    const [download] = await Promise.all([page.waitForEvent("download", { timeout: 90_000 }), bar(page).getByRole("button", { name: "Download 2 ticked photos" }).click()]);
     expect(download.suggestedFilename()).toMatch(/\(2 photos\)\.zip$/);
     const zipPath = await saveZip(download, "sel");
     expect(names(zipPath)).toEqual(["one.png", "three.png"]);
@@ -488,8 +512,8 @@ test("Select 2 of 3 photos: the zip holds exactly those 2; Cancel and Escape cle
     expect((await admin.from("jobs").select("id").eq("type", "build_zip").eq("payload->>event_id", eventId)).data).toHaveLength(0);
     const sels = async () => (await admin.from("jobs").select("id").eq("type", "build_selection_zip").eq("payload->>event_id", eventId)).data ?? [];
     expect(await sels()).toHaveLength(1);
-    await expect(bar(page).getByRole("button", { name: "Download 2 photos" })).toHaveAttribute("data-state", "done");
-    await Promise.all([page.waitForEvent("download"), bar(page).getByRole("button", { name: "Download 2 photos" }).click()]);
+    await expect(bar(page).getByRole("button", { name: "Download 2 ticked photos" })).toHaveAttribute("data-state", "done");
+    await Promise.all([page.waitForEvent("download"), bar(page).getByRole("button", { name: "Download 2 ticked photos" }).click()]);
     // Another member can't fetch this person's selection zip, even with the job id.
     const other = await browser.newContext();
     const otherPage = await other.newPage();

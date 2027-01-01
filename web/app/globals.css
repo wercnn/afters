@@ -100,3 +100,8 @@ body {
 @media (max-width: 1023.98px) {
   html[data-selecting] [data-testid="event-actions"] { visibility: hidden; }
 }
+
+/* The tick on the download button pops in (download-button.tsx). */
+@keyframes dl-pop { 0% { transform: scale(0.5); } 60% { transform: scale(1.2); } 100% { transform: scale(1); } }
+.dl-pop { animation: dl-pop 0.25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .dl-pop { animation: none; } }

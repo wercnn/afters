@@ -171,8 +171,9 @@ test("one download button: over 500 photos for a person says to use Select on a 
   const { db, eventId, groupId } = await setup(page, name, { alex: 1, sam: 501 });
   try {
     await page.goto(`/events/${eventId}?by=${SAM}`);
-    const big = page.getByTestId("event-actions").getByRole("button", { name: "Too many to zip at once (500 max). Use Select." });
+    const big = page.getByTestId("event-actions").getByRole("button", { name: "Download Sam’s 501 photos" });
     await expect(big).toBeDisabled();
+    await expect(page.getByText("Too many to zip at once (500 max). Use Select.")).toBeVisible();
     // A phone has no zip and no cap (1.6lb): the album holds up at 390 px, without sideways scroll. The same signed-in
     // user on an iPhone (1.8w: the device decides, so a phone test needs a phone's identity).
     const phone = await (await browser.newContext({ ...IPHONE, storageState: await page.context().storageState() })).newPage();
