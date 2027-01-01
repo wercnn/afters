@@ -41,8 +41,11 @@ const ERRORS: Record<string, string> = {
   create: "Couldn’t start the group just now. Please try again.",
 };
 
-async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
+async function Home({ searchParams }: { searchParams: Promise<{ error?: string; done?: string }> }) {
+  const { error, done } = await searchParams;
+  // After Delete group: show the message once, even when one group is left (it would otherwise redirect past it).
+  const deleted = done === "group-deleted";
+  const doneMessage = deleted && <Message kind="done" clearParam="done">Group deleted, with all its events and photos.</Message>;
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/signin");
@@ -55,14 +58,15 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
   if (state.kind === "error") return <LoadError />;
   // Signed in but never named (code entered, then left): finish the name step first.
   if (state.kind === "name") redirect("/signin");
-  if (state.kind === "group") redirect(await landingPath(supabase, state.groupId));
+  if (state.kind === "group" && !deleted) redirect(await landingPath(supabase, state.groupId));
   const displayName = (me.data as { display_name: string }).display_name;
   // Many-to-one embed: one group object (the untyped client infers an array).
   const groups = (memberships.data ?? []) as unknown as { group_id: string; groups: { name: string } | null }[];
 
-  if (groups.length > 1) {
+  if (groups.length > 1 || (deleted && groups.length === 1)) {
     return (
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-[14px] lg:p-7">
+        {doneMessage}
         <h1 className={PAGE_TITLE}>Your groups</h1>
         <ul className="flex flex-col border-t border-rule">
           {groups.map((g) => (
@@ -86,6 +90,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
       <main className={HOME_MAIN}>
         <FilmStrip variant="tilted" blank={6} />
         <div className="flex flex-1 flex-col gap-3 px-4">
+          {doneMessage}
           <h1 className={HOME_TITLE}>You’re not in a group yet</h1>
           <p className="text-ink-2">Ask a friend for their group’s invite link. Opening it lets you join.</p>
           <p className="text-[15px] text-ink-2">Signed in as {displayName}</p>
@@ -98,6 +103,7 @@ async function Home({ searchParams }: { searchParams: Promise<{ error?: string }
     <main className={HOME_MAIN}>
       <FilmStrip variant="tilted" blank={6} />
       <form action={startGroup} className="flex flex-1 flex-col gap-3 px-4">
+        {doneMessage}
         <h1 className={HOME_TITLE}>Start a group</h1>
         <p className="text-ink-2">Name it, then send friends the invite link.</p>
         <p className="text-[15px] text-ink-2">Signed in as {displayName}</p>
@@ -124,7 +130,7 @@ function LoadError() {
   );
 }
 
-export default function HomePage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+export default function HomePage({ searchParams }: { searchParams: Promise<{ error?: string; done?: string }> }) {
   return (
     <Suspense fallback={<HomeSkeleton />}>
       <Home searchParams={searchParams} />
