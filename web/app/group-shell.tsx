@@ -42,7 +42,7 @@ export async function GroupShell({ groupId, currentEventId, children }: {
   const side = {
     groupId, groupName: groupRow?.name ?? "Group", inviteCode: groupRow?.invite_code ?? "", events: navEvents, currentEventId,
     isOwner: mineRow?.role === "owner",
-    displayName: meRow?.display_name?.trim() || "Someone",
+    displayName: meRow?.display_name?.trim() ?? "", // empty shows as "Someone", and the form opens empty
     memberLabel: `${count} ${count === 1 ? "member" : "members"}`,
   };
   const initials = (meRow?.display_name ?? "").trim().slice(0, 2) || "?";

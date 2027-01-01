@@ -38,7 +38,7 @@ export function SignOutRow({ displayName }: { displayName: string }) {
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
-        <span className="min-w-0 truncate text-ink-2">Signed in as {displayName}</span>
+        <span className="min-w-0 truncate text-ink-2">Signed in as {displayName || "Someone"}</span>
         {edit.saved && <Message kind="hidden">Saved</Message>}
       </div>
       <div className="flex items-center justify-between gap-2">
