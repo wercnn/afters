@@ -27,3 +27,8 @@ export function cleanDate(v: unknown): string | null {
 export function dateRange(now: Date = new Date()): { min: string; max: string } {
   return { min: "2000-01-01", max: new Date(Date.UTC(now.getUTCFullYear() + 1, now.getUTCMonth(), now.getUTCDate())).toISOString().slice(0, 10) };
 }
+
+// The form's live count (owner, 1 Jan): counted on the trimmed text, as the server does, and shown only in the last COUNT_FROM_END characters.
+export const COUNT_FROM_END = 10;
+export const trimmedLength = (v: string): number => [...v.trim()].length;
+export const showCount = (length: number, max: number): boolean => length >= max - COUNT_FROM_END;

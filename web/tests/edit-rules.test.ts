@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cleanDate, dateRange, cleanText, DISPLAY_NAME_MAX, EVENT_TITLE_MAX, GROUP_NAME_MAX } from "../lib/edit-rules";
+import { cleanDate, dateRange, cleanText, showCount, trimmedLength, DISPLAY_NAME_MAX, EVENT_TITLE_MAX, GROUP_NAME_MAX } from "../lib/edit-rules";
 
 describe("cleanText", () => {
   it("trims", () => expect(cleanText("  Pub night \n", EVENT_TITLE_MAX)).toBe("Pub night"));
@@ -35,4 +35,19 @@ it("dateRange is the range cleanDate accepts", () => {
   expect(cleanDate(min)).toBe(min);
   expect(cleanDate(max)).toBe(max);
   expect(cleanDate(new Date(Date.parse(max) + 864e5).toISOString().slice(0, 10))).toBeNull();
+});
+
+describe("the live count", () => {
+  it("counts the trimmed text in characters", () => {
+    expect(trimmedLength("  abc  ")).toBe(3);
+    expect(trimmedLength("🎉🎉")).toBe(2);
+    expect(trimmedLength("   ")).toBe(0);
+  });
+  it("shows only in the last 10 characters", () => {
+    expect(showCount(69, 80)).toBe(false);
+    expect(showCount(70, 80)).toBe(true);
+    expect(showCount(81, 80)).toBe(true);
+    expect(showCount(49, 60)).toBe(false);
+    expect(showCount(50, 60)).toBe(true);
+  });
 });
