@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { cleanDate, cleanText, EVENT_TITLE_MAX } from "../lib/edit-rules";
+import { cleanDate, dateRange, cleanText, EVENT_TITLE_MAX } from "../lib/edit-rules";
 
 describe("cleanText", () => {
   it("trims", () => expect(cleanText("  Pub night \n", EVENT_TITLE_MAX)).toBe("Pub night"));
   it("refuses empty and whitespace-only", () => {
-    for (const v of ["", "   ", "\t\n", "  "]) expect(cleanText(v, EVENT_TITLE_MAX)).toBeNull();
+    for (const v of ["", "   ", "\t\n", "\u200b\u200d\u2060\ufeff", "\u3000\u200b", "  "]) expect(cleanText(v, EVENT_TITLE_MAX)).toBeNull();
   });
   it("allows exactly the limit and refuses one more (server side, whatever the input's maxLength says)", () => {
     expect(cleanText("a".repeat(80), EVENT_TITLE_MAX)).toHaveLength(80);
@@ -21,4 +21,12 @@ describe("cleanDate", () => {
     expect(cleanDate("2026-11-05")).toBe("2026-11-05");
     for (const v of ["", "2026-02-31", "05/11/2026", "1999-01-01", null, 20261105]) expect(cleanDate(v)).toBeNull();
   });
+});
+
+it("dateRange is the range cleanDate accepts", () => {
+  const { min, max } = dateRange();
+  expect(dateRange(new Date("2027-01-01T12:00:00Z"))).toEqual({ min: "2000-01-01", max: "2028-01-01" });
+  expect(cleanDate(min)).toBe(min);
+  expect(cleanDate(max)).toBe(max);
+  expect(cleanDate(new Date(Date.parse(max) + 864e5).toISOString().slice(0, 10))).toBeNull();
 });

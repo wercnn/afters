@@ -3,7 +3,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 type StorageState = Awaited<ReturnType<import("@playwright/test").BrowserContext["storageState"]>>;
 import { IPHONE, finishProfile, makeGroup, signIn, waitForCodeTemplate } from "./helpers";
 
-// Edit the event's name and date (1.8yda): only the group's owner. RLS is checked in supabase/tests/edit_event.test.sql.
+// Edit the event's name and date (1.8yda): only the group's owner. RLS is checked in supabase/tests/rls.test.sql ("member cannot change events", "owner can change events").
 test.beforeAll(waitForCodeTemplate);
 const STAMP = Date.now();
 let admin: SupabaseClient;
@@ -86,12 +86,15 @@ test("event: only the group's owner can edit; Save updates the page, the menu an
     await f.name.fill("   "); await f.save.click();
     await expect(f.alert).toContainText("1 to 80 characters");
     await expect(f.name).toHaveValue("   ");
-    // 81 characters: the field stops at 80 when typing; a value forced past it is refused by the server too.
+    // 81 characters: the count turns red and Save is off; 80 emoji are fine (counted as characters). A forced submit is refused by the server.
     await f.name.fill(""); await f.name.pressSequentially("x".repeat(81));
-    await expect(f.name).toHaveValue("x".repeat(80));
-    await expect(page.getByText("80/80")).toBeVisible();
-    await f.name.evaluate((el: HTMLInputElement) => el.removeAttribute("maxlength"));
-    await f.name.fill("y".repeat(81)); await f.save.click();
+    await expect(page.getByText("81/80")).toBeVisible();
+    await expect(f.save).toBeDisabled();
+    await f.save.evaluate((b: HTMLButtonElement) => { b.disabled = false; b.removeAttribute("aria-disabled"); b.click(); });
+    await expect(f.alert).toContainText("1 to 80 characters");
+    await f.name.fill("🎉".repeat(80));
+    await expect(f.save).toBeEnabled();
+    await f.name.fill("\u200b\u2060"); await f.save.click(); // only invisible characters: refused like blanks
     await expect(f.alert).toContainText("1 to 80 characters");
     expect((await admin.from("events").select("title").eq("id", w.eventId).single()).data?.title).toBe(w.title);
     await page.keyboard.press("Escape");

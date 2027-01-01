@@ -20,6 +20,7 @@ import { EVENT_MAIN } from "@/lib/layout";
 import { stampDate } from "@/lib/stamp";
 import { eventPath } from "@/lib/selection";
 import { APP_NAME } from "@/lib/config";
+import { dateRange } from "@/lib/edit-rules";
 
 type Attendee = { user_id: string; profiles: { display_name: string | null } | null };
 
@@ -250,7 +251,7 @@ async function Event({ params, searchParams }: {
     <GroupShell groupId={event.group_id} currentEventId={id}>
     <main className={EVENT_MAIN}>
       <header className="flex flex-col gap-4">
-        <EventHeading eventId={id} title={event.title} date={event.date} stamp={stamp} long={long} count={count} canEdit={isOwner}>
+        <EventHeading eventId={id} title={event.title} date={event.date} stamp={stamp} long={long} count={count} canEdit={isOwner} range={dateRange()}>
           <PeopleFilter eventId={id} people={who} counts={counts} total={photos.length} currentUserId={user.id} uploaderIds={uploaderIds}
             offerAttendance={!hasPhotos} marked={marked} setAttendance={setAttendance.bind(null, id, !marked)} />
         </EventHeading>

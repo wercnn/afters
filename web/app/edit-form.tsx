@@ -25,18 +25,21 @@ export function useEditing() {
   return { editing, saved, refocus, open, close };
 }
 
-export type EditField = { name: string; label: string; value: string; type?: "text" | "date"; max?: number };
+export type EditField = { name: string; label: string; value: string; type?: "text" | "date"; max?: number; range?: { min: string; max: string } };
 
 function Field({ field, value, onChange, autoFocus }: { field: EditField; value: string; onChange: (v: string) => void; autoFocus: boolean }) {
   const id = useId();
+  const count = [...value].length; // characters, as the server and database count them (not UTF-16 units)
+  const over = !!field.max && count > field.max;
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-2">
         <label htmlFor={id} className="font-semibold">{field.label}</label>
-        {field.max && <span className="text-sm text-ink-2" aria-hidden="true">{value.length}/{field.max}</span>}
+        {field.max && <span className={`text-sm ${over ? "font-bold text-red-text" : "text-ink-2"}`} aria-hidden="true">{count}/{field.max}</span>}
       </div>
-      <input id={id} name={field.name} type={field.type ?? "text"} required maxLength={field.max} value={value} autoFocus={autoFocus}
-        autoComplete="off" onChange={(e) => onChange(e.target.value)} className={FIELD} />
+      <input id={id} name={field.name} type={field.type ?? "text"} required value={value} autoFocus={autoFocus}
+        autoComplete="off" onChange={(e) => onChange(e.target.value)} className={FIELD}
+        maxLength={field.max && field.max * 4} aria-invalid={over || undefined} min={field.range?.min} max={field.range?.max} />
     </div>
   );
 }
@@ -59,7 +62,7 @@ export function EditForm({ action, fields, onDone, onCancel, className }: {
       ))}
       {state && !state.ok && <Message kind="error">{state.message}</Message>}
       <div className="flex items-center gap-3">
-        <SubmitButton kind="main">Save</SubmitButton>
+        <SubmitButton kind="main" disabled={fields.some((f, i) => !!f.max && [...values[i]].length > f.max)}>Save</SubmitButton>
         <Button kind="underlined" onClick={onCancel}>Cancel</Button>
       </div>
     </form>

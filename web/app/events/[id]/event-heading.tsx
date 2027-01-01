@@ -8,15 +8,15 @@ import { updateEvent } from "../../edit-actions";
 import { EVENT_ACTIONS_ROOM, EVENT_TITLE } from "@/lib/layout";
 import { EVENT_TITLE_MAX } from "@/lib/edit-rules";
 
-export function EventHeading({ eventId, title, date, stamp, long, count, canEdit, children }: {
-  eventId: string; title: string; date: string; stamp: string; long: string; count: string; canEdit: boolean; children: React.ReactNode;
+export function EventHeading({ eventId, title, date, stamp, long, count, canEdit, range, children }: {
+  eventId: string; title: string; date: string; stamp: string; long: string; count: string; canEdit: boolean; range: { min: string; max: string }; children: React.ReactNode;
 }) {
   const edit = useEditing();
   return (
     <>
       {edit.editing ? (
         <EditForm className="max-w-md" action={updateEvent.bind(null, eventId)} onDone={() => edit.close(true)} onCancel={() => edit.close()}
-          fields={[{ name: "title", label: "Event name", value: title, max: EVENT_TITLE_MAX }, { name: "date", label: "Date", value: date, type: "date" }]} />
+          fields={[{ name: "title", label: "Event name", value: title, max: EVENT_TITLE_MAX }, { name: "date", label: "Date", value: date, type: "date", range }]} />
       ) : (
         <h1 data-testid="page-title" className={`break-words ${EVENT_TITLE} ${title.length > 24 ? "text-[40px]" : "text-[54px]"}`}>{title}</h1>
       )}

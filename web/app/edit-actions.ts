@@ -27,6 +27,6 @@ export async function updateEvent(eventId: string, _prev: EditResult, form: Form
   const title = cleanText(form.get("title"), EVENT_TITLE_MAX);
   if (!title) return { ok: false, message: `Give the event a name of 1 to ${EVENT_TITLE_MAX} characters.` };
   const date = cleanDate(form.get("date"));
-  if (!date) return { ok: false, message: "Pick a valid date." };
+  if (!date) return { ok: false, message: "Pick a date between 2000 and a year from today." };
   return save("events", eventId, { title, date });
 }
