@@ -24,3 +24,6 @@ The owner asked for "Delete event": group owners only, a confirmation that shows
 - For up to about 15 minutes after a delete, stray objects written by in-flight work can exist in storage. Nobody can reach them: the rows are gone, so no page or download route serves them.
 - The confirmation's photo count comes from the event page's photo read, which the API caps at 1000 rows, so an event with more than 1000 photos shows 1000 there. Everything is still deleted.
 - `purge_event` jobs are kept in `jobs` like any other, with no event row behind them. `docs/worker.md` lists the job.
+
+## Amendment (1.8yhd)
+Delete group reuses this flow for each event in the group: the group row is deleted as the owner (RLS "groups: owner deletes"; events and photos cascade), then each event gets its own `purge_event` job and `events/<id>/` is cleared, through the shared `web/lib/purge-event.ts`. The worker is unchanged: it only checks that the event row is gone, which the cascade guarantees. The confirmation counts (events, photos) come from head/count queries, so the 1000-row cap does not apply to them.

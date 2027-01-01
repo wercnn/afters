@@ -4,7 +4,10 @@ import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { GroupShell } from "../../../group-shell";
 import { SettingsSkeleton } from "../../../page-skeletons";
+import { Message } from "@/components/message";
 import { CopyInviteLink } from "../copy-invite-link";
+import { DeleteGroup } from "./delete-group";
+import { deleteGroup } from "./delete-group-action";
 import { GroupName } from "./group-name";
 import { MemberRow } from "./member-row";
 import { GROUP_MAIN, MEMBERS_HEADING, PAGE_TITLE } from "@/lib/layout";
@@ -14,8 +17,9 @@ import { supabaseForUser } from "@/lib/supabase-server";
 // Many-to-one embed: PostgREST returns one profile object (untyped client infers an array).
 type Member = { user_id: string; role: string; profiles: { display_name: string | null } | null };
 
-async function Settings({ params }: { params: Promise<{ id: string }> }) {
+async function Settings({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
   const { id } = await params;
+  const { error } = await searchParams;
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect(`/signin?next=${encodeURIComponent(`/groups/${id}/settings`)}`);
@@ -28,6 +32,16 @@ async function Settings({ params }: { params: Promise<{ id: string }> }) {
   if (!group) notFound();
   const list = readListOrThrow(membersRes, "members") as unknown as Member[];
   const isOwner = list.some((m) => m.user_id === user.id && m.role === "owner");
+
+  // What Delete group will remove, counted by the database (head queries, so the 1000-row cap doesn't matter).
+  let counts: { events: number; photos: number } | null = null;
+  if (isOwner) {
+    const [ev, ph] = await Promise.all([
+      supabase.from("events").select("id", { count: "exact", head: true }).eq("group_id", id),
+      supabase.from("photos").select("id, events!inner(group_id)", { count: "exact", head: true }).eq("events.group_id", id),
+    ]);
+    if (!ev.error && !ph.error) counts = { events: ev.count ?? 0, photos: ph.count ?? 0 };
+  }
 
   return (
     <GroupShell groupId={id} settingsCurrent>
@@ -55,15 +69,25 @@ async function Settings({ params }: { params: Promise<{ id: string }> }) {
           <CopyInviteLink code={group.invite_code} groupId={id} canReset={isOwner} />
         </section>
       )}
+      {error === "delete-group-name" && (
+        <Message kind="error" clearParam="error">That name doesn’t match. Type the group name exactly to delete it.</Message>
+      )}
+      {error === "delete-group-owner" && (
+        <Message kind="error" clearParam="error">Couldn’t delete the group. Only its owner can.</Message>
+      )}
+      {error === "delete-group" && (
+        <Message kind="error" clearParam="error">Couldn’t delete the group. Please try again.</Message>
+      )}
+      {counts && <DeleteGroup name={group.name} eventCount={counts.events} photoCount={counts.photos} action={deleteGroup.bind(null, id)} />}
     </main>
     </GroupShell>
   );
 }
 
-export default function GroupSettingsPage({ params }: { params: Promise<{ id: string }> }) {
+export default function GroupSettingsPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
   return (
     <Suspense fallback={<SettingsSkeleton />}>
-      <Settings params={params} />
+      <Settings params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
