@@ -7,6 +7,7 @@ import { FilmStrip } from "@/components/film-strip";
 import { Viewer } from "./viewer";
 import { frameNumbers, newestFirst } from "@/lib/frames";
 import { Button } from "@/components/button";
+import { Message } from "@/components/message";
 import { SubmitButton } from "@/components/submit-button";
 import { SELECT_ROW } from "@/lib/layout";
 import { SELECTION_MAX, toggleId } from "@/lib/selection";
@@ -144,7 +145,7 @@ function FilteredGrid({ photos, filterId, filterName, groupName, eventTitle, ret
         </div>
       )}
       {selecting && computer && (
-        <p role="status" className="sr-only">{chosen.length === 0 ? "Tick photos to select them" : `${chosen.length} selected${chosen.length >= SELECTION_MAX ? ` (${SELECTION_MAX} at most)` : ""}`}</p>
+        <Message kind="hidden">{chosen.length === 0 ? "Tick photos to select them" : `${chosen.length} selected${chosen.length >= SELECTION_MAX ? ` (${SELECTION_MAX} at most)` : ""}`}</Message>
       )}
       {shown.length === 0 && filterId !== null ? (
         // A person whose only photos are near-duplicates (they are left out of the list, and out of awards).
@@ -208,9 +209,9 @@ function FilteredGrid({ photos, filterId, filterName, groupName, eventTitle, ret
           className="fixed inset-x-0 bottom-0 z-[6] border-t border-rule bg-table lg:left-64 pl-[calc(14px+env(safe-area-inset-left,0px))] pr-[calc(14px+env(safe-area-inset-right,0px))] pt-[14px] pb-[calc(14px+env(safe-area-inset-bottom))]">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-2">
             {/* The count is in the button (owner, 27 Dec); this line is read out only. */}
-            <p role="status" className="sr-only">
+            <Message kind="hidden">
               {chosen.length === 0 ? "Tap photos to select them" : `${chosen.length} selected${chosen.length >= SELECTION_MAX ? ` (${SELECTION_MAX} at most)` : ""}`}
-            </p>
+            </Message>
             {/* Phone (by device, 1.8w): one tap saves the ticked photos to the phone and leaves Select mode (1.6lb, 1.6le).
                 A computer's download button is in the action bar at the top and follows the ticks (ADR-0024). */}
             <ByDevice phone={

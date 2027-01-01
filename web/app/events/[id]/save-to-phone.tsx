@@ -15,6 +15,7 @@
 // leave the ticks so the person can retry. The photo viewer (it passes `label`) keeps its own wording inside its button.
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/button";
+import { Message } from "@/components/message";
 import { batchRange, saveBatches } from "@/lib/save-batches";
 import { useSaveMethod } from "./by-device";
 import { clearSaveNote, publishSaveNote } from "./save-note";
@@ -244,7 +245,7 @@ export function SaveToPhone({ photos, whose = "", label, downloadLabel, classNam
     const done = resting && (downloaded || phase.k === "done");
     return (
       <>
-        <p role="status" className="sr-only">{note}</p>
+        <Message kind="hidden">{note}</Message>
         <Button kind={phase.k === "ready" ? "onDark" : "onDarkSave"} onClick={tap} aria-disabled={busy || undefined}
           className={`min-w-0 flex-1 whitespace-nowrap max-lg:px-3 ${busy ? "opacity-60" : ""} ${className}`}>
           {done ? <Tick /> : downloadOnly ? <DownIcon /> : <PhoneIcon />}<span className="min-w-0 truncate">{text}</span>
@@ -268,7 +269,7 @@ export function SaveToPhone({ photos, whose = "", label, downloadLabel, classNam
   return (
     <>
       {/* Read out, not shown: the button's own words never change, so the bar never changes size (owner, 27 Dec). */}
-      <p role="status" className="sr-only">{note}</p>
+      <Message kind="hidden">{note}</Message>
       <Button kind="secondary" onClick={tap} aria-disabled={busy || undefined} aria-busy={busy || undefined} aria-label={name}
         data-state={ticked ? "done" : undefined}
         className={`relative min-w-0 flex-1 overflow-hidden whitespace-nowrap max-lg:px-3 ${busy ? "!opacity-100" : ""} ${className}`}>

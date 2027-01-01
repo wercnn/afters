@@ -5,7 +5,7 @@
 // what it covers (everyone, one person, or the ticked photos), is in download-button.tsx.
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/button";
-import { EVENT_ACTIONS_BAR, EVENT_ACTIONS_BAR_PRE, EVENT_ACTIONS_STICKY, EVENT_ACTIONS_WRAP, EVENT_ACTIONS_WRAP_PRE } from "@/lib/layout";
+import { EVENT_ACTIONS_BAR, EVENT_ACTIONS_BAR_PRE, EVENT_ACTIONS_COMPUTER, EVENT_ACTIONS_WRAP, EVENT_ACTIONS_WRAP_PRE } from "@/lib/layout";
 import { useFilter } from "./use-filter";
 import { SaveToPhone, type SavePhoto } from "./save-to-phone";
 import { ByDevice, useSaveMethod } from "./by-device";
@@ -58,7 +58,7 @@ export function EventActions({ readyIds, eventId, albums, userId, uploaderIds, p
   }, [computer]);
   return (
     <div className={computer ? EVENT_ACTIONS_WRAP : method === null ? EVENT_ACTIONS_WRAP_PRE : "contents"}>
-    <div data-testid="event-actions" ref={barRef} className={computer ? EVENT_ACTIONS_STICKY : method === null ? EVENT_ACTIONS_BAR_PRE : EVENT_ACTIONS_BAR}>
+    <div data-testid="event-actions" ref={barRef} className={computer ? EVENT_ACTIONS_COMPUTER : method === null ? EVENT_ACTIONS_BAR_PRE : EVENT_ACTIONS_BAR}>
       <Button kind="main" className={`${grow} ${uploadSquare}`}
         aria-label="Upload photos" onClick={() => document.getElementById("photo-input")?.click()}>
         <span className="lg:hidden"><PlusIcon /></span><span className="contents max-lg:hidden"><UploadIcon />Upload photos</span>
