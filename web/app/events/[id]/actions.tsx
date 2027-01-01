@@ -1,7 +1,7 @@
 "use client";
 // "Upload photos" and ONE download button (1.8o, design pick 4A; ADR-0024). One element, so each control exists once in
-// the DOM: on a phone it is the bar pinned to the bottom (Save to phone, no zips), on a computer it sticks to the top of
-// the page while scrolling, so the download button is in view after ticking photos far down. The button itself, and
+// the DOM: on a phone it is the bar pinned to the bottom (Save to phone, no zips), on a computer it sits on the "Photos by"
+// row and scrolls away with the header (it doesn't stick, owner 1 Jan). The button itself, and
 // what it covers (everyone, one person, or the ticked photos), is in download-button.tsx.
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/button";
@@ -45,7 +45,7 @@ export function EventActions({ readyIds, eventId, albums, userId, uploaderIds, p
     : filter ? { ids: filter.ids, all: false, whose, key: `p:${filterId}:${filter.ids.length}` }
     : { ids: readyIds, all: true, whose: "", key: `all:${readyIds.length}` };
   // On a phone the bar is fixed at the bottom and its height depends on its state. The page leaves exactly that much
-  // room below its last item (EVENT_MAIN reads --event-bar-h). A computer's bar sticks to the top: no room needed.
+  // room below its last item (EVENT_MAIN reads --event-bar-h). A computer's bar is in the header: no room needed.
   const method = useSaveMethod();
   const computer = method === "computer";
   const barRef = useRef<HTMLDivElement>(null);
