@@ -4,13 +4,14 @@
 // the original; two or more call `requestDownload`, which returns a ready zip (the browser goes to it at once) or a
 // job. While it runs the button keeps its words and shows a fill that grows on an estimate (it never reaches the end
 // by itself); it polls `downloadStatus` every 2 s while the page is open. When the zip is done the fill completes, the
-// download starts by itself and the arrow turns into a tick for 3 s (data-state="done"); pressing again goes to the
-// same file at once. The width is fixed by a hidden "Download (888)" in the same grid cell as the label. The parent
+// download starts by itself and the arrow turns into a tick for 3 s (data-state="done"); then, for ticked photos, Select
+// ends and the ticks clear (owner, 1 Jan). Pressing during the tick goes to the same file at once. The width is fixed by a hidden "Download (888)" in the same grid cell as the label. The parent
 // remounts this (a `key`) when what is shown changes, which resets it and stops the polling.
 import { useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { Button, buttonClass } from "@/components/button";
 import { Message } from "@/components/message";
 import { SELECTION_MAX } from "@/lib/selection";
+import { endSelecting } from "./ticks";
 import { downloadStatus, requestDownload } from "./download-actions";
 
 const icon = { width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, "aria-hidden": true } as const;
@@ -53,8 +54,8 @@ const TICK_MS = 3000; // how long the tick stays before the arrow is back
 // On a wide screen the message sits on the Select row, left of Select (clear of it), so the row above keeps its height.
 const note = "order-first basis-full text-right lg:absolute lg:top-full lg:right-24 lg:order-none lg:mt-4 lg:flex lg:h-11 lg:basis-auto lg:items-center lg:whitespace-nowrap lg:bg-table"; // lg:bg-table: the message covers the photos under it while the bar is stuck (the one place Message gets a background)
 
-export function DownloadButton({ eventId, ids, all, whose, selecting = false }: {
-  eventId: string; ids: string[]; all: boolean; whose: string; selecting?: boolean; // `ids`: the photos covered; `all`: the whole event; `whose`: "", "your " or "Mia’s "
+export function DownloadButton({ eventId, ids, all, whose, selecting = false, ticked = false }: {
+  eventId: string; ids: string[]; all: boolean; whose: string; selecting?: boolean; ticked?: boolean; // `ticked`: `ids` are the ticked photos (Select ends after the ✓); `ids`: the photos covered; `all`: the whole event; `whose`: "", "your " or "Mia’s "
 }) {
   const n = ids.length;
   const [phase, setPhase] = useState<Phase>({ k: "idle" });
@@ -91,12 +92,12 @@ export function DownloadButton({ eventId, ids, all, whose, selecting = false }: 
     const t = setTimeout(() => { el.style.transition = "none"; el.style.width = "0"; }, still ? 0 : 700);
     return () => clearTimeout(t);
   }, [busy0, phase.k]);
-  // Option B: the tick goes back to the arrow after a few seconds; the ready file stays for another press.
+  // After 3 s the tick goes back to the arrow; after ticked photos, Select ends too and the ticks clear (owner, 1 Jan).
   useEffect(() => {
     if (phase.k !== "ready" || !phase.tick) return;
-    const t = setTimeout(() => setPhase((p) => (p.k === "ready" ? { ...p, tick: false } : p)), TICK_MS);
+    const t = setTimeout(() => { setPhase((p) => (p.k === "ready" ? { ...p, tick: false } : p)); if (ticked) endSelecting(); }, TICK_MS);
     return () => clearTimeout(t);
-  }, [phase]);
+  }, [phase, ticked]);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => {
     if (jobId === null) return;
