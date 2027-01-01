@@ -194,6 +194,9 @@ for (const [label, options] of [["390 px", IPHONE], ["1280 px", { viewport: { wi
     const edit = page.getByRole("button", { name: EVENT_EDIT });
     try {
       const before = await chipsY();
+      // Edit's place, measured while it is shown: hidden under "✓ Saved" it leaves the accessibility tree, so a role locator can't find it then.
+      const rect = (l: typeof edit) => l.evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, height: r.height }; });
+      const editBox = await rect(edit);
       await edit.click(); await expect(f.name).toBeVisible();
       expect(Math.abs((await chipsY()) - before)).toBeLessThanOrEqual(6); // a few px: the date row's buttons are 48 px, not 44
       await f.name.fill(`${w.title} x`);
@@ -201,7 +204,7 @@ for (const [label, options] of [["390 px", IPHONE], ["1280 px", { viewport: { wi
       const saved = page.getByText("✓ Saved");
       await expect(saved).toBeVisible();
       expect(Math.abs((await chipsY()) - before)).toBeLessThanOrEqual(1); // saved in Edit's place: nothing moves
-      const editBox = await edit.boundingBox(); const savedBox = await saved.boundingBox();
+      const savedBox = await rect(saved);
       expect(Math.abs(savedBox!.x - editBox!.x)).toBeLessThanOrEqual(2);
       expect(Math.abs(savedBox!.y + savedBox!.height / 2 - (editBox!.y + editBox!.height / 2))).toBeLessThanOrEqual(2);
       expect(await noSideScroll(page)).toBe(true);
