@@ -144,3 +144,7 @@ Note (1 Jan): the owner reshaped C on the real app in one sitting: the buttons b
 1.8yg you menu — initials top right open name, email, Change name and Sign out; group footer one row — PR #148 — fix round: the panel drew inside the top bar's layer, so the upload pill sat above it and took taps
 Flaky: e2e/zip.spec.ts:177 on #145, rerun passed (stabilise task 1.8xj); CI "Start Supabase" port 54324 on main after #145, rerun passed (1.8xh)
 Note (1 Jan): the owner reshaped the Edit links from screenshots twice (four fixes, then the footer into a you menu). Options pages before building again settled each in one reply.
+1.8yh plan and ADR-0025 — each thing's settings live in one place; PLAN 1.8yha–yhe — PR #150
+1.8yha a gear opens Group settings — name with Edit, members and invite moved from the menu and the old group page — PR #151 — Flaky (main after merge): e2e/edit.spec.ts:58, rerun passed (stabilise task 1.8xk)
+1.8yhb remove a member and leave group — on Group settings, asking first in the row; photos stay; the last-owner trigger keeps an owner, so no migration — PR #152 — Flaky (main after merge): e2e/edit.spec.ts:58 again, rerun passed
+Note (1 Jan): the group's place took five rounds of options (group home, landing, settings panel, settings page, gear position). Defining the rule first ("each thing's settings live in one place", ADR-0025) settled it; doing that before the first mock-up would have saved rounds.

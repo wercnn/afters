@@ -2,8 +2,8 @@
 Why: friends can't reliably get sign-in codes until the app sends email from its own domain.
 What you need to do:
 1. **1.8c Domain and email:** buy a domain and set up an SMTP sender (see YOUR_CHECKLIST.md), then tell me.
-2. **Group controls (question):** should I plan "new invite link", "remove a member" and "leave group", and show you options?
-What to give me back: the domain + SMTP details when you have them; a yes/no on the group controls.
+2. **New invite link (1.8yhc):** needs a small database change on the live app. I'll show you the screens first and ask before applying it.
+What to give me back: the domain + SMTP details when you have them; your OK when I ask about the New invite link change.
 Estimated time for you: domain and SMTP about 30–60 minutes.
 Open PRs: none.
 
