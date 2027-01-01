@@ -127,3 +127,7 @@ Note (27 Dec): the owner decided A–E on saving and downloads (device rule, sha
 1.8xb event pages on the shared Button — 30 before/after shots, 0 pixels changed; SubmitButton kind required — PR #121 — fix round: the viewer's Save to phone got a white border in its ready state (shots showed the viewer at rest only)
 1.8xb2 button lint rule — a plain <button> or a hand-written btn class outside the button files fails lint — PR #122
 Note (27 Dec): paused by the owner for coursework after #122; resume with 1.8xc. Nothing half-done.
+Note (31 Dec): resumed by the owner (unattended evening run: 1.8xc–1.8xe, then 1.8y opened but not merged, 1.8xg, 1.8xc2).
+1.8xc one Message component — components/message.tsx for errors, notes and done banners; the join page's check error now red (the one intended visible change); the rest split out as 1.8xc2 — PR #124 — fix round: architecture.md still named the deleted DoneBanner/ErrorBanner and the remaining notes had no PLAN entry — flaky: CI "Start Supabase" (port 54324 in use), rerun passed
+1.8xd one confirmation component — components/confirm.tsx (useConfirm, KeepItButton) for delete photo, delete event and the sign-out warning; 20 screenshot comparisons, 0 pixels changed — PR #125
+1.8xe app rules — 10 rules in docs/design.md, checked by both reviewer agents — PR #126 — fix round: rule 3 named confirm.tsx before #125 merged, claimed every note uses Message, rule 6 too broad, reviewer line hard-coded "10"
