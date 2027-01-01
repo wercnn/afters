@@ -61,3 +61,17 @@ Each press made you wait, and then come back and press again. The owner chose th
 - A zip may still take minutes for large events, and the wait is the same as before. The difference is that people don't have to come back and press again while the page stays open.
 - Every press of a person or Select download for an unchanged set reuses the same zip for 24 h, so the worker's load goes down.
 - Some browsers may block a download started without a press. The ✓ button covers that with one more press.
+
+## Amendment (1 Jan, owner): the final button
+This replaces the labels and states above where they differ. Options pages:
+- https://claude.ai/artifact/FX6vnW2ghW2EeMgFu4PHfg (the button);
+- https://claude.ai/artifact/J9pGQn6yPy31xrnh2K8TtX (phone and laptop);
+- https://claude.ai/artifact/GW52obvGqtwX5mXju2eFj9 ("done", option B).
+
+- **Label:** what it does and how many, with no names and no "photos" (so it still reads right once videos arrive): `Download (20)`, `Download (12)` in a person's filter, `Download (3)` for ticked photos, `Download (1)` for one photo (still the photo itself, never a zip). With nothing ticked, a greyed-out `Download (0)`. Screen readers get the full meaning ("Download Mia’s 12 photos").
+- **Size:** the button is always sized for a 3-digit count, so it never changes width when the filter, the ticks or the state change.
+- **Working:** the words stay the same. The button fills left to right on an estimate from the photo count. This is a guess, not the worker's real progress, so no database change is needed. It stops short of full until the zip is ready, then jumps to full.
+- **Done:** the download starts by itself and the arrow becomes a ✓ for 3 seconds, then goes back to normal. Pressing again gets the same file at once.
+- **Problems:** a short line next to Select, never inside the button.
+
+**Phones** get the same standard in a follow-up (1.8yc): `Save (20)` on an iPhone or iPad, `Download (20)` on Android. The fill there is exact, because the phone fetches each photo itself. The phone still remembers what's already in Photos: it offers `Save (5)` for new uploads, and asks before saving everything again. Batches of 30 on an iPhone read `Save (31–60)`.
