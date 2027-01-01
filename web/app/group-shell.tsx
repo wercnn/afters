@@ -18,19 +18,21 @@ export async function GroupShell({ groupId, currentEventId, children }: {
 }) {
   const supabase = await supabaseForUser();
   const { data: { user } } = await supabase.auth.getUser();
-  const [group, events, members, me] = await Promise.all([
+  const [group, events, members, mine, me] = await Promise.all([
     supabase.from("groups").select("name, invite_code").eq("id", groupId).maybeSingle(),
     // Embedded count with a filter on the embed: events with no counted photos still come back (count 0).
     supabase.from("events").select("id, title, date, photos(count)").eq("group_id", groupId)
       .neq("photos.status", "duplicate")
       .order("date", { ascending: false }).order("created_at", { ascending: false }),
     supabase.from("group_members").select("user_id", { count: "exact", head: true }).eq("group_id", groupId),
+    user ? supabase.from("group_members").select("role").eq("group_id", groupId).eq("user_id", user.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
     user ? supabase.from("profiles").select("display_name").eq("id", user.id).maybeSingle() : Promise.resolve({ data: null, error: null }),
   ]);
   // A failed read is an error page, not an empty menu or a "Group" placeholder.
   const groupRow = readOrThrow(group, "group");
   const eventRows = readListOrThrow(events, "events");
   if (members.error) throw new Error("members read failed", { cause: members.error });
+  const mineRow = readOrThrow(mine as { data: { role: string } | null; error: { code?: string; message: string } | null }, "membership");
   const meRow = readOrThrow(me as { data: { display_name: string | null } | null; error: { code?: string; message: string } | null }, "profile");
   const navEvents: NavEvent[] = eventRows.map((e) => {
     const n = (e.photos as unknown as { count: number }[] | null)?.[0]?.count ?? 0;
@@ -39,6 +41,7 @@ export async function GroupShell({ groupId, currentEventId, children }: {
   const count = members.count ?? 0;
   const side = {
     groupId, groupName: groupRow?.name ?? "Group", inviteCode: groupRow?.invite_code ?? "", events: navEvents, currentEventId,
+    isOwner: mineRow?.role === "owner",
     displayName: meRow?.display_name?.trim() || "Someone",
     memberLabel: `${count} ${count === 1 ? "member" : "members"}`,
   };
