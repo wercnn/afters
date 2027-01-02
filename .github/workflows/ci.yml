@@ -40,8 +40,11 @@ jobs:
       # on 27 Dec, and #61, #68). Reserving them keeps the kernel from handing them out.
       - name: Reserve the Supabase ports
         run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+      # Despite the reservation, 54324 (Mailpit) was still taken three times (#124, #135, main after #145), and the log
+      # doesn't say by what. scripts/ci-start-supabase.sh names the holder, and after "address already in use" only it
+      # stops and starts Supabase once more. It retries the infrastructure start, never a test.
       - name: Start Supabase
-        run: supabase start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+        run: ./scripts/ci-start-supabase.sh
       - name: Write .env from supabase status
         run: ./scripts/make-env.sh
       - name: Install dependencies
@@ -78,8 +81,11 @@ jobs:
       # on 27 Dec, and #61, #68). Reserving them keeps the kernel from handing them out.
       - name: Reserve the Supabase ports
         run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+      # Despite the reservation, 54324 (Mailpit) was still taken three times (#124, #135, main after #145), and the log
+      # doesn't say by what. scripts/ci-start-supabase.sh names the holder, and after "address already in use" only it
+      # stops and starts Supabase once more. It retries the infrastructure start, never a test.
       - name: Start Supabase
-        run: supabase start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+        run: ./scripts/ci-start-supabase.sh
       - name: Write .env from supabase status
         run: ./scripts/make-env.sh
       # The browser download is skipped on a hit; `playwright install --with-deps` still installs the OS packages.
