@@ -9,6 +9,9 @@ import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { IPHONE, finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
 
+// Bounded steps (as edit.spec): a hang fails at its own step, not at the test timeout.
+test.use({ actionTimeout: 15_000, navigationTimeout: 30_000 });
+
 test.beforeAll(waitForCodeTemplate);
 
 // Minimal PNG encoder (solid colour, 8x8 RGB), as in grid.spec.ts.
@@ -32,7 +35,9 @@ function png(r: number, g: number, b: number) {
   ]);
 }
 // Removes the event's rows and every storage object under events/<id>/ (originals, thumbs, zips).
+const parkers = new Map<string, () => void>(); // event id -> stop its background parker (see rowsEvent)
 async function cleanup(admin: SupabaseClient, eventId: string) {
+  parkers.get(eventId)?.();
   const { data: left } = await admin.from("photos").select("id").eq("event_id", eventId);
   const ids = (left ?? []).map((p) => p.id);
   if (ids.length) await admin.from("jobs").delete().in("payload->>photo_id", ids);
@@ -62,7 +67,7 @@ function patternPng(pixel: (x: number, y: number) => number) {
 
 // Fresh event with the signed-in user as a member.
 async function newZipEvent(page: Page, tag: string, name = "Zia") {
-  const email = `e2e-zip${tag}-${Date.now()}@example.com`;
+  const email = `e2e-zip${tag}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`; // random too: parallel repeats can start in the same millisecond
   await signIn(page, email, "/signin?next=/join/seedinvite01");
   await finishProfile(page, name);
   await joinRegulars(page);
@@ -160,7 +165,18 @@ async function rowsEvent(page: Page, tag: string, count: number) {
     thumb_key: `x/${eventId}/${from + i}-thumb`, original_filename: `p${from + i}.jpg` })));
   await addPhotos(0, count);
   const jobs = async () => (await admin.from("jobs").select("id, status").eq("type", "build_zip").eq("payload->>event_id", eventId).order("id")).data ?? [];
-  // Park every new job an hour out the moment it exists, so the worker beside the tests leaves it alone.
+  // Park every new job an hour out the moment it exists, so the worker beside the tests leaves it alone. The worker
+  // polls every 3 s, so a parker that only started after the press let it claim the job now and then (a "done" job with
+  // no zip reads as gone, and the next press made a second, unparked one). This loop runs from the start, every 10 ms.
+  let parking = true;
+  parkers.set(eventId, () => { parking = false; });
+  void (async () => {
+    while (parking) {
+      await admin.from("jobs").update({ run_after: new Date(Date.now() + 3600_000).toISOString() }).eq("type", "build_zip")
+        .eq("payload->>event_id", eventId).eq("status", "queued").lt("run_after", new Date(Date.now() + 1800_000).toISOString());
+      await new Promise((r) => setTimeout(r, 10));
+    }
+  })();
   const park = (n: number) => expect.poll(async () => {
     await admin.from("jobs").update({ run_after: new Date(Date.now() + 3600_000).toISOString() }).eq("type", "build_zip")
       .eq("payload->>event_id", eventId).eq("status", "queued");
@@ -305,7 +321,7 @@ test("at 1280 the buttons line up with the Photos by chips and nothing on that r
   try {
     // Seven more people with a photo each, so the chips wrap onto a second line beside the bar.
     for (let i = 0; i < 7; i++) {
-      const { data: u } = await admin.auth.admin.createUser({ email: `e2e-align-${i}-${Date.now()}@example.com`, email_confirm: true });
+      const { data: u } = await admin.auth.admin.createUser({ email: `e2e-align-${i}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`, email_confirm: true });
       await admin.from("profiles").update({ display_name: `Bartholomew ${i}` }).eq("id", u.user!.id);
       await admin.from("photos").insert({ event_id: eventId, uploader_id: u.user!.id, storage_key: `x/${eventId}/o${i}`, sha256: `${eventId}-o${i}`,
         status: "ready", thumb_key: `x/${eventId}/o${i}-thumb`, original_filename: `o${i}.jpg` });
