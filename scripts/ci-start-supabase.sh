@@ -10,10 +10,11 @@ holders() {
   sudo ss -tanp 'sport >= :54320 and sport <= :54329' || true
 }
 
-out=$(supabase start -x "$EXCLUDE" 2>&1); code=$?
-echo "$out"
+# Stream the output (so a hang still shows progress) and keep a copy to check the reason.
+log=$(mktemp)
+supabase start -x "$EXCLUDE" 2>&1 | tee "$log"; code=${PIPESTATUS[0]}
 [ "$code" -eq 0 ] && exit 0
-if ! grep -q "address already in use" <<<"$out"; then exit "$code"; fi
+if ! grep -q "address already in use" "$log"; then exit "$code"; fi
 
 echo "::warning::Supabase start found a port in use; starting once more (1.8xh)"
 holders
