@@ -9,6 +9,9 @@ import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { IPHONE, finishProfile, joinRegulars, signIn, waitForCodeTemplate } from "./helpers";
 
+// Bounded steps (as edit.spec): a hang fails at its own step, not at the test timeout.
+test.use({ actionTimeout: 15_000, navigationTimeout: 30_000 });
+
 test.beforeAll(waitForCodeTemplate);
 
 // Minimal PNG encoder (solid colour, 8x8 RGB), as in grid.spec.ts.
